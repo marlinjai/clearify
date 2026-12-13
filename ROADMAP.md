@@ -265,6 +265,7 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 
 ## Deferred — linked plans, not yet scheduled
 
+- [ ] Public and internal docs kept apart by construction: leak check on the built output (deny list from Infisical), redirects option, internal docs surface, curated public changelogs; four decisions pending with Marlin. See [plan](docs/plans/2026-12-13-public-and-internal-docs.md). (2026-12-13)
 - [ ] Decide the disposition of branch `wip/hub-paths-reports-2026-04-18` (still present on
   origin): it preserves 4 hub-model report files from 2026-04-18 that were accidentally bundled
   into the vocabulary pull request and stripped back out. Keep as-is, turn into a proper pull
