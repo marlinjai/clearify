@@ -1,3 +1,10 @@
+# [2.3.0](https://github.com/marlinjai/clearify/compare/v2.2.2...v2.3.0) (2026-12-13)
+
+
+### Features
+
+* **config:** publish root ROADMAP.md and CHANGELOG.md only on opt-in ([#10](https://github.com/marlinjai/clearify/issues/10)) ([5f0b835](https://github.com/marlinjai/clearify/commit/5f0b835b327aa6a7599a8a062ffb2f1ad73d5734))
+
 ## [2.2.2](https://github.com/marlinjai/clearify/compare/v2.2.1...v2.2.2) (2026-11-08)
 
 
