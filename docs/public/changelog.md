@@ -1,8 +1,8 @@
 ---
 title: Changelog & Roadmap
-description: Automatic changelog and roadmap rendering from root-level markdown files
+description: Opt-in changelog and roadmap pages rendered from root-level markdown files
 order: 6
-summary: How Clearify auto-detects CHANGELOG.md and ROADMAP.md at the project root and renders them as /changelog and /roadmap pages with zero configuration.
+summary: How a site opts into rendering the root CHANGELOG.md and ROADMAP.md as /changelog and /roadmap pages, and why both are off by default.
 type: documentation
 tags: [clearify, changelog, roadmap, automation]
 projects: [clearify]
@@ -10,22 +10,31 @@ projects: [clearify]
 
 # Changelog & Roadmap
 
-Clearify auto-detects two root-level markdown files and renders them as pages — no configuration needed.
+Clearify can render two root-level markdown files as pages. Both are **off by default**: a site publishes only its declared sections, because a root changelog or roadmap is often an internal working note (client names, operators, unreleased plans). Opt in per file when it is written for readers of the site:
+
+```ts
+export default defineConfig({
+  includeChangelog: true, // CHANGELOG.md -> /changelog
+  includeRoadmap: true,   // ROADMAP.md  -> /roadmap
+});
+```
 
 | File | Route | Purpose |
 |------|-------|---------|
 | `CHANGELOG.md` | `/changelog` | What shipped — release history |
 | `ROADMAP.md` | `/roadmap` | What's coming — planned and in-progress work |
 
-Both are scaffolded by `clearify init`, watched during development (hot reload on save), included in `clearify check` link validation, and indexed for search.
+Both are scaffolded by `clearify init`. Once opted in, they are watched during development (hot reload on save), included in `clearify check` link validation, and indexed for search. When the option is off they appear nowhere in the build: not as a page, in search, in the sitemap or in `llms.txt`.
+
+If your root files are internal notes, keep them that way and write a curated public changelog as a normal page in `docs/public/` instead.
 
 ## CHANGELOG.md
 
-### Auto-detected as a docs page
+### Publishing it as a docs page
 
 1. Place a `CHANGELOG.md` in your project root (or let `clearify init` create one)
-2. Run `clearify dev` or `clearify build`
-3. The changelog appears in the sidebar at `/changelog`
+2. Set `includeChangelog: true` in `clearify.config.ts`
+3. Run `clearify dev` or `clearify build`; the changelog appears in the sidebar at `/changelog`
 
 ### Recommended format
 
@@ -63,7 +72,7 @@ on:
 
 ### Convention
 
-The roadmap represents **decided work only** — items that have passed the research and decision phase. It lives at the project root for visibility on GitHub and in the docs site.
+The roadmap represents **decided work only** — items that have passed the research and decision phase. It lives at the project root for visibility on GitHub, and in the docs site when `includeRoadmap: true` is set.
 
 ### Recommended format
 
@@ -134,12 +143,13 @@ This matters even without semantic-release because:
 
 ## Per-project support
 
-Every project using Clearify gets this automatically:
+Every project using Clearify can opt in:
 
 ```bash
 cd my-project
 pnpm exec clearify init
 # → Creates CHANGELOG.md, ROADMAP.md, docs/, config
+# set includeChangelog / includeRoadmap in clearify.config.ts
 pnpm exec clearify dev
 # → /changelog and /roadmap appear in sidebar
 ```

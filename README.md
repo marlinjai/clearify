@@ -27,7 +27,7 @@ Hub mode aggregates docs from many repos into one site. Each sub-repo owns its `
 - OpenAPI API Reference: custom renderer with code examples and schema viewer
 - Multi-section support (pill-based section switcher)
 - Hub mode: aggregate many repos into one site with sparse checkout and dispatch-triggered rebuilds
-- Auto changelog, README as landing page
+- Opt-in changelog and roadmap pages, README as landing page
 
 ## Configuration
 

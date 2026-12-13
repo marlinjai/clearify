@@ -4,7 +4,7 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema } from '../core/config.js';
-import { buildSectionData, type SectionData } from '../core/navigation.js';
+import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import type { ClearifyConfig, ResolvedSection, RouteEntry, SectionNavigation, NavigationItem } from '../types/index.js';
 import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
@@ -67,11 +67,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     options.mermaidSvgs ?? {};
 
   function getRootFiles() {
-    return {
-      changelogPath: resolve(userRoot, 'CHANGELOG.md'),
-      roadmapPath: resolve(userRoot, 'ROADMAP.md'),
-      ...(config.includeReadme ? { readmePath: resolve(userRoot, 'README.md') } : {}),
-    };
+    return resolveRootFiles(config, userRoot);
   }
 
   async function refreshDocs() {
@@ -334,7 +330,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         server.watcher.add(section.docsDir);
       }
 
-      // Also watch root-level CHANGELOG.md and ROADMAP.md
+      // Also watch the root-level files the site opted into
       const rootFiles = getRootFiles();
       for (const rootFile of [rootFiles.changelogPath, rootFiles.roadmapPath, rootFiles.readmePath]) {
         if (rootFile && existsSync(rootFile)) {

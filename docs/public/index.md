@@ -20,8 +20,8 @@ Clearify turns your markdown files into a beautiful documentation site.
 - **Built-in search** — instant full-text search across all pages
 - **Dark mode** — automatic light/dark theme switching
 - **Syntax highlighting** — beautiful code blocks with Shiki
-- **Auto changelog** — drop a `CHANGELOG.md` in your project root, it appears as `/changelog`
-- **Auto roadmap** — drop a `ROADMAP.md` in your project root, it appears as `/roadmap`
+- **Changelog page** (opt-in): set `includeChangelog: true` and the root `CHANGELOG.md` appears as `/changelog`
+- **Roadmap page** (opt-in): set `includeRoadmap: true` and the root `ROADMAP.md` appears as `/roadmap`
 
 ## Quick Start
 

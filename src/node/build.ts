@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import { clearifyPlugin } from '../vite-plugin/index.js';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
-import { buildSectionData, type SectionData } from '../core/navigation.js';
+import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import { remarkMermaidToComponent, setPreRenderedMermaidSvgs, clearPreRenderedMermaidSvgs } from '../core/remark-mermaid.js';
 import { mermaidContentHash } from '../core/mermaid-utils.js';
 import type { RouteEntry } from '../types/index.js';
@@ -88,7 +88,7 @@ function formatBytes(bytes: number): string {
 
 /**
  * Flatten scanned section data into the shape the llms.txt generators expect.
- * Docs with a very high `order` (the injected CHANGELOG and ROADMAP) land in
+ * Docs with a very high `order` (CHANGELOG and ROADMAP, when opted in) land in
  * the optional bucket so the main index stays focused on the canonical docs.
  */
 function collectLlmsDocs(sections: SectionData[]): LlmsDocEntry[] {
@@ -221,11 +221,7 @@ export async function buildSite() {
   const allSections = await resolveSections(config, userRoot);
   const productionSections = allSections.filter((s) => !s.draft);
 
-  const rootFiles = {
-    changelogPath: resolve(userRoot, 'CHANGELOG.md'),
-    roadmapPath: resolve(userRoot, 'ROADMAP.md'),
-    ...(config.includeReadme ? { readmePath: resolve(userRoot, 'README.md') } : {}),
-  };
+  const rootFiles = resolveRootFiles(config, userRoot);
 
   // Build SectionData[] for production sections
   const sectionDataList: SectionData[] = productionSections.map((section) =>
