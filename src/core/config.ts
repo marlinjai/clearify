@@ -132,6 +132,8 @@ const ClearifyConfigSchema = z.object({
   customCss: z.string().optional(),
   headTags: z.array(z.string()).optional(),
   includeReadme: z.boolean().default(false),
+  includeChangelog: z.boolean().default(false),
+  includeRoadmap: z.boolean().default(false),
   generateLlmsTxt: z.boolean().default(true),
 });
 

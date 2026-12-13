@@ -266,6 +266,9 @@ export default defineConfig({
     primaryColor: '#3B82F6',
     mode: 'auto',
   },
+  // The root CHANGELOG.md and ROADMAP.md are not published unless you opt in:
+  // includeChangelog: true,
+  // includeRoadmap: true,
 });
 `
       );
@@ -284,6 +287,9 @@ export default defineConfig({
     primaryColor: '#3B82F6',
     mode: 'auto',
   },
+  // The root CHANGELOG.md and ROADMAP.md are not published unless you opt in:
+  // includeChangelog: true,
+  // includeRoadmap: true,
 });
 `
       );

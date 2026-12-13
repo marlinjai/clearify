@@ -67,6 +67,20 @@ export interface ClearifyConfig {
   headTags?: string[];
   includeReadme?: boolean;
   /**
+   * Publish the repository's root `CHANGELOG.md` as `/changelog`.
+   * Default `false`: only the declared sections are published. A root
+   * changelog is often an internal engineering log; opt in only when it is
+   * written for readers of the site.
+   */
+  includeChangelog?: boolean;
+  /**
+   * Publish the repository's root `ROADMAP.md` as `/roadmap`.
+   * Default `false`: only the declared sections are published. A root
+   * roadmap is usually an internal planning document; opt in only when it is
+   * written for readers of the site.
+   */
+  includeRoadmap?: boolean;
+  /**
    * When true (default), `clearify build` writes `llms.txt` and
    * `llms-full.txt` into the output directory for AI agents and crawlers.
    * Requires `siteUrl` to be set. Set to `false` to skip generation.

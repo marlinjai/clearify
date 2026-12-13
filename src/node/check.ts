@@ -2,7 +2,7 @@ import { resolve, relative } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import matter from 'gray-matter';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
-import { scanDocs, type DocFile } from '../core/navigation.js';
+import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
 
 interface BrokenLink {
@@ -210,14 +210,13 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     }
   }
 
-  // Always add root, changelog, and roadmap
+  // Always add root; changelog and roadmap only when the site publishes them
   validRoutes.add('/');
-  const changelogPath = resolve(userRoot, 'CHANGELOG.md');
-  if (existsSync(changelogPath)) {
+  const rootFiles = resolveRootFiles(config, userRoot);
+  if (rootFiles.changelogPath && existsSync(rootFiles.changelogPath)) {
     validRoutes.add('/changelog');
   }
-  const roadmapPath = resolve(userRoot, 'ROADMAP.md');
-  if (existsSync(roadmapPath)) {
+  if (rootFiles.roadmapPath && existsSync(rootFiles.roadmapPath)) {
     validRoutes.add('/roadmap');
   }
 

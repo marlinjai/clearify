@@ -2,7 +2,7 @@ import { resolve, relative, basename, dirname, extname } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import matter from 'gray-matter';
 import { globbySync } from 'globby';
-import type { NavigationItem, PageFrontmatter, RouteEntry, ResolvedSection, SectionNavigation, DocType } from '../types/index.js';
+import type { ClearifyConfig, NavigationItem, PageFrontmatter, RouteEntry, ResolvedSection, SectionNavigation, DocType } from '../types/index.js';
 import { buildSearchIndex, type SearchEntry } from './search.js';
 
 function toTitleCase(str: string): string {
@@ -216,6 +216,23 @@ export interface RootFileOptions {
   changelogPath?: string;
   roadmapPath?: string;
   readmePath?: string;
+}
+
+/**
+ * The root-level files (README.md, CHANGELOG.md, ROADMAP.md) a site publishes.
+ * Each one is opt-in: nothing outside the declared sections is published
+ * unless the config asks for it. Every caller (build, dev server, check)
+ * resolves root files through here so they cannot drift apart.
+ */
+export function resolveRootFiles(
+  config: Pick<ClearifyConfig, 'includeReadme' | 'includeChangelog' | 'includeRoadmap'>,
+  userRoot: string,
+): RootFileOptions {
+  return {
+    ...(config.includeChangelog ? { changelogPath: resolve(userRoot, 'CHANGELOG.md') } : {}),
+    ...(config.includeRoadmap ? { roadmapPath: resolve(userRoot, 'ROADMAP.md') } : {}),
+    ...(config.includeReadme ? { readmePath: resolve(userRoot, 'README.md') } : {}),
+  };
 }
 
 /**

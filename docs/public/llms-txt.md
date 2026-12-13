@@ -37,13 +37,12 @@ The generator walks every production section configured in `clearify.config.ts` 
 
 ## Optional
 
-- [Changelog](https://clearify.lumitra.co/changelog): Release history.
-- [Roadmap](https://clearify.lumitra.co/roadmap): Planned and upcoming features.
+- [Changelog](https://example.com/changelog): Release history.
 ```
 
 The summary for each page is the first prose paragraph of the markdown body. If the body has no prose (reference pages, tables-only), the generator falls back to the frontmatter `summary` or `description` field.
 
-High-order pages like the root `CHANGELOG.md` and `ROADMAP.md` (order >= 9000) land under `## Optional` at the end of the index.
+High-order pages like the root `CHANGELOG.md` and `ROADMAP.md` (order >= 9000, only present when `includeChangelog` or `includeRoadmap` is set) land under `## Optional` at the end of the index.
 
 ## Configuration
 
