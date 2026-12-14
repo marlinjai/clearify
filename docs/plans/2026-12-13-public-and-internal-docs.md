@@ -6,12 +6,13 @@ summary: >
   documentation. The public site is built from an allow list only (shipped in Clearify 2.3.0), internal
   docs are read on an access-protected surface, public changelogs are curated pages rather than the
   engineering log, and continuous integration fails a build that would publish a deny-listed name or a
-  file outside the declared public sections. Four decisions are Marlin's; the rest is decided here.
+  file outside the declared public sections. Marlin decided D1 on 2026-12-14 (the internal site is gated
+  by auth-brain, section 7); D2 to D4 are still his; the rest is decided here.
 type: plan
 status: draft
 date: 2026-12-13
-tags: [clearify, docs, security, leak-prevention, changelog, roadmap, cloudflare-pages]
-projects: [clearify, email-editor, receipt-ocr-app, erp-suite]
+tags: [clearify, docs, security, leak-prevention, changelog, roadmap, cloudflare-pages, auth-brain]
+projects: [clearify, email-editor, receipt-ocr-app, erp-suite, auth-brain]
 ---
 
 # Public and internal documentation, kept apart by construction
@@ -61,7 +62,7 @@ Not found in credible sources: how Framer, Canva and Apple author their public d
 ## 3. The model for Marlin's repositories
 
 1. **The public site is built from an allow list.** Only `docs/public/**` (sections without `draft: true`) and root files a site explicitly opts into. This is Clearify's default since 2.3.0, and the hub clones only `docs/public` of each project. Draft sections are never built for production; a `status: draft` page in a public section is not shipped either.
-2. **Internal docs stay docs-as-code in the repository** (`docs/internal/`, `docs/plans/`), next to the code they describe, so agents read them offline. They are read on an access-protected surface (decision D1), never on the public site.
+2. **Internal docs stay docs-as-code in the repository** (`docs/internal/`, `docs/plans/`), next to the code they describe, so agents read them offline. They are read on a second, internal Clearify site gated by auth-brain (decision D1, section 7), never on the public site.
 3. **The roadmap lives in the Agentic OS**, already decided in the roadmap plan above; `ROADMAP.md` becomes its generated copy. It is never a public page. A public roadmap, if a product wants one, is a short hand-written page in `docs/public/` with a "not a commitment" line.
 4. **The root `CHANGELOG.md` is the engineering log** (semantic-release output, internal detail). A product with outside readers gets a curated `docs/public/changelog.md` written for users (decision D3).
 5. **A leak check runs in CI on the built output** (section 4), so the safeguard does not depend on the folder layout being right.
@@ -87,17 +88,17 @@ Not built, on purpose: per-page `public: true` flags (one more thing to forget; 
 1. **Done 2026-12-13**: allow-list default, consumers bumped, redirects, old deployments deleted.
 2. **Leak check** (one branch in Clearify, about 300 lines): `check --public`, deny-file scan, tests that seed a name into `docs/public` and into a draft section and assert the right one fails. Then one small pull request per docs workflow (email editor, receipts, hub, Clearify's own site) wiring it in with the Infisical term list.
 3. **Redirects option** in Clearify, replacing the workflow steps; deployment runbook.
-4. **Internal surface** per decision D1.
+4. **Internal surface** per decision D1 and section 7: one branch in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
 5. **Curated public changelogs** per decision D3.
 
 ## 6. Decisions for Marlin
 
-**D1. Where do you read internal docs (design docs, plans, runbooks) in a browser?**
+**D1. Where do you read internal docs (design docs, plans, runbooks) in a browser?** Decided by Marlin on 2026-12-14, see section 7.
 Today they are only readable in the repositories (GitHub or locally). The public sites can no longer show them.
-- A. A second Clearify site per hub with the internal sections included, behind Cloudflare Access (sign-in with your account), for example internal.docs.lumitra.co. Cheap to build (about a day), works now, same look as the public docs. Cost: one more site to keep. Note: Access must be its own application on the custom domain, and the `*.pages.dev` address needs protecting too.
-- B. Render them inside the Agentic OS, per project, next to the roadmap that is moving there. Best long term (one place, tenant-bounded access, phone-friendly), but it is new product work in the Agentic OS.
+- A. A second Clearify site per hub with the internal sections included, behind a sign-in gate. First proposed with Cloudflare Access; on Marlin's question "why not gate it through auth-brain, our own auth service?" the gate is auth-brain (section 7).
+- B. Render them inside the Agentic OS, per project, next to the roadmap that is moving there. Best long term, but new product work in the Agentic OS.
 - C. Nothing: read them in the repository.
-- **Recommendation: A now, B later** when the Agentic OS gets a documents view; A is reversible and B can replace it without moving any files.
+- **Answer: A, gated by auth-brain**; B can replace it later without moving any files.
 
 **D2. Seven repositories are public on GitHub, so their internal notes are public there no matter what the docs sites do.** Public: receipt-ocr-app, storage-brain, framer-clone (Lumitra Sites), data-table, analytics-platform, brain-core, clearify. Private: email-editor, ERP-suite, auth-brain, lumitra-studio. Each public one carries `docs/internal`, `docs/plans`, `ROADMAP.md` and `CHANGELOG.md`.
 - A. Run the deny-list scan (phase 2) over those repositories first, then decide per repository; a repository with client or operator details goes private or has the notes moved out.
@@ -116,3 +117,53 @@ Example: the email editor's users would see "June: scheduled sends, breaking: no
 - A. Replace it with a neutral example ("Example Shop website").
 - B. Keep it: the relationship with ŌPUNTIA is public and you are fine naming it.
 - **Recommendation: A**, because public docs should not depend on a client relationship staying public, and an example name loses nothing.
+
+## 7. The internal docs site, gated by auth-brain (D1, decided 2026-12-14)
+
+**What Marlin decided.** The internal Clearify site is not behind Cloudflare Access. It is gated by auth-brain, the shared Lumitra login at `auth.lumitra.co`, with the same session check every `lumitra.co` app uses: the shared session cookie (`lumitra_session`, set for all of `lumitra.co`) is verified against auth-brain on every request, the way the inbox does after amendment B2 of the hosted mailboxes build plan (the inbox uses the shared cookie and checks the company on every request). Only members of Lumitra's own company get in. Signed-out visitors go to the shared login and come back to the page they asked for.
+
+Why this beats Cloudflare Access: one login and one member list for everything Lumitra runs, a person removed from the company loses the docs on their next request (no second list in Cloudflare to forget), and the second factor rule is the shared login's.
+
+### How it is built
+
+- **Two builds from one hub.** The public site stays exactly as it is (allow list, section 3). The internal site is a second build of the hub with the internal sections (`docs/internal`, `docs/plans`) included, deployed to its own Cloudflare Pages project at `internal-docs.lumitra.co`. It must sit under `lumitra.co`, or the browser never sends the shared cookie.
+- **How the internal build is made.** Today the hub workflow clones only `docs/public` of each project, and Clearify drops `draft: true` sections from a production build (`src/node/build.ts`). Clearify has no `--config` flag; it reads `clearify.config.*` from the folder it runs in. So the internal build runs from its own folder in the hub (for example `internal/`) with its own config that declares the internal folders as ordinary sections, and its own clone step that also fetches `docs/internal` and `docs/plans`. Unverified until the build: whether that works without a Clearify change; if it does not, a small Clearify branch comes first. The internal build deploys only to the internal Pages project, in a separate workflow job whose deploy step names that project literally, never to a public project. The blocked-names scan does not run on it (the names are expected there); gitleaks does.
+- **The gate is a Pages Function, not a zone Worker route.** A `functions/_middleware.ts` in the internal Pages project runs before every file it serves: pages, the search index, `llms.txt`, the sitemap, images. It runs on every address of that project too, including `*.pages.dev` and each old deployment's hash address, which a Worker bound to the custom domain would not cover. No `_routes.json` may exclude anything from it.
+- **No credential for the check.** auth-brain's `/api/sessions/verify` takes only the visitor's cookie (read in code on 2026-12-14), so the internal Pages project holds no secret for the gate. The Software Development Kit (SDK) call has no timeout of its own, so the gate passes it a `fetch` with a 3 second limit.
+- **The gate uses the shared login's package, not its own code.** The suite sign-in standard (`knowledge-base/standards/suite-app-sign-in.md`, rule 9) calls an app that reads auth-brain's verify endpoint with its own code a defect. `@marlinjai/auth-brain-sdk` already verifies a session from a Worker (`verifySession`, plain `fetch`, and it throws on an outage instead of answering "no session", read in code on 2026-12-14). What it lacks is the app-grant matching (`matchWorkspaces`, today only in `@marlinjai/auth-brain-nextjs`) and the login redirect. So the auth-brain branch adds a small static-site gate to the SDK, `createStaticSiteGate({ app, requireAmr })`, sharing that matching code rather than copying it, and the internal site's middleware is a few lines calling it. Unverified: whether the matching code imports anything Node-only; it moves only if it runs in the Workers runtime.
+- **Membership is the gate, as for every app, and it is workspace membership.** The shared matching (`matchWorkspaces`, read in code on 2026-12-14) admits a session only through a workspace of a company that holds the app grant: a granted company with no workspace admits nobody. So auth-brain gets an app slug `internal-docs` granted to Lumitra's company, and Lumitra's company gets one workspace, "Internal docs". Company owners and admins are admins of it by inheritance; a plain company member is invited to that workspace directly (plain members never inherit, per the sign-in standard). No list of addresses in the site.
+- **Lumitra's company is also pinned.** The gate is configured with Lumitra's company id and admits only memberships in that company, so a grant given to a client's company by mistake still opens nothing. Decided here (the coordinator's brief says "only members of Lumitra's own company", and the grant alone would rest on nobody ever granting it elsewhere), say so if you disagree.
+- **Second factor required** (`requireAmr: ['mfa']`): the internal pages carry client names and an operator's street address, the reason for this plan. A session without a second factor is sent to the shared login's step-up page, then back. Decided here, say so if you disagree.
+- **The host goes on the sign-in allow list.** auth-brain sends a person back after sign-in only to an `https` address on a registered app host (`safeReturnTo`). `internal-docs.lumitra.co` is registered with the app slug, or every sign-in would land on the portal instead of the page.
+- **Fail closed at the platform level, not only in the code.** Cloudflare's Pages documentation (read 2026-12-14) says a project on the Workers Free plan can be set to "fail open" when its daily allowance of Functions requests (100,000) runs out, which serves the static files without running the gate. The internal project is set to "fail closed" (an error page instead), and the build checks that setting first; moving it to the paid Workers plan removes the daily limit altogether. The gate never calls `passThroughOnException`, and wraps its whole body so any exception answers the 503 page below, never the files. A `_headers` file does not apply to responses a Function returns, so the gate sets `Cache-Control` and `X-Robots-Tag` itself.
+- **Freshness.** Verify answers may be cached in the isolate for 30 seconds at most, the same bound the shared cookie mode gives other apps, so a removed member is out within 30 seconds.
+
+### Every path a visitor can take
+
+| Situation | What the gate answers |
+|---|---|
+| Signed in, member of Lumitra's company, second factor done | The page, with `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`, so no shared cache and no search engine ever holds it. |
+| No cookie, or a cookie auth-brain does not recognise | `302` to `https://auth.lumitra.co/login?return_to=` plus the full address asked for; after sign-in the person lands on that page. |
+| Session expired | The same as no cookie: auth-brain answers "no session", the gate sends the person to sign in and back. |
+| Signed in without a second factor | `302` to the shared login's step-up page with the same return address. If the step-up comes back still without one, a `403` page says a second factor is required and links to the security settings, never a loop. |
+| Signed in, but with no membership of the "Internal docs" workspace in Lumitra's company | `403` page: "Signed in as `name@example.com`, which has no access to Lumitra's internal docs", with links to switch account and to sign out. No redirect, so no loop. |
+| auth-brain down, timing out (3 seconds) or answering an error | `503` page: "The sign-in service cannot be reached right now, so the internal docs are not shown. Try again in a minute", with `Retry-After` and `no-store`. Never the docs: the gate fails closed. |
+| Request on `*.pages.dev` or a hash address | `301` to the same path on `internal-docs.lumitra.co`, where the cookie exists. A request that never reaches the custom domain is never served the docs. |
+| Signing out | The shared sign-out ends the session everywhere; the next request on the internal site goes to the login. |
+
+Agents keep reading the files in the repositories and are not affected.
+
+### Tests and proof
+
+- In the auth-brain branch: unit tests for each row of the table above against a stubbed verify endpoint (outage, timeout, expired, no grant, no second factor, granted), including a test that the outage path never calls the asset handler.
+- After the internal site is deployed: a browser run on the automation profile signed in as a Lumitra member (page shown), signed out (login, then back to the same page), and a `curl` without a cookie on the custom domain, on `pages.dev` and on a hash address, each with no internal content in the body. The signed-in run needs a session with a second factor; if the automation profile has none, that one step goes to Marlin (a passkey or code only he can give).
+
+### Who each protection protects against
+
+| Protection | Protects against |
+|---|---|
+| The gate on every file, every address of the project | Anyone on the internet reading internal pages, the search index or `llms-full.txt` by guessing a path or a deployment address. |
+| Company membership with an app grant | A person with a Lumitra login who is not in Lumitra's own company (a client's user, for example). |
+| Second factor | A stolen or guessed password of a member. |
+| Fail closed on outage, `no-store` | A cache or an auth-brain outage serving the pages without a check. |
+
