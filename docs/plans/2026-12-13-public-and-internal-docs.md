@@ -88,7 +88,7 @@ Not built, on purpose: per-page `public: true` flags (one more thing to forget; 
 1. **Done 2026-12-13**: allow-list default, consumers bumped, redirects, old deployments deleted.
 2. **Leak check** (one branch in Clearify, about 300 lines): `check --public`, deny-file scan, tests that seed a name into `docs/public` and into a draft section and assert the right one fails. Then one small pull request per docs workflow (email editor, receipts, hub, Clearify's own site) wiring it in with the Infisical term list.
 3. **Redirects option** in Clearify, replacing the workflow steps; deployment runbook.
-4. **Internal surface** per decision D1 and section 7: one branch in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
+4. **Internal surface** per decision D1 and section 7: one branch in Clearify (the generic internal build and the "behind a sign-in" docs page), one in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
 5. **Curated public changelogs** per decision D3.
 
 ## 6. Decisions for Marlin
@@ -137,6 +137,14 @@ Why this beats Cloudflare Access: one login and one member list for everything L
 - **The host goes on the sign-in allow list.** auth-brain sends a person back after sign-in only to an `https` address on a registered app host (`safeReturnTo`). `internal-docs.lumitra.co` is registered with the app slug, or every sign-in would land on the portal instead of the page.
 - **Fail closed at the platform level, not only in the code.** Cloudflare's Pages documentation (read 2026-12-14) says a project on the Workers Free plan can be set to "fail open" when its daily allowance of Functions requests (100,000) runs out, which serves the static files without running the gate. The internal project is set to "fail closed" (an error page instead), and the build checks that setting first; moving it to the paid Workers plan removes the daily limit altogether. The gate never calls `passThroughOnException`, and wraps its whole body so any exception answers the 503 page below, never the files. A `_headers` file does not apply to responses a Function returns, so the gate sets `Cache-Control` and `X-Robots-Tag` itself.
 - **Freshness.** Verify answers may be cached in the isolate for 30 seconds at most, the same bound the shared cookie mode gives other apps, so a removed member is out within 30 seconds.
+
+### Clearify itself stays free of any sign-in (decided 2026-12-14)
+
+Clearify is a public npm package, and most people who use it for internal docs will have no Lumitra login and no `lumitra.co` address. So the auth-brain gate never goes into Clearify: it lives in `@marlinjai/auth-brain-sdk` and in the hub's internal Pages project, and Clearify does not depend on auth-brain. Clearify's part is generic and works for anyone:
+
+- **Building an internal site is a Clearify feature**: a second build that includes the internal sections, writes into its own output folder, marks every page `noindex`, writes no sitemap and no `llms.txt` unless asked, and prints a warning that the output must be served behind a sign-in.
+- **Who may read it is the host's job.** Clearify's documentation gets a page "Internal docs behind a sign-in" with the usual options: Cloudflare Access, Vercel or Netlify password protection, an identity-aware proxy (for example oauth2-proxy in front of any static host), or a small edge function calling the team's own login, with the Lumitra gate as the worked example.
+- **Lumitra sites on another domain** (a customer's own domain) do not get the shared cookie, which is set only for `lumitra.co`. There the gate signs in through auth-brain's OpenID Connect provider instead, as the suite sign-in standard prescribes for off-domain apps (rule 2). Not built until such a site exists.
 
 ### Every path a visitor can take
 
