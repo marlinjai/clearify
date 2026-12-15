@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=b4b6f7c241cd3b0fcaa122668137ebaf0c2dc5673d2d067614c111d0c8b8442c: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=394f71ea7e40e011ba0288f58723b3cd200681a98026861fa878527acb688c73: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -274,6 +274,13 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 
 - [ ] Bring the Clearify Pages deployments under Terraform (Cloudflare Pages project + domain + DNS + HUB_DISPATCH_TOKEN + API tokens via Infisical), the last piece of Marlin's stack not in the infra repo. See [plan](docs/plans/2026-04-19-clearify-iac-alignment.md). (2026-11-08) <!-- aos:LUM-978 -->
 - [ ] Visual diagram editor: an interactive ReactFlow-based diagram/whiteboard editor with dev-server write-back to source markdown. See [plan](docs/plans/2026-03-01-visual-diagram-editor-plan.md). (2026-11-08) <!-- aos:LUM-979 -->
+- [ ] Emit a real 404.html (styled, with search and a link home) so unknown addresses answer 404 instead of the home page (2026-12-15) <!-- aos:LUM-1657 -->
+- [ ] Header fits narrow screens: below about 640 px search collapses to an icon that opens the search dialog and the site name truncates; no horizontal overflow at 390 px (2026-12-15) <!-- aos:LUM-1658 -->
+- [ ] Large API references: split a reference with many operations into smaller pages so the pre-rendered page stays light (a 162-operation spec gives 6 MB of HTML, 225 KB gzipped) (2026-12-15) <!-- aos:LUM-1659 -->
+- [ ] Relative Markdown links resolve against the source file, not the page address: rewrite ./x, x.md, README.md and index.md links at build time against the section base path and the hub prefix, and cover them in the link checker (2026-12-15) <!-- aos:LUM-1660 -->
+- [ ] Project icons as SVG files: hub project icon and hubProject.icon accept a path to an SVG, copied into the build like the logo and shown at about 20 px in the text colour (2026-12-15) <!-- aos:LUM-1661 -->
+- [ ] Theme toggle only when the mode can change: hide it when theme.mode is light or dark (2026-12-15) <!-- aos:LUM-1662 -->
+- [ ] Favicon from the logo by default (logo.dark, else logo.light), with a favicon option, instead of an emoji (2026-12-15) <!-- aos:LUM-1663 -->
 
 ## Out of Scope
 
