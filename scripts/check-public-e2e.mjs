@@ -7,7 +7,7 @@
 //      that name passes;
 //   3. the output never prints a term.
 // Every name here is invented.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -36,7 +36,7 @@ try {
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
-    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', sections: [" +
+    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
       "{ label: 'Docs', docsDir: './docs/public' }," +
       "{ label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true }] };\n",
   );
@@ -55,6 +55,10 @@ try {
 
   const build = run(['build']);
   expect('the site builds', build.code === 0, build.out.slice(-2000));
+
+  let redirects = '';
+  try { redirects = readFileSync(join(root, 'docs-dist', '_redirects'), 'utf-8'); } catch {}
+  expect('the build writes the configured redirects', redirects === '/roadmap / 301\n/old/* /guide 302\n', JSON.stringify(redirects));
 
   const both = run(['check', '--public', '--deny-file', 'both.txt']);
   expect('a public page with a blocked name fails the check', both.code === 1, both.out);

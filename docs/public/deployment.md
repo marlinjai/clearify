@@ -43,6 +43,25 @@ host:re:\b[a-z0-9-]+\.internal\.example\b
 
 A finding names the file, the line, the entry number and its category, never the term or the matched text, and any part of a path that matches is shown as `[blocked]`. The check also fails when the output has no `index.html` (the build did not run or wrote elsewhere) or holds a symbolic link, which it never follows; binary files (images, fonts) are counted, not scanned. That keeps the list out of CI logs, which are public for a public repository. For the same reason, **keep the deny file out of the repository**: store it in your secrets manager and write it to a temporary file outside the checkout in the workflow (`$RUNNER_TEMP` on GitHub Actions). An empty or missing deny file fails the check rather than passing it.
 
+## Removing or renaming a page
+
+A static host can keep a removed page online: Cloudflare Pages serves a file that a new deployment no longer has for up to a week, and a cache purge does not clear it. Every old deployment also stays reachable at its own address (`<hash>.<project>.pages.dev`). So when a page goes away:
+
+1. **Redirect its path** with the `redirects` option, so the old address answers with the redirect instead of the old file:
+
+   ```ts
+   export default defineConfig({
+     redirects: [
+       { from: '/roadmap', to: '/' },
+       { from: '/roadmap/*', to: '/' },
+       { from: '/guides/old-name', to: '/guides/new-name', status: 301 },
+     ],
+   });
+   ```
+
+   Clearify writes them to `docs-dist/_redirects`, after any `_redirects` your site already ships. Two rules for the same path fail the build.
+2. **If the page must not be readable any more** (it held something private), delete the old deployments that still carry it: in the Cloudflare dashboard (Workers and Pages, the project, Deployments) or with the Cloudflare API, every deployment except the current production one. A redirect does not reach those addresses.
+
 ## Cloudflare Pages (Recommended)
 
 Cloudflare Pages gives you global CDN, automatic HTTPS, and preview deployments on PRs — all on the free tier.

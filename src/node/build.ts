@@ -19,6 +19,7 @@ import { mermaidContentHash } from '../core/mermaid-utils.js';
 import type { RouteEntry } from '../types/index.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { generateLlmsTxt, generateLlmsFullTxt, type LlmsDocEntry } from '../core/llms-txt.js';
+import { writeRedirects } from '../core/redirects.js';
 
 function findPackageRoot(): string {
   let dir = fileURLToPath(new URL('.', import.meta.url));
@@ -405,6 +406,10 @@ export async function buildSite() {
       console.warn(`    Failed to pre-render ${renderPath}:`, err instanceof Error ? err.message : err);
     }
   }
+
+  // --- Step 3b: Redirects for retired paths ---
+  const redirectCount = writeRedirects(outDir, config.redirects ?? []);
+  if (redirectCount > 0) console.log(`  Wrote ${redirectCount} redirect(s) to _redirects`);
 
   // --- Step 4: Generate robots.txt ---
   writeFileSync(resolve(outDir, 'robots.txt'), generateRobotsTxt(config.siteUrl));
