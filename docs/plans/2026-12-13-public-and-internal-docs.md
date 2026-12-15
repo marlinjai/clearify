@@ -7,9 +7,10 @@ summary: >
   docs are read on an access-protected surface, public changelogs are curated pages rather than the
   engineering log, and continuous integration fails a build that would publish a deny-listed name or a
   file outside the declared public sections. Marlin decided D1 on 2026-12-14 (the internal site is gated
-  by auth-brain, section 7); D2 to D4 are still his; the rest is decided here.
+  by auth-brain, section 7) and D2 to D4 on 2026-12-15 (scan the public repositories first, curated
+  changelogs for Clearify and the Storage Brain SDK, a neutral example client); the rest is decided here.
 type: plan
-status: draft
+status: in-progress
 date: 2026-12-13
 tags: [clearify, docs, security, leak-prevention, changelog, roadmap, cloudflare-pages, auth-brain]
 projects: [clearify, email-editor, receipt-ocr-app, erp-suite, auth-brain]
@@ -76,7 +77,7 @@ Each protection names who it protects against, per the global rule.
 | Allow-list build (shipped, 2.3.0) | An agent or a release step adding a root file or folder that becomes public by accident (this incident). | Done. |
 | `clearify check --public`: fails when the built `docs-dist` contains a route whose source file is outside a non-draft section. | A future Clearify feature or config change reintroducing a deny-list path. | Clearify, one branch. |
 | Deny-list scan of the built output: case-insensitive match of client names, partner names, operator names, internal hostnames (Tailscale, admin domains) in every emitted file, including the search index, sitemap and `llms-full.txt`. Fails the docs deploy. | A person or agent writing a client or operator name into a public page. | Clearify `check --public --deny-file <path>`; each docs workflow runs it before `wrangler pages deploy`. |
-| The deny list itself lives outside the repositories, in Infisical (one secret holding the term list, read by the existing docs-deploy machine identity), because several of these repositories are public on GitHub and a list of client names is itself a leak. | The deny list leaking the names it guards. | infra (Terraform for the secret path), docs workflows. |
+| The deny list itself lives outside the repositories, in Infisical (one secret holding the term list, read by the existing docs-deploy machine identity), because several of these repositories are public on GitHub and a list of client names is itself a leak. | The deny list leaking the names it guards. | Done 2026-12-15: secret `DOCS_DENY_TERMS` in Infisical project Infrastructure, `prod`, folder `/ci-cd/docs-deploy`, which the docs-deploy identity already reads, so no Terraform change. One entry per line, `<category>:<term>` (a plain term, matched case-insensitively with diacritics and `ß` folded) or `<category>:re:<regex>`; categories `client`, `partner`, `operator`, `host`. Reports name the entry's number and category, never the term. |
 | gitleaks over `docs/public` in the docs workflow. | Tokens or keys pasted into a public page. | Docs workflows. |
 | Retired routes: a Clearify `redirects` option written to `_redirects`, replacing the three hand-written workflow steps from 2026-12-13. Removing a page from a public site also deletes the old Pages deployments that still carry it. | Asset retention and hash-address deployments keeping a removed page online for a week or forever. | Clearify, plus a runbook line in `docs/public/deployment.md`. |
 | `clearify init` scaffolds `docs/internal` as `draft: true` and writes no opt-in for root files (shipped in 2.3.0 as commented hints). | A new project starting with the unsafe layout. | Done. |
@@ -105,18 +106,21 @@ Today they are only readable in the repositories (GitHub or locally). The public
 - B. Make every repository that is not meant as open source private now.
 - C. Keep them public as they are.
 - **Recommendation: A**, because it answers the question with evidence and touches nothing until you have seen the result. Whether these are open source products is your call, which is why this is a question.
+- **Answer (Marlin, 2026-12-15): A.** The scan ran the same day over fresh clones of all seven repositories (current files per area and all of git history, counts only). Results went to Marlin through the coordinator, never into a repository or pull request. Hostnames and examples in current files were fixed where they were live on a public site or on npm; repositories whose plans or roadmap name a client wait for Marlin's per-repository call, because fixing current files leaves the names in git history. No visibility was changed.
 
 **D3. Should products with outside readers get a curated public changelog?**
 Example: the email editor's users would see "June: scheduled sends, breaking: none" instead of commit-level notes naming clients.
 - A. Yes, for the email editor, Clearify and Storage Brain (the ones with outside users or a published software development kit, SDK); a hand-written `docs/public/changelog.md` updated at release.
 - B. No public changelog for now.
 - **Recommendation: A for Clearify and the Storage Brain SDK** (npm users read release notes) **and B for the email editor until it has outside users.**
+- **Answer (Marlin, 2026-12-15): A for Clearify and the Storage Brain SDK only**, a hand-written `docs/public/changelog.md` updated at release; none for the email editor.
 
-**D4. The email editor's public docs name ŌPUNTIA.**
-`docs/public/mail-contract.md` uses ŌPUNTIA as the example client in five places (for example `"app": "ŌPUNTIA website"`). It is live on docs.email-editor.lumitra.co today. This was not part of the roadmap and changelog leak and was left untouched.
+**D4. The email editor's public docs name the pilot client.**
+`docs/public/mail-contract.md` uses the pilot client as the example client in five places (for example as the `"app"` value of a JSON example). It is live on docs.email-editor.lumitra.co today. This was not part of the roadmap and changelog leak and was left untouched.
 - A. Replace it with a neutral example ("Example Shop website").
-- B. Keep it: the relationship with ŌPUNTIA is public and you are fine naming it.
+- B. Keep it: the relationship with the client is public and you are fine naming it.
 - **Recommendation: A**, because public docs should not depend on a client relationship staying public, and an example name loses nothing.
+- **Answer (Marlin, 2026-12-15): A**, "Example Shop" (email-editor #385).
 
 ## 7. The internal docs site, gated by auth-brain (D1, decided 2026-12-14)
 
