@@ -47,6 +47,27 @@ export function descriptionToHtml(markdown: string, options: { links?: boolean }
 // Values that are data, not documentation: a "description" inside them is
 // part of an example, not prose to render.
 const DATA_KEYS = new Set(['example', 'examples', 'default', 'enum', 'const', 'x-example']);
+// Maps whose keys are names chosen by the spec author (a property may be
+// called "example"); there those words are names, not data.
+const NAME_MAPS = new Set([
+  'properties', 'patternProperties', '$defs', 'definitions', 'paths', 'schemas', 'parameters',
+  'requestBodies', 'headers', 'securitySchemes', 'links', 'callbacks', 'content', 'encoding',
+  'variables', 'webhooks', 'pathItems',
+]);
+
+/** A copy of a data value without any HTML key, at any depth. */
+function stripHtmlKeys(value: unknown, seen = new Map<object, unknown>()): unknown {
+  if (Array.isArray(value)) return value.map((v) => stripHtmlKeys(v, seen));
+  if (!value || typeof value !== 'object') return value;
+  const done = seen.get(value);
+  if (done) return done;
+  const out: Record<string, unknown> = {};
+  seen.set(value, out);
+  for (const [key, child] of Object.entries(value)) {
+    if (key !== DESCRIPTION_HTML_KEY && key !== DESCRIPTION_TEXT_HTML_KEY) out[key] = stripHtmlKeys(child, seen);
+  }
+  return out;
+}
 
 /**
  * Adds DESCRIPTION_HTML_KEY beside every string `description` in a spec,
@@ -63,7 +84,7 @@ export function withDescriptionHtml<T>(spec: T): T {
     if (html === undefined) rendered.set(key, (html = descriptionToHtml(text, { links })));
     return html;
   };
-  const walk = (value: unknown, inResponses = false): unknown => {
+  const walk = (value: unknown, inResponses = false, inNameMap = false): unknown => {
     if (Array.isArray(value)) return value.map((v) => walk(v));
     if (!value || typeof value !== 'object') return value;
     const done = seen.get(value);
@@ -73,12 +94,13 @@ export function withDescriptionHtml<T>(spec: T): T {
     for (const [key, child] of Object.entries(value)) {
       // HTML keys come only from this function, never from the spec itself.
       if (key === DESCRIPTION_HTML_KEY || key === DESCRIPTION_TEXT_HTML_KEY) continue;
-      if (DATA_KEYS.has(key)) out[key] = child;
+      // Data keeps its text as written, minus any HTML key.
+      if (DATA_KEYS.has(key) && !inNameMap) out[key] = stripHtmlKeys(child);
       else if (key === 'responses' && child && typeof child === 'object' && !Array.isArray(child)) {
         const responses: Record<string, unknown> = {};
         for (const [code, response] of Object.entries(child)) responses[code] = walk(response, true);
         out[key] = responses;
-      } else out[key] = walk(child);
+      } else out[key] = walk(child, false, NAME_MAPS.has(key));
     }
     const description = (value as Record<string, unknown>).description;
     if (typeof description === 'string' && description.trim()) {

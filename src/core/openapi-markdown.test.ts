@@ -103,6 +103,25 @@ describe('markup injection', () => {
     expect(html).toContain('Recursive: the same Filter as above.');
   });
 
+  it('a property named like a data key is a schema: rendered, and author HTML keys dropped', () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    const out: any = withDescriptionHtml({ type: 'object', properties: {
+      example: { type: 'string', description: 'The `example`', [DESCRIPTION_HTML_KEY]: evil },
+      default: { type: 'string', description: 'x', [DESCRIPTION_HTML_KEY]: evil },
+    }, components: { schemas: { enum: { description: 'e', [DESCRIPTION_HTML_KEY]: evil } } } });
+    expect(out.properties.example[DESCRIPTION_HTML_KEY]).toContain('<code>example</code>');
+    expect(out.properties.default[DESCRIPTION_HTML_KEY]).toBe('<p>x</p>');
+    expect(out.components.schemas.enum[DESCRIPTION_HTML_KEY]).toBe('<p>e</p>');
+    const html = renderToString(React.createElement(SchemaViewer, { schema: out, defaultExpanded: true }));
+    expect(html).not.toMatch(/<img|onerror/);
+  });
+
+  it('strips author HTML keys inside example data while keeping the data as written', () => {
+    const out: any = withDescriptionHtml({ example: { description: '**raw**', [DESCRIPTION_HTML_KEY]: '<img>' }, enum: [{ [DESCRIPTION_TEXT_HTML_KEY]: 'x', v: 1 }] });
+    expect(out.example).toEqual({ description: '**raw**' });
+    expect(out.enum).toEqual([{ v: 1 }]);
+  });
+
   it('a spec passed by hand loses its HTML keys', () => {
     const out: any = withoutDescriptionHtml({ info: { description: 'd', [DESCRIPTION_HTML_KEY]: '<img src=x onerror=1>' }, list: [{ [DESCRIPTION_TEXT_HTML_KEY]: 'x' }] });
     expect(out.info).toEqual({ description: 'd' });
