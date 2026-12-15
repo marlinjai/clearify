@@ -22,4 +22,7 @@
   with the candidate and with the Clearify the hub pins (each snapshot installs from the hub's
   lockfile, with a fresh clone cache, nothing written into the checkout), fails on a build or `check --public` failure, and fails on a page
   the pinned release builds but the candidate drops (unless `--allow-removed '<why>'`); its summary says
-  when no comparison was possible. CI fails such a pull request without the line.
+  when no comparison was possible. CI fails such a pull request without the line. The canary
+  stays a local pre-release aid on purpose: this public repository holds no credential for a
+  private hub (decided 2026-12-15). The gate for a hub is its own pull request that bumps its
+  pinned Clearify, whose run builds the whole hub before merge.
