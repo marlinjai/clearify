@@ -12,6 +12,12 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.5 (2026-12-15)
+
+- **New: the `redirects` option.** Clearify writes the redirects you configure to `_redirects` in the output, for pages you remove or rename, instead of a hand-written workflow step. See [Removing or renaming a page](./deployment.md#removing-or-renaming-a-page).
+
+Nothing to change when you upgrade. If your deploy workflow appends to `docs-dist/_redirects` itself, move those lines into `redirects`.
+
 ## 2.4 (2026-12-15)
 
 - **New: `clearify check --public`.** Run it after `clearify build` and before you deploy. It fails when the output holds a page from no public section, and with `--deny-file` when any built file (pages, scripts, the search index, the sitemap, `llms.txt`, `llms-full.txt`, file names) contains a name from your deny list: client names, people's names and addresses, internal hostnames. Findings never print the name itself, so the check is safe in the public log of a public repository. See [Deployment](./deployment.md#check-the-output-before-you-deploy).

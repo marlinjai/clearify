@@ -35,6 +35,17 @@ const SectionConfigSchema = z.object({
   git: RemoteGitSourceSchema.optional(),
 });
 
+/**
+ * A redirect written to `<outDir>/_redirects` (the Cloudflare Pages and Netlify
+ * format). `from` is a path on this site, `*` allowed as a splat; `to` is a
+ * path (`:splat` allowed) or an absolute http(s) URL.
+ */
+export const RedirectSchema = z.object({
+  from: z.string().regex(/^\/[^\s]*$/, 'a redirect `from` must be a path starting with "/" and without spaces'),
+  to: z.string().regex(/^(\/|https?:\/\/)[^\s]*$/, 'a redirect `to` must be a path starting with "/" or an http(s) URL, without spaces'),
+  status: z.union([z.literal(301), z.literal(302), z.literal(303), z.literal(307), z.literal(308)]).default(301),
+});
+
 const MermaidConfigSchema = z.object({
   strategy: z.enum(['client', 'build']).default('client'),
 }).default({ strategy: 'client' });
@@ -135,6 +146,7 @@ const ClearifyConfigSchema = z.object({
   includeChangelog: z.boolean().default(false),
   includeRoadmap: z.boolean().default(false),
   generateLlmsTxt: z.boolean().default(true),
+  redirects: z.array(RedirectSchema).default([]),
 });
 
 /** Zod schema for clearify.data.json — Tier 1+2 visual-config fields, all optional. */

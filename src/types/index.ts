@@ -86,6 +86,22 @@ export interface ClearifyConfig {
    * Requires `siteUrl` to be set. Set to `false` to skip generation.
    */
   generateLlmsTxt?: boolean;
+  /**
+   * Redirects written to `<outDir>/_redirects` at build time (Cloudflare Pages
+   * and Netlify read this file). Use them for pages you remove or rename: a
+   * static host can keep serving a removed file for days (Cloudflare Pages
+   * keeps it up to a week), so the old path must point somewhere.
+   * Default status 301.
+   */
+  redirects?: RedirectRule[];
+}
+
+export interface RedirectRule {
+  /** A path on this site, starting with "/". A trailing `*` matches the rest. */
+  from: string;
+  /** A path on this site (`:splat` inserts what `*` matched) or an http(s) URL. */
+  to: string;
+  status?: 301 | 302 | 303 | 307 | 308;
 }
 
 export interface NavigationItem {
