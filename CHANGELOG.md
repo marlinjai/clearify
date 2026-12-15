@@ -1,3 +1,10 @@
+# [2.9.0](https://github.com/marlinjai/clearify/compare/v2.8.2...v2.9.0) (2026-12-15)
+
+
+### Features
+
+* **hub:** a hub canary before releases that change hub behaviour ([#28](https://github.com/marlinjai/clearify/issues/28)) ([634de0d](https://github.com/marlinjai/clearify/commit/634de0df977d4d9e68d5bb3086b140fb6d056795))
+
 ## [2.8.2](https://github.com/marlinjai/clearify/compare/v2.8.1...v2.8.2) (2026-12-15)
 
 
