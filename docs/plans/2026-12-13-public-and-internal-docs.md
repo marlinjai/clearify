@@ -10,7 +10,7 @@ summary: >
   by auth-brain, section 7) and D2 to D4 on 2026-12-15 (scan the public repositories first, curated
   changelogs for Clearify and the Storage Brain SDK, a neutral example client); the rest is decided here.
 type: plan
-status: in-progress
+status: completed
 date: 2026-12-13
 tags: [clearify, docs, security, leak-prevention, changelog, roadmap, cloudflare-pages, auth-brain]
 projects: [clearify, email-editor, receipt-ocr-app, erp-suite, auth-brain]
@@ -92,7 +92,7 @@ Not built, on purpose: per-page `public: true` flags (one more thing to forget; 
 4. **Internal surface** per decision D1 and section 7: one branch in Clearify (the generic internal build and the "behind a sign-in" docs page), one in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
 5. **Curated public changelogs** per decision D3.
 
-Progress (2026-12-15): phase 2 done (Clearify 2.4.x `check --public`; the email editor, receipts and hub docs workflows run it with the Infisical list and gitleaks, also on pull requests); phase 3 done (Clearify 2.5 `redirects`); phase 5 done (release notes for Clearify and the Storage Brain SDK, enforced at release); phase 4 in progress: Clearify 2.6 `build --internal` released; the gate released as `createStaticSiteGate` in `@marlinjai/auth-brain-sdk` 2.1.0 (auth-brain#282); the hub's internal build job in review.
+Progress (2026-12-15): phase 2 done (Clearify 2.4.x `check --public`; the email editor, receipts and hub docs workflows run it with the Infisical list and gitleaks, also on pull requests); phase 3 done (Clearify 2.5 `redirects`); phase 5 done (release notes for Clearify and the Storage Brain SDK, enforced at release); phase 4 done: Clearify 2.6 `build --internal` released; the gate released as `createStaticSiteGate` in `@marlinjai/auth-brain-sdk` 2.1.0 (auth-brain#282); the hub's internal build deployed to internal-docs.lumitra.co, every deploy followed by a check that each address answers only through the gate; every hub source contributes its internal sections, nested under its tab.
 
 **Marlin's yes of 2026-12-15 to the production steps of the internal site**, carried out the same day: the app `internal-docs` granted to Lumitra's company and its workspace "Internal docs" created in production auth-brain; the Cloudflare Pages project `internal-docs` created with `fail_open = false` for production and preview, its custom domain internal-docs.lumitra.co and the CNAME in the lumitra.co zone (Terraform, marlinjai/infra `deployments/internal-docs`). The pinned company id is kept in Infisical (infrastructure project, `/ci-cd/docs-deploy`, `INTERNAL_DOCS_COMPANY_ID`), never in a repository. Rollback: `tfrun.sh destroy` in that Terraform directory, and revoking the grant.
 
@@ -176,6 +176,11 @@ Agents keep reading the files in the repositories and are not affected.
 
 - In the auth-brain branch: unit tests for each row of the table above against a stubbed verify endpoint (outage, timeout, expired, no grant, no second factor, granted), including a test that the outage path never calls the asset handler.
 - After the internal site is deployed: a browser run on the automation profile signed in as a Lumitra member (page shown), signed out (login, then back to the same page), and a `curl` without a cookie on the custom domain, on `pages.dev` and on a hash address, each with no internal content in the body. The signed-in run needs a session with a second factor; if the automation profile has none, that one step goes to Marlin (a passkey or code only he can give).
+- **Proven 2026-12-15** (browser runs, headless):
+  - Signed in as a Lumitra member with a second factor (the automation profile): pages load with `private, no-store` and `noindex`, including the hub's internal pages and each source's plans and internal sections.
+  - Signed out (a clean browser profile): the auth-brain login, with the page asked for as the return address; after sign-in, back on that page.
+  - `*.pages.dev` and a deployment's hash address: `302` to the custom domain.
+  - Signed in to another company, with a second factor (coordinator's decision, carried out the same day): a throwaway account was invited into a throwaway company with no `internal-docs` grant. Its password and authenticator secret were generated inside the browser and never printed. Its session carried `amr: ["mfa"]`, one company, not Lumitra, no grant. The home page, two plan pages, `llms.txt` and a `pages.dev` address all answered `403` "No access" with `private, no-store` and no docs content in the body. The company's organization was then deleted (immediate erasure, none left on a search), and the account's erasure was raised: its session died at once (verify answers `401`, the site sends it to the login) and the account is removed when the 14-day undo window ends on 2026-12-29. Nobody may sign in as it before then, because a sign-in cancels the erasure.
 
 ### Who each protection protects against
 
