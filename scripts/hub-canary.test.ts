@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 // @ts-expect-error plain ES module script
-import { routesOf } from './hub-canary.mjs';
+import { routesOf, outDirOf, warnings } from './hub-canary.mjs';
 // @ts-expect-error plain ES module script
 import { needsCanaryNote, hasCanaryNote } from './check-hub-canary-note.mjs';
 
@@ -28,5 +28,15 @@ describe('hub canary', () => {
     expect(hasCanaryNote('Hub canary:')).toBe(false);
     expect(hasCanaryNote('no note here')).toBe(false);
     expect(hasCanaryNote(undefined)).toBe(false);
+    for (const line of ['Hub canary: **passed**', '> Hub canary: passed', '## Hub canary: passed', '1. Hub canary: passed', '* Hub canary: passed']) {
+      expect(hasCanaryNote(line), line).toBe(true);
+    }
+    expect(hasCanaryNote('Hub canary:\npassed')).toBe(false);
+  });
+
+  it('finds the output folder a build reports, and only marked warnings', () => {
+    expect(outDirOf('...\nBuild complete! Output in site-out/\n', '/hub')).toBe('/hub/site-out');
+    expect(() => outDirOf('Build failed', '/hub')).toThrow(/did not say where/);
+    expect(warnings('a\n  ⚠ Hub tab "X": left out\nrollup warn chunk size')).toEqual(['⚠ Hub tab "X": left out']);
   });
 });

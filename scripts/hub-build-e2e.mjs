@@ -119,8 +119,25 @@ try {
   gitIn(ok.root, 'init', '-q', '-b', 'main');
   gitIn(ok.root, 'add', '-A');
   gitIn(ok.root, 'commit', '-q', '-m', 'hub');
+  // An installed node_modules in the hub checkout: the canary must write nothing into it.
+  write(join(ok.root, 'node_modules', 'example-pkg', 'index.js'), '');
+  // The fixture's own build above filled node_modules/.cache; start clean.
+  rmSync(join(ok.root, 'node_modules', '.cache'), { recursive: true, force: true });
   const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
   expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
+  expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
+  // A baseline that builds one page more: the canary reports it as dropped.
+  const fakeBaseline = join(work, 'baseline-cli.mjs');
+  write(
+    fakeBaseline,
+    `import { spawnSync } from 'node:child_process';\nimport { mkdirSync, writeFileSync } from 'node:fs';\n` +
+      `const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\n` +
+      `mkdirSync('docs-dist/retired', { recursive: true });\nwriteFileSync('docs-dist/retired/index.html', '');\nprocess.exit(r.status ?? 1);\n`,
+  );
+  const dropped = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline], { encoding: 'utf-8' });
+  expect('the canary fails on a page the baseline builds and the candidate drops', dropped.status === 1 && dropped.stdout.includes('- /retired') && /hub canary: FAILED, \d+ pages, compared with .*: 0 added, 1 dropped/.test(dropped.stdout), dropped.stdout.slice(-1500));
+  const allowed = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline, '--allow-removed', 'the retired page moved'], { encoding: 'utf-8' });
+  expect('--allow-removed accepts dropped pages with a reason', allowed.status === 0 && allowed.stdout.includes('dropped pages accepted: the retired page moved'), allowed.stdout.slice(-1500));
   const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
   broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
   write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);

@@ -233,6 +233,8 @@ describe('only source.path is published', () => {
     const { scanned } = await scan('no-docsdir', [tab('Quiet', repo)]);
     const section = scanned.sections!.find((s) => s.label === 'Quiet')!;
     expect(section.docsDir).toMatch(/docs\/public$/);
+    expect(readdirSync(section.docsDir)).toEqual(['index.md']);
+    expect(existsSync(join(section.docsDir, '..', 'plan.md'))).toBe(false);
   });
 
   it('fails a required tab whose config section lies outside source.path', async () => {

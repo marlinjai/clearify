@@ -296,7 +296,7 @@ The scanner uses `name` from the child config and `siteUrl` as the card href, as
 | `hub.projects` | `HubProject[]` | `[]` | Manually listed projects |
 | `hub.groups` | `string[]` | - | Order of the project groups in `<ProjectGrid>`, for example `['Apps', 'Platform', 'Libraries and tools']`. Groups not listed follow in the order they first appear in `hub.projects`. |
 | `hub.scan` | `string` | - | Glob pattern to find child `clearify.config.ts` files |
-| `hub.cacheDir` | `string` | `'node_modules/.cache/clearify-remote'` | Directory for cloned remote repositories (any project with `source.kind: 'git'`) |
+| `hub.cacheDir` | `string` | `'node_modules/.cache/clearify-remote'` | Directory for cloned remote repositories (any project with `source.kind: 'git'`). The environment variable `CLEARIFY_HUB_CACHE_DIR` overrides it for one run, for example to build with a fresh cache. |
 
 ### HubProject fields
 

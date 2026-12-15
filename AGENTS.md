@@ -15,11 +15,11 @@
 - **Hub canary before a release that changes hub behaviour.** Every merge to `main` publishes to
   npm, and hubs install the latest release on each deploy, so a stricter rule ships straight into
   their builds (2.7.1 refused a module config without `docsDir` and blocked a hub deploy). A pull
-  request that changes what a hub builds or refuses (`src/core/config.ts`, `src/core/remote.ts`,
-  `src/node/build.ts`, `src/node/check-public.ts`, the route and page code of
-  `src/vite-plugin/index.ts`) runs `pnpm build && pnpm hub-canary --hub <a real hub checkout>
-  --ref origin/main` first and pastes its summary into the description under a
-  `Hub canary:` line. The canary builds that hub with the candidate and with the published
-  release, fails on a build or `check --public` failure, and fails on a page the published
-  release builds but the candidate drops (unless `--allow-removed '<why>'`). CI checks that the
-  line is present on such pull requests (`scripts/check-hub-canary-note.mjs`).
+  request that changes a file listed in `HUB_PATHS` (`scripts/check-hub-canary-note.mjs`: the
+  files that decide which pages a hub builds, refuses or renames) runs
+  `pnpm build && pnpm hub-canary --hub <a real hub checkout> --ref origin/main` first and pastes
+  the canary's last line into the description after `Hub canary:`. The canary builds that hub
+  with the candidate and with the published release (each with a fresh clone cache, nothing
+  written into the checkout), fails on a build or `check --public` failure, and fails on a page
+  the release builds but the candidate drops (unless `--allow-removed '<why>'`); its summary says
+  when no comparison was possible. CI fails such a pull request without the line.

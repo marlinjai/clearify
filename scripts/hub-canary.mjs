@@ -11,10 +11,16 @@
 //     [--allow-removed '<why the missing pages are intended>'] [--keep]
 //
 // The hub is read with `git archive`, so only committed files of --ref count
-// (default HEAD; use origin/main after a fetch for what the hub deploys).
-// Its git sources are cloned with your own git credentials, into a fresh cache
-// per build, so neither a stale cache nor another build hides a refusal.
-import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, readFileSync, writeFileSync, symlinkSync } from 'node:fs';
+// (default HEAD; use origin/main after a fetch for what the hub deploys; files
+// marked export-ignore in its .gitattributes are left out). Its git sources
+// are cloned with your own git credentials into a fresh cache per build
+// (CLEARIFY_HUB_CACHE_DIR), so neither a stale cache nor the other build hides
+// a refusal. Nothing is written into the hub checkout: each snapshot gets its
+// own node_modules folder whose packages link to the hub's.
+//
+//   --baseline-cli <path> builds the baseline with a Clearify CLI file instead
+//   of an npm release (used by the tests).
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, relative, sep } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -35,6 +41,7 @@ function parseArgs(argv) {
     if (a === '--hub') opts.hub = value();
     else if (a === '--ref') opts.ref = value();
     else if (a === '--baseline') opts.baseline = value();
+    else if (a === '--baseline-cli') opts.baselineCli = resolve(value());
     else if (a === '--allow-removed') opts.allowRemoved = value();
     else if (a === '--keep') opts.keep = true;
     else throw new Error(`unknown argument ${a}`);
@@ -61,36 +68,44 @@ export function routesOf(outDir) {
   return routes;
 }
 
-function run(label, command, args, cwd) {
-  const r = spawnSync(command, args, { cwd, encoding: 'utf-8', env: { ...process.env, CI: '1' } });
+function run(label, command, args, cwd, env = {}) {
+  const r = spawnSync(command, args, { cwd, encoding: 'utf-8', env: { ...process.env, CI: '1', ...env } });
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
   return { ok: r.status === 0, out, label };
 }
 
-/** A copy of the hub at `ref`, with a fresh clone cache for each build. */
+/** A copy of the hub at `ref`, with its own node_modules folder. */
 function snapshot(hub, ref, work, name) {
   const dir = join(work, name);
   mkdirSync(dir, { recursive: true });
   const archive = execFileSync('git', ['-C', hub, 'archive', '--format=tar', ref], { maxBuffer: 1 << 30 });
   execFileSync('tar', ['-x', '-C', dir], { input: archive });
-  const dataPath = join(dir, 'clearify.data.json');
-  if (existsSync(dataPath)) {
-    const data = JSON.parse(readFileSync(dataPath, 'utf-8'));
-    if (data.hub) {
-      data.hub.cacheDir = join(work, `${name}-clones`);
-      writeFileSync(dataPath, JSON.stringify(data, null, 2));
+  const hubModules = join(hub, 'node_modules');
+  if (existsSync(hubModules)) {
+    // Link the installed packages one by one, so caches the build writes
+    // (node_modules/.cache) land in the snapshot, never in the hub checkout.
+    mkdirSync(join(dir, 'node_modules'));
+    for (const entry of readdirSync(hubModules)) {
+      if (entry === '.cache') continue;
+      symlinkSync(join(hubModules, entry), join(dir, 'node_modules', entry));
     }
-  }
-  if (existsSync(join(hub, 'node_modules'))) symlinkSync(join(hub, 'node_modules'), join(dir, 'node_modules'));
-  else if (existsSync(join(dir, 'package.json'))) {
-    const install = run('install', 'pnpm', ['install', '--frozen-lockfile'], dir);
+  } else if (existsSync(join(dir, 'package.json'))) {
+    const frozen = existsSync(join(dir, 'pnpm-lock.yaml')) ? ['--frozen-lockfile'] : [];
+    const install = run('install', 'pnpm', ['install', '--ignore-scripts', ...frozen], dir);
     if (!install.ok) throw new Error(`pnpm install failed in the hub snapshot:\n${install.out.slice(-2000)}`);
   }
-  return dir;
+  return { dir, env: { CLEARIFY_HUB_CACHE_DIR: join(work, `${name}-clones`) } };
 }
 
-function warnings(out) {
-  return out.split('\n').filter((l) => /⚠|warn/i.test(l)).map((l) => l.trim());
+/** The output folder a build reported ("Output in docs-dist/"). */
+export function outDirOf(out, cwd) {
+  const m = out.match(/Output in (.+?)\/?\s*$/m);
+  if (!m) throw new Error(`the build did not say where it wrote its output:\n${out.slice(-800)}`);
+  return resolve(cwd, m[1].trim());
+}
+
+export function warnings(out) {
+  return out.split('\n').filter((l) => l.includes('⚠')).map((l) => l.trim());
 }
 
 async function main() {
@@ -101,6 +116,7 @@ async function main() {
   }
   const work = mkdtempSync(join(tmpdir(), 'clearify-hub-canary-'));
   let failed = false;
+  let compared = 'not compared';
   const fail = (msg) => {
     console.log(`FAIL  ${msg}`);
     failed = true;
@@ -108,35 +124,41 @@ async function main() {
   try {
     console.log(`hub canary: ${hub} at ${opts.ref}`);
 
-    const candidateDir = snapshot(hub, opts.ref, work, 'candidate');
-    const build = run('candidate build', process.execPath, [cli, 'build'], candidateDir);
+    const candidate = snapshot(hub, opts.ref, work, 'candidate');
+    const candidateDir = candidate.dir;
+    const build = run('candidate build', process.execPath, [cli, 'build'], candidateDir, candidate.env);
     if (!build.ok) {
       fail(`the candidate cannot build the hub:\n${build.out.slice(-3000)}`);
-      return failed;
+      return { failed, compared };
     }
     console.log('pass  the candidate builds the hub');
-    const check = run('check --public', process.execPath, [cli, 'check', '--public'], candidateDir);
+    const check = run('check --public', process.execPath, [cli, 'check', '--public'], candidateDir, candidate.env);
     if (check.ok) console.log('pass  check --public');
     else fail(`check --public fails on the candidate build:\n${check.out.slice(-3000)}`);
-    const candidateRoutes = routesOf(join(candidateDir, 'docs-dist'));
+    const candidateRoutes = routesOf(outDirOf(build.out, candidateDir));
     const candidateWarnings = warnings(build.out);
     console.log(`info  ${candidateRoutes.size} pages; ${candidateWarnings.length} warnings`);
     for (const w of candidateWarnings) console.log(`      ${w}`);
 
-    if (opts.baseline !== 'none') {
-      const baselineDir = snapshot(hub, opts.ref, work, 'baseline');
-      const pkg = `@marlinjai/clearify@${opts.baseline}`;
-      const base = run('baseline build', 'npm', ['exec', '--yes', `--package=${pkg}`, '--', 'clearify', 'build'], baselineDir);
+    if (opts.baseline !== 'none' || opts.baselineCli) {
+      const baseline = snapshot(hub, opts.ref, work, 'baseline');
+      const baselineDir = baseline.dir;
+      const pkg = opts.baselineCli ? opts.baselineCli : `@marlinjai/clearify@${opts.baseline}`;
+      const base = opts.baselineCli
+        ? run('baseline build', process.execPath, [opts.baselineCli, 'build'], baselineDir, baseline.env)
+        : run('baseline build', 'npm', ['exec', '--yes', `--package=${pkg}`, '--', 'clearify', 'build'], baselineDir, baseline.env);
       if (!base.ok) {
         const reason = base.out.split('\n').find((l) => /Build failed|Error/.test(l))?.trim() ?? base.out.slice(-800);
-        console.log(`info  the published ${pkg} cannot build this hub, so there is nothing to compare (the candidate can): ${reason}`);
+        console.log(`NOTE  ${pkg} cannot build this hub, so no page was compared (the candidate can): ${reason}`);
+        compared = `not compared: ${pkg} cannot build this hub`;
       } else {
-        const baselineRoutes = routesOf(join(baselineDir, 'docs-dist'));
+        const baselineRoutes = routesOf(outDirOf(base.out, baselineDir));
         const removed = [...baselineRoutes].filter((r) => !candidateRoutes.has(r)).sort();
         const added = [...candidateRoutes].filter((r) => !baselineRoutes.has(r)).sort();
         console.log(`info  ${pkg} builds ${baselineRoutes.size} pages; the candidate adds ${added.length} and drops ${removed.length}`);
         for (const r of added) console.log(`      + ${r}`);
         for (const r of removed) console.log(`      - ${r}`);
+        compared = `compared with ${pkg}: ${added.length} added, ${removed.length} dropped`;
         if (removed.length > 0) {
           if (opts.allowRemoved) console.log(`pass  dropped pages accepted: ${opts.allowRemoved}`);
           else fail(`the candidate drops ${removed.length} page(s) that ${pkg} builds; pass --allow-removed '<why>' when that is intended`);
@@ -148,7 +170,7 @@ async function main() {
         }
       }
     }
-    return failed;
+    return { failed, compared, pages: candidateRoutes.size };
   } finally {
     if (opts.keep) console.log(`kept ${work}`);
     else rmSync(work, { recursive: true, force: true });
@@ -157,8 +179,9 @@ async function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().then(
-    (failed) => {
-      console.log(failed ? 'hub canary: FAILED' : 'hub canary: passed');
+    ({ failed, compared, pages }) => {
+      // The last line is the summary to paste after "Hub canary:".
+      console.log(`hub canary: ${failed ? 'FAILED' : 'passed'}${pages === undefined ? '' : `, ${pages} pages`}, ${compared}`);
       process.exit(failed ? 1 : 0);
     },
     (err) => {

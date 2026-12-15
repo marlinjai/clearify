@@ -5,10 +5,16 @@
 // the push and this check makes skipping it visible.
 //   node scripts/check-hub-canary-note.mjs <base ref>   (PR_BODY in the environment)
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+// The files that decide which pages a hub builds, refuses or renames.
 export const HUB_PATHS = [
   'src/core/config.ts',
   'src/core/remote.ts',
+  'src/core/openapi-parser.ts',
+  'src/core/llms-txt.ts',
+  'src/core/heading-ids.ts',
   'src/node/build.ts',
   'src/node/check-public.ts',
   'src/vite-plugin/index.ts',
@@ -19,10 +25,11 @@ export function needsCanaryNote(changed) {
 }
 
 export function hasCanaryNote(body) {
-  return /^[ \t]*(?:[-*][ \t]*)?(?:\*\*)?Hub canary(?:\*\*)?:(?:\*\*)?[ \t]*[^\s*:]/im.test(body ?? '');
+  // Optional quote, heading or list marker, optional bold, then a value.
+  return /^[ \t]*(?:>[ \t]*)*(?:#{1,6}[ \t]+|[-*+][ \t]+|\d+[.)][ \t]+)?(?:\*\*)?Hub canary(?:\*\*)?:(?:\*\*)?[ \t]*\**[ \t]*[^\s*:]/im.test(body ?? '');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const base = process.argv[2];
   if (!base) {
     console.error('usage: check-hub-canary-note.mjs <base ref>');
