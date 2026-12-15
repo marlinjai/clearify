@@ -1,3 +1,10 @@
+# [2.11.0](https://github.com/marlinjai/clearify/compare/v2.10.0...v2.11.0) (2026-12-15)
+
+
+### Features
+
+* **[secure]:** publish the spec for download, render descriptions as Markdown ([#32](https://github.com/marlinjai/clearify/issues/32)) ([c7f94be](https://github.com/marlinjai/clearify/commit/c7f94be01b8399e25b7986465414875a524fb93d))
+
 # [2.10.0](https://github.com/marlinjai/clearify/compare/v2.9.0...v2.10.0) (2026-12-15)
 
 
