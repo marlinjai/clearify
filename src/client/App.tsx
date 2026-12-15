@@ -1,11 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { MDXProvider } from '@mdx-js/react';
-// @ts-expect-error virtual module
 import routes from 'virtual:clearify/routes';
-// @ts-expect-error virtual module
 import config from 'virtual:clearify/config';
-// @ts-expect-error virtual module
 import sections from 'virtual:clearify/navigation';
 // @ts-expect-error virtual module
 import adminEnabled from 'virtual:clearify/admin-enabled';
