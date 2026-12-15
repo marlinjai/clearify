@@ -1,3 +1,10 @@
+## [2.4.1](https://github.com/marlinjai/clearify/compare/v2.4.0...v2.4.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **check:** close the gaps the independent review found in check --public ([#16](https://github.com/marlinjai/clearify/issues/16)) ([2285d9a](https://github.com/marlinjai/clearify/commit/2285d9a9194d3d53630660464b3c6c6bb25d2b41))
+
 # [2.4.0](https://github.com/marlinjai/clearify/compare/v2.3.0...v2.4.0) (2026-12-15)
 
 
