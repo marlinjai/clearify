@@ -62,7 +62,7 @@ try {
   const fav = homeHtml.match(/<link rel="icon" type="image\/png" href="(\/_clearify\/favicon-[0-9a-f]{8}\.png)" \/>/)?.[1];
   expect('the favicon option ships the file and replaces the default icon', !!fav && existsSync(join(root, 'docs-dist', fav)) && !homeHtml.includes('font-size=\'90\''), homeHtml.match(/<link rel="icon"[^>]*>/)?.[0]);
   expect('a site in auto mode sets its theme in <head> before the first paint', /<meta charset="UTF-8" \/>\s*<script>\(function\(\)\{var t=null;try\{t=localStorage\.getItem\('clearify-theme'\)/.test(homeHtml));
-  expect('a site in auto mode keeps its theme toggle', homeHtml.includes('aria-label="Toggle light and dark mode"'));
+  expect('a site in auto mode keeps its theme toggle', homeHtml.includes('aria-label="Dark mode"'));
   expect('404.html is in the output and passes as a public page', existsSync(join(root, 'docs-dist', '404.html')));
 
   let redirects = '';

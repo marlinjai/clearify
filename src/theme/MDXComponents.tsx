@@ -45,7 +45,9 @@ export const mdxComponents = {
   pre: (props: React.HTMLAttributes<HTMLPreElement>) => <CodeBlock {...props} />,
   // A wide table scrolls inside its frame instead of widening the page
   table: (props: React.TableHTMLAttributes<HTMLTableElement>) => (
-    <div className="clearify-table-wrap">
+    // Focusable, so a keyboard can scroll it (Safari skips a scroll box
+    // without a tabindex).
+    <div className="clearify-table-wrap" tabIndex={0} role="region" aria-label="Table">
       <table {...props} />
     </div>
   ),

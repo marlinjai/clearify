@@ -147,7 +147,7 @@ try {
   expect('project groups follow hub.groups', home.indexOf('>Apps<') > -1 && home.indexOf('>Apps<') < home.indexOf('>Libraries and tools<'));
   const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
   expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
-  expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap"><table>'));
+  expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table"><table>'));
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
   expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
 
