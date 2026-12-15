@@ -57,6 +57,16 @@ interface ClearifyPluginOptions {
   mermaidStrategy?: 'client' | 'build';
 }
 
+/**
+ * The config as any browser sees it: the internal build options never leave
+ * the build (a public page must not name the internal host), and the internal
+ * build's pages use the internal address as their site address.
+ */
+export function browserConfig(config: ClearifyConfig, internal = false): Omit<ClearifyConfig, 'internal'> {
+  const { internal: internalOptions, ...rest } = config;
+  return internal ? { ...rest, siteUrl: internalOptions?.siteUrl } : rest;
+}
+
 export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
   let config: ClearifyConfig;
   let userRoot: string;
@@ -305,9 +315,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         // The internal build options never reach a browser bundle (the public
         // bundle must not name the internal host), and the internal build's
         // client uses the internal address for canonical links.
-        const { internal: internalOptions, ...clientConfig } = config;
-        if (options.internal) clientConfig.siteUrl = internalOptions?.siteUrl;
-        return `export default ${JSON.stringify(clientConfig)};`;
+        return `export default ${JSON.stringify(browserConfig(config, options.internal))};`;
       }
       if (id === RESOLVED_VIRTUAL_ROUTES) {
         return generateRoutesCode();
@@ -571,7 +579,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         try {
           // GET /__clearify/api/config → full resolved config
           if (req.method === 'GET' && pathname === '/__clearify/api/config') {
-            res.end(JSON.stringify(config));
+            res.end(JSON.stringify(browserConfig(config)));
             return;
           }
 
