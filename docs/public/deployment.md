@@ -31,7 +31,7 @@ It checks two things:
 1. **Every page comes from a public section.** Each `index.html` in the output must belong to a section without `draft: true`, to a root file the site opted into (`includeChangelog`, `includeRoadmap`), or to the API reference. A page from anywhere else fails the check, whatever put it there.
 2. **No blocked term appears anywhere in the output** (with `--deny-file`). Every emitted file is scanned: pages, scripts, the search index, `sitemap.xml`, `llms.txt` and `llms-full.txt`, and the file names themselves. Use it for names that must never reach a public site: client and partner names, people's names and addresses, internal hostnames.
 
-The deny file holds one entry per line. Lines starting with `#` are comments.
+The deny file holds one entry per line, with a category from `client`, `partner`, `operator`, `person`, `host` and `term`. A line without one of those prefixes is a plain term as a whole (category `term`), so a colon inside a name is fine. Lines starting with `#` are comments. A plain term also matches when it is wrapped onto the next line, or written with HTML entities or JSON escapes (`&amp;`, `\u00e9`).
 
 ```text
 # <category>:<term>        a plain term: case, diacritics and ß do not matter
@@ -41,7 +41,7 @@ operator:Jane Example
 host:re:\b[a-z0-9-]+\.internal\.example\b
 ```
 
-A finding names the file, the line, the entry number and its category, never the term or the matched text, and any part of a path that matches is shown as `[blocked]`. That keeps the list out of CI logs, which are public for a public repository. For the same reason, **keep the deny file out of the repository**: store it in your secrets manager and write it to a temporary file outside the checkout in the workflow (`$RUNNER_TEMP` on GitHub Actions). An empty or missing deny file fails the check rather than passing it.
+A finding names the file, the line, the entry number and its category, never the term or the matched text, and any part of a path that matches is shown as `[blocked]`. The check also fails when the output has no `index.html` (the build did not run or wrote elsewhere) or holds a symbolic link, which it never follows; binary files (images, fonts) are counted, not scanned. That keeps the list out of CI logs, which are public for a public repository. For the same reason, **keep the deny file out of the repository**: store it in your secrets manager and write it to a temporary file outside the checkout in the workflow (`$RUNNER_TEMP` on GitHub Actions). An empty or missing deny file fails the check rather than passing it.
 
 ## Cloudflare Pages (Recommended)
 
