@@ -719,9 +719,10 @@ export async function loadApiSpec(spec: Pick<ResolvedApiSpec, 'specPath' | 'owne
   if (!parsed || typeof parsed !== 'object' || typeof (parsed as any).paths !== 'object' || (parsed as any).paths === null) {
     throw new Error(`${where} has no "paths" object, so it is not an OpenAPI document.`);
   }
-  // The parser checks that every reference resolves; the page gets the
-  // references inlined with each cycle cut, so a recursive schema can be
-  // embedded as JSON (see openapi-cycles.ts).
+  // The parser checks the document (an external reference fails here); the
+  // page gets the local references inlined with recursive schemas cut, so the
+  // spec can be embedded as JSON (see openapi-cycles.ts). A local reference
+  // that does not resolve is left as it is.
   const { dereference } = await import('@scalar/openapi-parser');
   const { schema, errors } = await dereference(parsed as Record<string, any>);
   if (!schema || (errors && errors.length > 0)) {

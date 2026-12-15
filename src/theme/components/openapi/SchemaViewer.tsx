@@ -21,7 +21,8 @@ export function SchemaViewer({
   const recursive = schema['x-clearify-recursive'];
   if (recursive) {
     const target = typeof recursive === 'string' ? recursive : 'the enclosing schema';
-    const marked = { ...schema, type: schema.type ?? 'object', description: `Recursive: the same ${target} as above.` };
+    const note = `Recursive: the same ${target} as above.`;
+    const marked: Record<string, any> = { ...schema, description: schema.description ? `${schema.description} ${note}` : note };
     if (name) return <SchemaProperty name={name} schema={marked} required={required} depth={depth} />;
     return (
       <div data-clearify-recursive={target} style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-secondary)', padding: '0.25rem 0' }}>

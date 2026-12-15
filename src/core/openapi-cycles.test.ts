@@ -82,3 +82,75 @@ describe('recursive OpenAPI schemas', () => {
     expect(html).toContain('Recursive: the same Filter as above.');
   });
 });
+
+describe('recursive groups and edge cases', () => {
+  it('stays small for a group of schemas that all refer to each other', () => {
+    const n = 12;
+    const schemas: Record<string, unknown> = {};
+    for (let i = 0; i < n; i++) {
+      const properties: Record<string, unknown> = {};
+      for (let j = 0; j < n; j++) if (j !== i) properties[`to${j}`] = { $ref: `#/components/schemas/S${j}` };
+      schemas[`S${i}`] = { type: 'object', properties };
+    }
+    const doc = {
+      paths: { '/x': { post: { requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/S0' } } } } } } },
+      components: { schemas },
+    };
+    const text = JSON.stringify(inlineRefsKeepingCycles(doc));
+    // Each operation and component expands each schema of the group at most once.
+    expect(text.length).toBeLessThan(200_000);
+  });
+
+  it('expands non-recursive shared schemas in full everywhere', () => {
+    const doc = {
+      components: { schemas: { Money: { type: 'object', properties: { amount: { type: 'number' } } } } },
+      paths: { '/x': { get: { a: { $ref: '#/components/schemas/Money' }, b: { $ref: '#/components/schemas/Money' } } } },
+    };
+    const op = (inlineRefsKeepingCycles(doc) as any).paths['/x'].get;
+    expect(op.a).toEqual(op.b);
+    expect(op.b.properties.amount.type).toBe('number');
+  });
+
+  it('lets annotations override and other siblings only fill gaps', () => {
+    const doc = {
+      components: { schemas: { Item: { type: 'object', description: 'An item', properties: { id: { type: 'string' } } } } },
+      x: { $ref: '#/components/schemas/Item', description: 'The first item', properties: { other: { type: 'number' } }, maxProperties: 3 },
+    };
+    const x = (inlineRefsKeepingCycles(doc) as any).x;
+    expect(x.description).toBe('The first item');
+    expect(Object.keys(x.properties)).toEqual(['id']);
+    expect(x.maxProperties).toBe(3);
+  });
+
+  it('matches escaped and percent-encoded names, and survives a malformed escape', () => {
+    const doc = {
+      components: { schemas: { 'Foo Bar': { type: 'object', properties: { self: { $ref: '#/components/schemas/Foo%20Bar' } } }, 'a/b': { type: 'string' } } },
+      p: { $ref: '#/components/schemas/a~1b' },
+      q: { $ref: '#/components/schemas/100%' },
+    };
+    const out = inlineRefsKeepingCycles(doc) as any;
+    expect(out.components.schemas['Foo Bar'].properties.self[RECURSIVE_KEY]).toBe('Foo Bar');
+    expect(out.p).toEqual({ type: 'string' });
+    expect(out.q).toEqual({ $ref: '#/components/schemas/100%' });
+  });
+
+  it('keeps a description beside a recursive reference in the viewer', () => {
+    const filter = { type: 'object', properties: { children: { type: 'array', items: { [RECURSIVE_KEY]: 'Filter', description: 'Child filters' } } } };
+    const html = renderToString(React.createElement(SchemaViewer, { schema: filter, defaultExpanded: true }));
+    expect(html).toContain('Child filters Recursive: the same Filter as above.');
+  });
+});
+
+describe('code examples', () => {
+  it('stop at a recursive reference', async () => {
+    const { generateSnippets } = await import('../theme/components/openapi/generate-snippets.js');
+    const snippets = generateSnippets({
+      method: 'post',
+      path: '/segments',
+      baseUrl: 'https://api.example.org',
+      requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { children: { type: 'array', items: { [RECURSIVE_KEY]: 'Filter', type: 'object' } } } } } } },
+    } as any);
+    expect(snippets[0].code).toContain('"children": [');
+    expect(snippets[0].code).toContain('{}');
+  });
+});
