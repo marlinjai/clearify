@@ -140,4 +140,10 @@ describe('markup injection', () => {
     expect(out[DESCRIPTION_TEXT_HTML_KEY]).toBeUndefined();
     expect(out.responses[404][DESCRIPTION_TEXT_HTML_KEY]).toBe('<p>See <span>docs</span></p>');
   });
+  it('a property named responses is a schema: rendered, and author HTML keys dropped', () => {
+    const out: any = withDescriptionHtml({ type: 'object', properties: {
+      responses: { type: 'string', description: 'The `responses`', [DESCRIPTION_HTML_KEY]: '<img src=x onerror=alert(1)>' },
+    } });
+    expect(out.properties.responses[DESCRIPTION_HTML_KEY]).toBe('<p>The <code>responses</code></p>');
+  });
 });

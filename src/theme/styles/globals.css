@@ -407,6 +407,8 @@ a:hover {
 .clearify-api-md ol { margin: 0.375rem 0; font-size: inherit; line-height: inherit; }
 .clearify-api-md ul,
 .clearify-api-md ol { padding-left: 1.25rem; }
+.clearify-api-md ul { list-style-type: disc; }
+.clearify-api-md ol { list-style-type: decimal; }
 .clearify-api-md li { margin: 0.125rem 0; }
 .clearify-api-md a { color: var(--clearify-primary); }
 .clearify-api-md pre { font-size: 0.75rem; overflow-x: auto; }

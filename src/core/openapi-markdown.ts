@@ -96,7 +96,7 @@ export function withDescriptionHtml<T>(spec: T): T {
       if (key === DESCRIPTION_HTML_KEY || key === DESCRIPTION_TEXT_HTML_KEY) continue;
       // Data keeps its text as written, minus any HTML key.
       if (DATA_KEYS.has(key) && !inNameMap) out[key] = stripHtmlKeys(child);
-      else if (key === 'responses' && child && typeof child === 'object' && !Array.isArray(child)) {
+      else if (key === 'responses' && !inNameMap && child && typeof child === 'object' && !Array.isArray(child)) {
         const responses: Record<string, unknown> = {};
         for (const [code, response] of Object.entries(child)) responses[code] = walk(response, true);
         out[key] = responses;
