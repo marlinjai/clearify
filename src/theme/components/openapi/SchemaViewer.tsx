@@ -23,11 +23,12 @@ export function SchemaViewer({
   if (recursive) {
     const target = typeof recursive === 'string' ? recursive : 'the enclosing schema';
     const note = `Recursive: the same ${target} as above.`;
-    const marked: Record<string, any> = { ...schema, description: schema.description ? `${schema.description} ${note}` : note };
+    const own = typeof schema.description === 'string' && schema.description.trim() ? schema.description : '';
+    const marked: Record<string, any> = { ...schema, description: own ? `${own} ${note}` : note };
     // The Markdown of a description beside the reference, then the note.
     const html = schema['x-clearify-description-html'];
-    if (typeof html === 'string') marked['x-clearify-description-html'] = `${html}<p>${escapeHtml(note)}</p>`;
-    else if (!schema.description) marked['x-clearify-description-html'] = `<p>${escapeHtml(note)}</p>`;
+    if (own && typeof html === 'string') marked['x-clearify-description-html'] = `${html}<p>${escapeHtml(note)}</p>`;
+    else if (!own) marked['x-clearify-description-html'] = `<p>${escapeHtml(note)}</p>`;
     else delete marked['x-clearify-description-html']; // plain text: the combined description
     if (name) return <SchemaProperty name={name} schema={marked} required={required} depth={depth} />;
     return (

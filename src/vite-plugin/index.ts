@@ -354,9 +354,17 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split('?')[0];
         const spec = apiSpecs.find((a) => specFileUrl(a) === url);
-        if (spec) {
+        if (spec && (req.method === 'GET' || req.method === 'HEAD')) {
+          let body: Buffer;
+          try {
+            body = readFileSync(spec.specPath);
+          } catch {
+            res.statusCode = 404;
+            res.end(`OpenAPI spec not found: ${spec.specPath}`);
+            return;
+          }
           res.setHeader('Content-Type', 'application/json');
-          res.end(readFileSync(spec.specPath));
+          res.end(body);
           return;
         }
         const asset = logoAssets.find((a) => a.url === url);
