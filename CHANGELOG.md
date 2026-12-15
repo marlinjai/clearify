@@ -1,3 +1,10 @@
+## [2.8.2](https://github.com/marlinjai/clearify/compare/v2.8.1...v2.8.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **[secure]:** build references whose schemas refer to themselves ([#30](https://github.com/marlinjai/clearify/issues/30)) ([f09187a](https://github.com/marlinjai/clearify/commit/f09187ad586c15a37f4d1b367ccc783067a1647f))
+
 ## [2.8.1](https://github.com/marlinjai/clearify/compare/v2.8.0...v2.8.1) (2026-12-15)
 
 
