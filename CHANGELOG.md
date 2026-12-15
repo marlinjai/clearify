@@ -1,3 +1,10 @@
+# [2.6.0](https://github.com/marlinjai/clearify/compare/v2.5.1...v2.6.0) (2026-12-15)
+
+
+### Features
+
+* **build:** clearify build --internal for docs served behind a sign-in ([#20](https://github.com/marlinjai/clearify/issues/20)) ([fb1452a](https://github.com/marlinjai/clearify/commit/fb1452a982f76fdacab46a7a879d54110e7e6c5e))
+
 ## [2.5.1](https://github.com/marlinjai/clearify/compare/v2.5.0...v2.5.1) (2026-12-15)
 
 
