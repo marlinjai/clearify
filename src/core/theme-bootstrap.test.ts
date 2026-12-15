@@ -14,7 +14,9 @@ describe('withThemeBootstrap', () => {
   });
   it('puts the script first in <head> in auto mode', () => {
     const html = withThemeBootstrap(template, 'auto');
-    expect(html).toContain(`<head>\n    ${THEME_BOOTSTRAP_SCRIPT}\n    <meta charset`);
+    expect(html).toContain(`<meta charset="UTF-8" />\n    ${THEME_BOOTSTRAP_SCRIPT}`);
+    // The charset stays where the browser looks for it.
+    expect(html.indexOf('<meta charset')).toBeLessThan(1024);
     expect(html).toContain('<html lang="en">');
   });
 
@@ -40,8 +42,15 @@ describe('withThemeBootstrap', () => {
     expect(r.dark).toBe(dark);
     expect(r.scheme).toBe(dark ? 'dark' : 'light');
   });
-  it('script survives storage that throws', () => {
+  it('blocked storage still follows the system setting', () => {
+    const classes = new Set<string>();
+    const root = { classList: { add: (c: string) => classes.add(c) }, style: {} as Record<string, string> };
     const body = THEME_BOOTSTRAP_SCRIPT.replace(/^<script>/, '').replace(/<\/script>$/, '');
-    expect(() => new Function('localStorage', 'matchMedia', 'document', body)({ getItem: () => { throw new Error('denied'); } }, () => ({ matches: true }), {})).not.toThrow();
+    new Function('localStorage', 'matchMedia', 'document', body)({ getItem: () => { throw new Error('denied'); } }, () => ({ matches: true }), { documentElement: root });
+    expect(classes.has('dark')).toBe(true);
+    expect(root.style.colorScheme).toBe('dark');
+  });
+  it('puts the script first in <head> when there is no charset', () => {
+    expect(withThemeBootstrap('<html><head><title>x</title></head></html>', 'auto')).toContain(`<head>\n    ${THEME_BOOTSTRAP_SCRIPT}<title>`);
   });
 });

@@ -263,5 +263,5 @@ function HeaderLogo({ logo, name }: { logo: { light?: string; dark?: string }; n
       </>
     );
   }
-  return <img src={logo.light ?? logo.dark} alt={name} style={style} />;
+  return <img src={logo.light || logo.dark} alt={name} style={style} />;
 }

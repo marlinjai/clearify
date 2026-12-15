@@ -23,7 +23,14 @@ function getSystemTheme(): Theme {
 
 function getStoredTheme(): Theme | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('clearify-theme') as Theme | null;
+  // Only a valid value counts (an older build may have left something else),
+  // and blocked storage throws.
+  try {
+    const stored = localStorage.getItem('clearify-theme');
+    return stored === 'light' || stored === 'dark' ? stored : null;
+  } catch {
+    return null;
+  }
 }
 
 export function ThemeProvider({
@@ -68,7 +75,11 @@ export function ThemeProvider({
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
-      localStorage.setItem('clearify-theme', next);
+      try {
+        localStorage.setItem('clearify-theme', next);
+      } catch {
+        // blocked storage: the choice lasts for this page only
+      }
       return next;
     });
   }, []);
