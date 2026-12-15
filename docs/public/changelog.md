@@ -12,6 +12,11 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.11 (2026-12-15)
+
+- **API references offer their spec for download.** The build publishes each spec file unchanged at `<basePath>/openapi.json` (for example `/api/openapi.json`) and the reference links it as "Download OpenAPI spec". The file is public like the reference itself.
+- **API descriptions render as Markdown.** Descriptions of the API, tags, operations, parameters, responses and schemas were shown as plain text, so backticks, links and lists appeared literally. They are now rendered as CommonMark with GitHub tables; raw HTML in a description is left out, and a link target other than `http`, `https`, `mailto` or a relative path is removed.
+
 ## 2.10 (2026-12-15)
 
 - **Unknown addresses answer 404.** The build writes `404.html`, a not-found page with search and a link home, which static hosts serve with status 404 instead of showing the home page. See [Deployment](./deployment.md#unknown-addresses-answer-404).

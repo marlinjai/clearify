@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SchemaViewer } from './SchemaViewer.js';
+import { Description } from './Description.js';
 
 interface ResponseListProps {
   responses: Record<string, any>;
@@ -122,12 +123,10 @@ function ResponseItem({
         >
           {statusCode}
         </span>
-        <span style={{
+        <Description of={response} inline noLinks style={{
           fontSize: '0.8125rem',
           color: 'var(--clearify-text-secondary)',
-        }}>
-          {response.description || ''}
-        </span>
+        }} />
       </button>
 
       {expanded && hasDetails && (

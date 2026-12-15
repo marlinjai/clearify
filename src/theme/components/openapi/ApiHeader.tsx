@@ -1,10 +1,13 @@
 import React from 'react';
+import { Description } from './Description.js';
 
 interface ApiHeaderProps {
   spec: Record<string, any>;
+  /** Where the build published the spec file, for the download link. */
+  specUrl?: string;
 }
 
-export function ApiHeader({ spec }: ApiHeaderProps) {
+export function ApiHeader({ spec, specUrl }: ApiHeaderProps) {
   const info = spec.info ?? {};
   const servers = spec.servers ?? [];
   const securitySchemes = spec.components?.securitySchemes ?? {};
@@ -51,16 +54,37 @@ export function ApiHeader({ spec }: ApiHeaderProps) {
       </div>
 
       {/* Description */}
-      {info.description && (
-        <p style={{
-          fontSize: '0.9375rem',
-          color: 'var(--clearify-text-secondary)',
-          marginTop: '0.5rem',
-          lineHeight: 1.6,
-          maxWidth: '60ch',
-        }}>
-          {info.description}
-        </p>
+      <Description of={info} style={{
+        fontSize: '0.9375rem',
+        color: 'var(--clearify-text-secondary)',
+        marginTop: '0.5rem',
+        lineHeight: 1.6,
+        maxWidth: '60ch',
+      }} />
+
+      {specUrl && (
+        <a
+          href={specUrl}
+          download
+          className="clearify-api-download"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.375rem',
+            marginTop: '0.75rem',
+            fontSize: '0.8125rem',
+            fontWeight: 600,
+            color: 'var(--clearify-primary)',
+            textDecoration: 'none',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Download OpenAPI spec
+        </a>
       )}
 
       {/* Server + Auth row */}

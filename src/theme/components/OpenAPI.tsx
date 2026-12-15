@@ -1,6 +1,7 @@
 import React from 'react';
 import { ApiHeader } from './openapi/ApiHeader.js';
 import { TagGroup } from './openapi/TagGroup.js';
+import { withoutDescriptionHtml } from './openapi/Description.js';
 
 interface OpenAPIProps {
   spec?: Record<string, any>;
@@ -8,7 +9,9 @@ interface OpenAPIProps {
 
 const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch'] as const;
 
-export function OpenAPI({ spec }: OpenAPIProps) {
+export function OpenAPI({ spec: given }: OpenAPIProps) {
+  // A spec passed by hand did not come through the build: its HTML keys are not trusted.
+  const spec = React.useMemo(() => (given && typeof given === 'object' ? withoutDescriptionHtml(given) : given), [given]);
   if (!spec || typeof spec !== 'object') {
     return (
       <div
@@ -28,12 +31,12 @@ export function OpenAPI({ spec }: OpenAPIProps) {
 
   const baseUrl = spec.servers?.[0]?.url ?? 'http://localhost:3000';
   const paths = spec.paths ?? {};
-  const tagMap = new Map<string, { tag: string; description?: string; operations: Array<{ method: string; path: string; operation: Record<string, any> }> }>();
-  const tagDescriptions = new Map<string, string>();
+  const tagMap = new Map<string, { tag: string; description?: Record<string, any>; operations: Array<{ method: string; path: string; operation: Record<string, any> }> }>();
+  const tagDescriptions = new Map<string, Record<string, any>>();
 
   if (Array.isArray(spec.tags)) {
     for (const t of spec.tags) {
-      if (t.name && t.description) tagDescriptions.set(t.name, t.description);
+      if (t.name && t.description) tagDescriptions.set(t.name, t);
     }
   }
 

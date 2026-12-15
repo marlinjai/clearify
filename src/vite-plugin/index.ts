@@ -3,12 +3,13 @@ import type { IncomingMessage } from 'http';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
-import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs, loadApiSpec, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema } from '../core/config.js';
+import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs, loadApiSpec, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema, specFileUrl } from '../core/config.js';
 import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, SectionNavigation, NavigationItem } from '../types/index.js';
 import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { themeOverrideCss } from '../core/theme-css.js';
+import { withDescriptionHtml } from '../core/openapi-markdown.js';
 import { resolveSiteAssets, logoContentType, withFavicon, type LogoAsset } from '../core/logo-assets.js';
 
 const VIRTUAL_CONFIG = 'virtual:clearify/config';
@@ -252,8 +253,9 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     return [
       `import React from 'react';`,
       `import OpenAPIPage from '@clearify/theme/components/OpenAPIPage';`,
-      `const spec = ${JSON.stringify(specData)};`,
-      `export default function ApiReferencePage() { return React.createElement(OpenAPIPage, { spec }); }`,
+      `const spec = ${JSON.stringify(withDescriptionHtml(specData))};`,
+      `const specUrl = ${JSON.stringify(specFileUrl(apiSpec))};`,
+      `export default function ApiReferencePage() { return React.createElement(OpenAPIPage, { spec, specUrl }); }`,
       `export const frontmatter = ${JSON.stringify({ title: apiSpec.label, description: specData.info?.description ?? 'API documentation' })};`,
     ].join('\n');
   }
@@ -295,6 +297,10 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     generateBundle() {
       for (const asset of logoAssets) {
         this.emitFile({ type: 'asset', fileName: asset.url.slice(1), source: readFileSync(asset.path) });
+      }
+      // Each API reference's spec file, as written, for its download link
+      for (const apiSpec of apiSpecs) {
+        this.emitFile({ type: 'asset', fileName: specFileUrl(apiSpec).slice(1), source: readFileSync(apiSpec.specPath) });
       }
     },
 
@@ -347,6 +353,20 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       // Serve the logo files at the paths the browser config names
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split('?')[0];
+        const spec = apiSpecs.find((a) => specFileUrl(a) === url);
+        if (spec && (req.method === 'GET' || req.method === 'HEAD')) {
+          let body: Buffer;
+          try {
+            body = readFileSync(spec.specPath);
+          } catch {
+            res.statusCode = 404;
+            res.end(`OpenAPI spec not found: ${spec.specPath}`);
+            return;
+          }
+          res.setHeader('Content-Type', 'application/json');
+          res.end(body);
+          return;
+        }
         const asset = logoAssets.find((a) => a.url === url);
         if (!asset) return next();
         res.setHeader('Content-Type', logoContentType(asset.path));

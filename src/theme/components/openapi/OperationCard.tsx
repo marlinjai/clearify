@@ -4,6 +4,7 @@ import { ParameterTable } from './ParameterTable.js';
 import { SchemaViewer } from './SchemaViewer.js';
 import { ResponseList } from './ResponseList.js';
 import { CodeExamples } from './CodeExamples.js';
+import { Description } from './Description.js';
 
 interface OperationCardProps {
   method: string;
@@ -103,14 +104,12 @@ export function OperationCard({ method, path, operation, baseUrl, anchorId }: Op
 
           {/* Description */}
           {description && (
-            <div style={{
+            <Description of={operation} style={{
               fontSize: '0.8125rem',
               color: 'var(--clearify-text-secondary)',
               marginTop: '0.375rem',
               lineHeight: 1.6,
-            }}>
-              {description}
-            </div>
+            }} />
           )}
 
           {/* Parameters */}

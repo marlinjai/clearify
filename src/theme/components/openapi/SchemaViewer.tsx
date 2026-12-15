@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Description } from './Description.js';
 
 interface SchemaViewerProps {
   schema: Record<string, any>;
@@ -22,11 +23,17 @@ export function SchemaViewer({
   if (recursive) {
     const target = typeof recursive === 'string' ? recursive : 'the enclosing schema';
     const note = `Recursive: the same ${target} as above.`;
-    const marked: Record<string, any> = { ...schema, description: schema.description ? `${schema.description} ${note}` : note };
+    const own = typeof schema.description === 'string' && schema.description.trim() ? schema.description : '';
+    const marked: Record<string, any> = { ...schema, description: own ? `${own} ${note}` : note };
+    // The Markdown of a description beside the reference, then the note.
+    const html = schema['x-clearify-description-html'];
+    if (own && typeof html === 'string') marked['x-clearify-description-html'] = `${html}<p>${escapeHtml(note)}</p>`;
+    else if (!own) marked['x-clearify-description-html'] = `<p>${escapeHtml(note)}</p>`;
+    else delete marked['x-clearify-description-html']; // plain text: the combined description
     if (name) return <SchemaProperty name={name} schema={marked} required={required} depth={depth} />;
     return (
       <div data-clearify-recursive={target} style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-secondary)', padding: '0.25rem 0' }}>
-        <TypeBadge type={marked.type} /> <span style={{ marginLeft: '0.5rem' }}>{marked.description}</span>
+        <TypeBadge type={marked.type} /> <Description of={marked} inline style={{ marginLeft: '0.5rem' }} />
       </div>
     );
   }
@@ -116,7 +123,7 @@ export function SchemaViewer({
     <div style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-secondary)', padding: '0.25rem 0' }}>
       <TypeBadge type={schema.type} format={schema.format} />
       {schema.description && (
-        <span style={{ marginLeft: '0.5rem' }}>{schema.description}</span>
+        <Description of={schema} inline style={{ marginLeft: '0.5rem' }} />
       )}
     </div>
   );
@@ -215,16 +222,12 @@ function SchemaProperty({
             )}
           </div>
 
-          {schema.description && (
-            <div style={{
-              fontSize: '0.8125rem',
-              color: 'var(--clearify-text-secondary)',
-              marginTop: '0.25rem',
-              lineHeight: 1.5,
-            }}>
-              {schema.description}
-            </div>
-          )}
+          <Description of={schema} style={{
+            fontSize: '0.8125rem',
+            color: 'var(--clearify-text-secondary)',
+            marginTop: '0.25rem',
+            lineHeight: 1.5,
+          }} />
 
           {/* Constraints */}
           <SchemaConstraints schema={schema} />
@@ -388,4 +391,8 @@ function SchemaVariants({
       </div>
     </div>
   );
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

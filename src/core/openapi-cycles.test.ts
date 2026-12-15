@@ -139,6 +139,14 @@ describe('recursive groups and edge cases', () => {
     const html = renderToString(React.createElement(SchemaViewer, { schema: filter, defaultExpanded: true }));
     expect(html).toContain('Child filters Recursive: the same Filter as above.');
   });
+
+  it('renders the Markdown of a description beside a recursive reference, then the note', async () => {
+    const { withDescriptionHtml } = await import('./openapi-markdown.js');
+    const filter = withDescriptionHtml({ type: 'object', properties: { children: { type: 'array', items: { [RECURSIVE_KEY]: 'Filter', description: 'Child `filters`' } } } });
+    const html = renderToString(React.createElement(SchemaViewer, { schema: filter, defaultExpanded: true }));
+    expect(html).toContain('<code>filters</code>');
+    expect(html).toContain('Recursive: the same Filter as above.');
+  });
 });
 
 describe('code examples', () => {

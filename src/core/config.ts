@@ -702,6 +702,11 @@ export function resolveApiSpecs(config: ClearifyConfig, root: string): ResolvedA
   });
 }
 
+/** Where the build publishes an API reference's spec file: `<basePath>/openapi.json`. */
+export function specFileUrl(spec: Pick<ResolvedApiSpec, 'basePath'>): string {
+  return `${spec.basePath.replace(/\/+$/, '')}/openapi.json`;
+}
+
 /**
  * Read a declared OpenAPI spec (JSON) and dereference its `$ref`s. Throws with
  * the owner named when the file is missing, is YAML, or is not a valid spec:
