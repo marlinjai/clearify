@@ -15,6 +15,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 ## 2.6 (2026-12-15)
 
 - **New: `clearify build --internal`.** Builds your draft sections (internal docs, plans) into a second site in `docs-dist-internal/`, with every page `noindex`, a `robots.txt` that disallows everything, no sitemap and no llms files. Clearify adds no sign-in: [Internal docs behind a sign-in](./internal-docs.md) lists the usual ways to put one in front.
+- **Fixed (2.6.1):** the local dev server's config endpoint no longer returns the `internal` options either, the same as every built page.
 
 Nothing to change when you upgrade.
 
