@@ -1,3 +1,10 @@
+## [2.5.1](https://github.com/marlinjai/clearify/compare/v2.5.0...v2.5.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **config:** refuse redirects a host would silently ignore; cite asset retention ([#19](https://github.com/marlinjai/clearify/issues/19)) ([0a2ea21](https://github.com/marlinjai/clearify/commit/0a2ea21a1d3943086ea65ac1d09ee79e14aa33ae))
+
 # [2.5.0](https://github.com/marlinjai/clearify/compare/v2.4.2...v2.5.0) (2026-12-15)
 
 
