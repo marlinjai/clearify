@@ -1,3 +1,10 @@
+## [2.6.1](https://github.com/marlinjai/clearify/compare/v2.6.0...v2.6.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **dev:** the dev config endpoint leaves out the internal build options ([#21](https://github.com/marlinjai/clearify/issues/21)) ([af79dae](https://github.com/marlinjai/clearify/commit/af79daea4f5ec2826883efdda018d4f9e1bbe82c))
+
 # [2.6.0](https://github.com/marlinjai/clearify/compare/v2.5.1...v2.6.0) (2026-12-15)
 
 
