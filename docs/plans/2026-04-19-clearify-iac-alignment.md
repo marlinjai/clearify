@@ -5,7 +5,7 @@ status: draft
 date: 2026-04-19
 tags: [clearify, infra, terraform, cloudflare, iac]
 projects: [clearify, infra]
-summary: Bring the Clearify hub and standalone doc sites under Terraform management alongside the rest of Marlin's infra stack: cloudflare_pages_project, cloudflare_pages_domain, DNS records, HUB_DISPATCH_TOKEN, Cloudflare API tokens via Infisical.
+summary: "Bring the Clearify hub and standalone doc sites under Terraform management alongside the rest of Marlin's infra stack: cloudflare_pages_project, cloudflare_pages_domain, DNS records, HUB_DISPATCH_TOKEN, Cloudflare API tokens via Infisical."
 ---
 
 # Clearify IaC Alignment (CF Pages via Terraform)
