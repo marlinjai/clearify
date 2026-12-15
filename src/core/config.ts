@@ -831,8 +831,11 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     } else {
       try {
         const remoteConfig = await loadUserConfig(localPath, { throwOnError: true });
+        // A config that declares no docs folder leaves the choice to the hub:
+        // its single section is source.path, as for a repository without a
+        // config. Only a folder the module declares is checked against it.
         remoteSections = remoteConfig.sections ?? [
-          { label: remoteConfig.name ?? project.name, docsDir: remoteConfig.docsDir ?? './docs' },
+          { label: remoteConfig.name ?? project.name, docsDir: remoteConfig.docsDir ?? gitSource.path ?? './docs' },
         ];
       } catch (err) {
         const reason = err instanceof Error ? err.message.split('\n')[0] : String(err);

@@ -12,3 +12,14 @@
   (what changed and what to do when upgrading, no internal detail). Every minor release gets a
   `## <major>.<minor> (date)` entry; `pnpm check:release-notes` fails without one. The root
   `CHANGELOG.md` is semantic-release's engineering log and is never published.
+- **Hub canary before a release that changes hub behaviour.** Every merge to `main` publishes to
+  npm, and hubs install the latest release on each deploy, so a stricter rule ships straight into
+  their builds (2.7.1 refused a module config without `docsDir` and blocked a hub deploy). A pull
+  request that changes what a hub builds or refuses (`src/core/config.ts`, `src/core/remote.ts`,
+  `src/node/build.ts`, `src/node/check-public.ts`, the route and page code of
+  `src/vite-plugin/index.ts`) runs `pnpm build && pnpm hub-canary --hub <a real hub checkout>
+  --ref origin/main` first and pastes its summary into the description under a
+  `Hub canary:` line. The canary builds that hub with the candidate and with the published
+  release, fails on a build or `check --public` failure, and fails on a page the published
+  release builds but the candidate drops (unless `--allow-removed '<why>'`). CI checks that the
+  line is present on such pull requests (`scripts/check-hub-canary-note.mjs`).

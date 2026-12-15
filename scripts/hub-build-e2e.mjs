@@ -111,6 +111,24 @@ try {
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
   expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
 
+  // The hub canary on this hub, committed to git (no baseline: no network).
+  const canary = join(dirname(cli), '..', 'scripts', 'hub-canary.mjs');
+  write(join(ok.root, '.gitignore'), 'docs-dist\nnode_modules\n');
+  const gitIn = (dir, ...args) =>
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir, stdio: 'pipe' });
+  gitIn(ok.root, 'init', '-q', '-b', 'main');
+  gitIn(ok.root, 'add', '-A');
+  gitIn(ok.root, 'commit', '-q', '-m', 'hub');
+  const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+  expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
+  const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
+  broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
+  write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);
+  gitIn(ok.root, 'commit', '-q', '-am', 'break the tab');
+  const canaryBroken = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+  expect('the hub canary fails when the candidate cannot build the hub', canaryBroken.status === 1 && canaryBroken.stdout.includes('the candidate cannot build the hub'), canaryBroken.stdout.slice(-1500));
+  gitIn(ok.root, 'reset', '-q', '--hard', 'HEAD~1');
+
   const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
   expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
   // A page outside every section and hub tab must still be reported: the wider
