@@ -1,3 +1,10 @@
+# [2.7.0](https://github.com/marlinjai/clearify/compare/v2.6.1...v2.7.0) (2026-12-15)
+
+
+### Features
+
+* **hub:** required tab sources, hub-chosen base paths, an API reference per project ([#22](https://github.com/marlinjai/clearify/issues/22)) ([1c3d210](https://github.com/marlinjai/clearify/commit/1c3d2106928da02384ec0224d1d15d9783628ff5))
+
 ## [2.6.1](https://github.com/marlinjai/clearify/compare/v2.6.0...v2.6.1) (2026-12-15)
 
 
