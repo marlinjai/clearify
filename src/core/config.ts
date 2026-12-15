@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
 import type { ClearifyConfig, ClearifyDataConfig, HubProject, ResolvedApiSpec, ResolvedSection, SectionConfig } from '../types/index.js';
 import { resolveRemoteSections } from './remote.js';
+import { HEX_COLOR } from './theme-css.js';
 
 const NavigationItemSchema: z.ZodType<any> = z.lazy(() =>
   z.object({
@@ -62,6 +63,9 @@ const InternalBuildSchema = z.object({
   siteUrl: z.string().optional(),
   llmsTxt: z.boolean().default(false),
 }).prefault({});
+
+/** The accent colour: a hex colour, so it can be written into CSS safely. */
+const PrimaryColorSchema = z.string().regex(HEX_COLOR, 'theme.primaryColor must be a hex colour such as "#52FFA5"');
 
 const MermaidConfigSchema = z.object({
   strategy: z.enum(['client', 'build']).default('client'),
@@ -146,6 +150,7 @@ const HubProjectPartialSchema = z.object({
 
 const HubConfigSchema = z.object({
   projects: z.array(HubProjectSchema).default([]),
+  groups: z.array(z.string()).optional(),
   scan: z.string().optional(),
   cacheDir: z.string().optional(),
 }).optional();
@@ -158,10 +163,10 @@ const ClearifyConfigSchema = z.object({
   siteUrl: z.string().optional(),
   theme: z
     .object({
-      primaryColor: z.string().default('#3B82F6'),
+      primaryColor: PrimaryColorSchema.optional(),
       mode: z.enum(['light', 'dark', 'auto']).default('auto'),
     })
-    .default({ primaryColor: '#3B82F6', mode: 'auto' }),
+    .default({ mode: 'auto' }),
   logo: z
     .object({
       light: z.string().optional(),
@@ -192,7 +197,7 @@ export const ClearifyDataSchema = z.object({
   siteUrl: z.string().optional(),
   theme: z
     .object({
-      primaryColor: z.string().optional(),
+      primaryColor: PrimaryColorSchema.optional(),
       mode: z.enum(['light', 'dark', 'auto']).optional(),
     })
     .optional(),
@@ -238,16 +243,27 @@ export function deepMergeJsonWins<T extends Record<string, any>>(
   return result;
 }
 
-/** Load and validate clearify.data.json from a project root. Returns `{}` on missing/invalid file. */
+/**
+ * Load and validate clearify.data.json from a project root. Returns `{}` when
+ * the file is missing; throws, naming the file and the field, when it is not
+ * valid JSON or not a valid config (silently dropping it would build a site
+ * without its sections, hub projects or theme).
+ */
 export function loadDataConfig(root: string): ClearifyDataConfig {
   const dataPath = resolve(root, 'clearify.data.json');
   if (!existsSync(dataPath)) return {};
+  let raw: unknown;
   try {
-    const raw = JSON.parse(readFileSync(dataPath, 'utf-8'));
-    return ClearifyDataSchema.parse(raw);
-  } catch {
-    return {};
+    raw = JSON.parse(readFileSync(dataPath, 'utf-8'));
+  } catch (err) {
+    throw new Error(`${dataPath} is not valid JSON: ${err instanceof Error ? err.message : err}`);
   }
+  const result = ClearifyDataSchema.safeParse(raw);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+    throw new Error(`${dataPath} is not a valid Clearify config: ${issues}`);
+  }
+  return result.data;
 }
 
 /** Validate and atomically write clearify.data.json. */
@@ -265,7 +281,6 @@ export const defaultConfig: ClearifyConfig = {
   outDir: './docs-dist',
   port: 4747,
   theme: {
-    primaryColor: '#3B82F6',
     mode: 'auto',
   },
   navigation: null,

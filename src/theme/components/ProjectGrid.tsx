@@ -1,6 +1,7 @@
 import React from 'react';
 import hub from 'virtual:clearify/hub';
 import { ProjectCard } from './ProjectCard.js';
+import { groupProjects } from './project-groups.js';
 import type { HubProject } from '../../types/index.js';
 
 interface ProjectGridProps {
@@ -82,22 +83,10 @@ export function ProjectGrid({ cols = 3, children }: ProjectGridProps) {
     );
   }
 
-  // Group projects by their group field, preserving insertion order
-  const groupOrder: string[] = [];
-  const grouped: Record<string, HubProject[]> = {};
-  const ungrouped: HubProject[] = [];
-
-  for (const project of projects) {
-    if (project.group) {
-      if (!grouped[project.group]) {
-        grouped[project.group] = [];
-        groupOrder.push(project.group);
-      }
-      grouped[project.group].push(project);
-    } else {
-      ungrouped.push(project);
-    }
-  }
+  // Groups in the configured order (hub.groups), the rest in first-appearance order
+  const { groups, ungrouped } = groupProjects(projects, hub?.groups);
+  const groupOrder = groups.map((g) => g.name);
+  const grouped = Object.fromEntries(groups.map((g) => [g.name, g.projects]));
 
   return (
     <div style={{ marginBottom: '1.5rem' }}>

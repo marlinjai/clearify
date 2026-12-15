@@ -2,11 +2,12 @@ import React from 'react';
 
 const variants = {
   info: {
-    bg: 'rgba(99, 102, 241, 0.06)',
-    bgDark: 'rgba(99, 102, 241, 0.1)',
-    border: '#6366f1',
-    iconColor: '#6366f1',
-    iconColorDark: '#818cf8',
+    // Follows theme.primaryColor in both modes.
+    bg: 'color-mix(in srgb, var(--clearify-primary) 6%, transparent)',
+    bgDark: 'color-mix(in srgb, var(--clearify-primary) 10%, transparent)',
+    border: 'var(--clearify-primary)',
+    iconColor: 'var(--clearify-primary)',
+    iconColorDark: 'var(--clearify-primary)',
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10" />

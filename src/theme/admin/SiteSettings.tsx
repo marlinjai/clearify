@@ -4,6 +4,10 @@ import { useToast, ToastContainer } from './components/Toast.js';
 import { Modal } from './components/Modal.js';
 import { ConfigPreview } from './components/ConfigPreview.js';
 import type { ClearifyDataConfig } from '../../types/index.js';
+import { HEX_COLOR } from '../../core/theme-css.js';
+
+/** Shown in the colour picker while no colour is set (the built-in indigo). */
+const BUILT_IN_PRIMARY = '#6366f1';
 
 type ThemeMode = 'light' | 'dark' | 'auto';
 
@@ -12,7 +16,7 @@ interface LinkRow {
   value: string;
 }
 
-interface FormState {
+export interface FormState {
   name: string;
   siteUrl: string;
   primaryColor: string;
@@ -22,7 +26,7 @@ interface FormState {
   links: LinkRow[];
 }
 
-function configToForm(data: ClearifyDataConfig): FormState {
+export function configToForm(data: ClearifyDataConfig): FormState {
   const links: LinkRow[] = [];
   if (data.links) {
     for (const [key, value] of Object.entries(data.links)) {
@@ -32,7 +36,7 @@ function configToForm(data: ClearifyDataConfig): FormState {
   return {
     name: data.name ?? '',
     siteUrl: data.siteUrl ?? '',
-    primaryColor: data.theme?.primaryColor ?? '#6366f1',
+    primaryColor: data.theme?.primaryColor ?? '',
     mode: data.theme?.mode ?? 'auto',
     logoLight: data.logo?.light ?? '',
     logoDark: data.logo?.dark ?? '',
@@ -40,7 +44,7 @@ function configToForm(data: ClearifyDataConfig): FormState {
   };
 }
 
-function formToConfig(form: FormState): ClearifyDataConfig {
+export function formToConfig(form: FormState): ClearifyDataConfig {
   const links: Record<string, string> = {};
   for (const row of form.links) {
     const k = row.key.trim();
@@ -49,7 +53,8 @@ function formToConfig(form: FormState): ClearifyDataConfig {
   return {
     name: form.name || undefined,
     siteUrl: form.siteUrl || undefined,
-    theme: { primaryColor: form.primaryColor, mode: form.mode },
+    // An empty colour keeps the built-in palette, so nothing is written for it.
+    theme: { ...(form.primaryColor ? { primaryColor: form.primaryColor } : {}), mode: form.mode },
     logo: form.logoLight || form.logoDark
       ? { light: form.logoLight || undefined, dark: form.logoDark || undefined }
       : undefined,
@@ -160,6 +165,10 @@ export function SiteSettings() {
 
   const handleSave = async () => {
     if (!form) return;
+    if (form.primaryColor && !HEX_COLOR.test(form.primaryColor)) {
+      show('Primary color must be a hex colour such as #52FFA5, or empty for the built-in colour', 'error');
+      return;
+    }
     try {
       const res = await fetch('/__clearify/api/config/data');
       const currentData = await res.json();
@@ -230,7 +239,7 @@ export function SiteSettings() {
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <input
               type="color"
-              value={form.primaryColor}
+              value={form.primaryColor || BUILT_IN_PRIMARY}
               onChange={(e) => update('primaryColor', e.target.value)}
               style={{
                 width: 40,
@@ -245,9 +254,11 @@ export function SiteSettings() {
             <input
               type="text"
               value={form.primaryColor}
+              placeholder="built-in"
+              aria-label="Primary color as hex, empty for the built-in colour"
               onChange={(e) => {
                 const v = e.target.value;
-                if (/^#[0-9a-fA-F]{0,6}$/.test(v)) update('primaryColor', v);
+                if (/^(#[0-9a-fA-F]{0,6})?$/.test(v)) update('primaryColor', v);
               }}
               style={{ ...inputStyle, width: '120px', fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}
             />

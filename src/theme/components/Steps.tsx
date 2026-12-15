@@ -51,7 +51,7 @@ export function Steps({ children }: StepsProps) {
               height: 32,
               borderRadius: '50%',
               background: 'var(--clearify-gradient)',
-              color: '#fff',
+              color: 'var(--clearify-on-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -60,7 +60,7 @@ export function Steps({ children }: StepsProps) {
               flexShrink: 0,
               position: 'relative',
               zIndex: 1,
-              boxShadow: '0 2px 8px rgba(99, 102, 241, 0.2)',
+              boxShadow: '0 2px 8px color-mix(in srgb, var(--clearify-primary) 20%, transparent)',
             }}
           >
             {i + 1}

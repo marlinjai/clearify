@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import routes from 'virtual:clearify/routes';
+import sections from 'virtual:clearify/navigation';
+import { breadcrumbsFor } from '../breadcrumbs.js';
 
-function toTitleCase(str: string): string {
-  return str
-    .replace(/[-_]/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
+const titleByPath = new Map<string, string>(
+  routes.filter((r) => r.frontmatter?.title).map((r) => [r.path, r.frontmatter.title as string]),
+);
+const sectionLabelByPath = new Map<string, string>(sections.map((s) => [s.basePath, s.label]));
 
 export function Breadcrumbs() {
   const location = useLocation();
@@ -17,12 +19,7 @@ export function Breadcrumbs() {
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length === 0) return null;
 
-  const crumbs = segments.map((segment, i) => {
-    const path = '/' + segments.slice(0, i + 1).join('/');
-    const label = toTitleCase(segment);
-    const isLast = i === segments.length - 1;
-    return { label, path, isLast };
-  });
+  const crumbs = breadcrumbsFor(pathname, titleByPath, sectionLabelByPath);
 
   return (
     <nav

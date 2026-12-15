@@ -72,6 +72,7 @@ function SectionSwitcher({
     <div
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         gap: '0.25rem',
         padding: '0.625rem 1.25rem',
         marginBottom: '0.25rem',
@@ -91,7 +92,11 @@ function SectionSwitcher({
               fontWeight: 600,
               cursor: 'pointer',
               background: isActive ? 'var(--clearify-gradient)' : 'var(--clearify-bg-secondary)',
-              color: isActive ? '#fff' : 'var(--clearify-text-secondary)',
+              color: isActive ? 'var(--clearify-on-primary)' : 'var(--clearify-text-secondary)',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               boxShadow: isActive ? 'var(--clearify-shadow-sm)' : 'none',
             }}
@@ -555,7 +560,7 @@ function NavItem({ item, depth, onNavigate, expandedGroups, onToggleGroup, group
           padding: '0.0625rem 0.3rem',
           borderRadius: '3px',
           backgroundColor: item.badgeColor ?? 'var(--clearify-primary)',
-          color: '#fff',
+          color: item.badgeColor ? '#fff' : 'var(--clearify-on-primary)',
           marginLeft: 'auto',
           flexShrink: 0,
           textTransform: 'uppercase',

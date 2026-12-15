@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 import rehypeShiki from '@shikijs/rehype';
+import { rehypeHeadingIds } from '../core/heading-ids.js';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve, dirname, relative, isAbsolute } from 'path';
 import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, copyFileSync } from 'fs';
@@ -185,6 +186,7 @@ function getSharedPlugins(userRoot: string, options?: {
       providerImportSource: '@mdx-js/react',
       remarkPlugins: [remarkMermaidToComponent, remarkGfm, remarkFrontmatter, [remarkMdxFrontmatter, { name: 'frontmatter' }]],
       rehypePlugins: [
+        rehypeHeadingIds,
         [rehypeShiki, {
           themes: { light: 'github-light', dark: 'github-dark' },
           defaultColor: false,

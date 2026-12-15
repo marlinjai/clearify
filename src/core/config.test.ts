@@ -178,3 +178,23 @@ describe('ClearifyDataSchema: hub tab options of 2.7', () => {
     expect(() => ClearifyDataSchema.parse({ hub: { projects: [{ ...base, placement: { kind: 'tab' }, openapi: { spec: 'a.json', basePath: '/a/' } }] } })).toThrow();
   });
 });
+
+describe('loadDataConfig', () => {
+  it('fails loudly, naming the field, instead of dropping an invalid clearify.data.json', async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import('fs');
+    const { tmpdir } = await import('os');
+    const { join } = await import('path');
+    const { loadDataConfig } = await import('./config.js');
+    const root = mkdtempSync(join(tmpdir(), 'clearify-data-'));
+    try {
+      writeFileSync(join(root, 'clearify.data.json'), JSON.stringify({ theme: { primaryColor: 'red' } }));
+      expect(() => loadDataConfig(root)).toThrow(/clearify\.data\.json is not a valid Clearify config: theme\.primaryColor/);
+      writeFileSync(join(root, 'clearify.data.json'), '{ nope');
+      expect(() => loadDataConfig(root)).toThrow(/is not valid JSON/);
+      writeFileSync(join(root, 'clearify.data.json'), JSON.stringify({ theme: { primaryColor: '#52FFA5' }, hub: { projects: [], groups: ['Apps'] } }));
+      expect(loadDataConfig(root)).toMatchObject({ theme: { primaryColor: '#52FFA5' }, hub: { groups: ['Apps'] } });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

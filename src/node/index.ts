@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 import rehypeShiki from '@shikijs/rehype';
+import { rehypeHeadingIds } from '../core/heading-ids.js';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
@@ -69,6 +70,7 @@ function createDevConfig(overrides: { userRoot?: string; mermaidStrategy?: 'clie
         providerImportSource: '@mdx-js/react',
         remarkPlugins: [remarkMermaidToComponent, remarkGfm, remarkFrontmatter, [remarkMdxFrontmatter, { name: 'frontmatter' }]],
         rehypePlugins: [
+          rehypeHeadingIds,
           [rehypeShiki, {
             themes: { light: 'github-light', dark: 'github-dark' },
             defaultColor: false,

@@ -26,9 +26,10 @@ function write(path, content) {
   writeFileSync(path, content);
 }
 
-function hub(name, projects, extra = {}) {
+function hub(name, projects, extra = {}, files = {}) {
   const root = join(work, name);
-  write(join(root, 'docs', 'index.md'), '---\ntitle: Hub\n---\n# Hub\n');
+  if (!Object.keys(files).some((f) => f.startsWith('docs/index.'))) write(join(root, 'docs', 'index.md'), '---\ntitle: Hub\n---\n# Hub\n');
+  for (const [path, content] of Object.entries(files)) write(join(root, path), content);
   write(
     join(root, 'clearify.config.mjs'),
     `export default ${JSON.stringify({
@@ -68,7 +69,23 @@ try {
     openapi: { spec: 'openapi.json' },
   };
 
-  const ok = hub('ok', [shop]);
+  // The site options of the hub UI fixes ride along on the passing build.
+  const ledger = { name: 'Ledger', description: 'An invented app', group: 'Apps', source: { kind: 'none' }, placement: { kind: 'card', href: '#' } };
+  const shopInGroup = { ...shop, group: 'Libraries and tools' };
+  const ok = hub(
+    'ok',
+    [shopInGroup, ledger],
+    {
+      theme: { primaryColor: '#52FFA5', mode: 'dark' },
+      logo: { light: './assets/mark.svg' },
+      hub: { projects: [shopInGroup, ledger], groups: ['Apps', 'Libraries and tools'] },
+    },
+    {
+      'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
+      'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n<ProjectGrid />\n',
+      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain.\n',
+    },
+  );
   const out = join(ok.root, 'docs-dist');
   expect('hub build with a tab passes', ok.code === 0, ok.out.slice(-1500));
   expect('tab home is pre-rendered at /shop', existsSync(join(out, 'shop', 'index.html')));
@@ -79,6 +96,21 @@ try {
   expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
   const llms = existsSync(join(out, 'llms.txt')) ? readFileSync(join(out, 'llms.txt'), 'utf-8') : '';
   expect('llms.txt lists the tab pages', llms.includes('/shop/quickstart'));
+  const home = readFileSync(join(out, 'index.html'), 'utf-8');
+  expect('the home title is the site name, not repeated', home.includes('<title>Example Hub</title>'), home.match(/<title>[^<]*<\/title>/)?.[0]);
+  const themeStyle = home.match(/<style data-clearify-theme>([^<]*)<\/style>/)?.[1] ?? '';
+  expect('theme.primaryColor is applied to the accents', themeStyle.includes('--clearify-primary: #52ffa5;'), themeStyle);
+  const ink = themeStyle.match(/--clearify-on-primary: (#[0-9a-f]{6})/)?.[1];
+  expect('text on a mint fill is a dark ink', !!ink && ink !== '#ffffff', ink);
+  const logoSrc = home.match(/<img src="(\/_clearify\/logo-[0-9a-f]{8}\.svg)"/)?.[1];
+  expect('the logo is referenced at its shipped path', !!logoSrc, home.match(/<img[^>]*>/)?.[0]);
+  expect('the logo file is in the output', !!logoSrc && readFileSync(join(out, logoSrc), 'utf-8').includes('example-mark'));
+  expect('project groups follow hub.groups', home.indexOf('>Apps<') > -1 && home.indexOf('>Apps<') < home.indexOf('>Libraries and tools<'));
+  const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
+  expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
+  expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
+  expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
+
   const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
   expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
   // A page outside every section and hub tab must still be reported: the wider

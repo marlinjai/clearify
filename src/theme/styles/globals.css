@@ -16,13 +16,20 @@
   --color-primary-900: oklch(0.33 0.12 270);
 }
 
-/* ─── Design tokens ─── */
+/* ─── Design tokens ───
+ * Every accent derives from --clearify-primary and its gradient partner
+ * --clearify-primary-2, so `theme.primaryColor` (injected by the build as an
+ * override of these few variables) recolours the whole site.
+ * --clearify-on-primary is the text colour on a primary fill. */
 :root {
   --clearify-primary: #6366f1;
   --clearify-primary-hover: #818cf8;
-  --clearify-primary-soft: rgba(99, 102, 241, 0.08);
+  --clearify-primary-2: #8b5cf6;
+  --clearify-on-primary: #ffffff;
+  --clearify-primary-soft: color-mix(in srgb, var(--clearify-primary) 8%, transparent);
+  /* The built-in gradient has three stops; theme.primaryColor replaces it. */
   --clearify-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
-  --clearify-gradient-subtle: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(139, 92, 246, 0.05) 100%);
+  --clearify-gradient-subtle: linear-gradient(135deg, color-mix(in srgb, var(--clearify-primary) 5%, transparent) 0%, color-mix(in srgb, var(--clearify-primary-2) 5%, transparent) 100%);
 
   --clearify-bg: #fafafa;
   --clearify-bg-secondary: #f4f4f5;
@@ -35,7 +42,7 @@
   --clearify-text-tertiary: #a1a1aa;
   --clearify-border: rgba(0, 0, 0, 0.06);
   --clearify-border-strong: rgba(0, 0, 0, 0.1);
-  --clearify-ring: rgba(99, 102, 241, 0.3);
+  --clearify-ring: color-mix(in srgb, var(--clearify-primary) 30%, transparent);
 
   --clearify-sidebar-width: 272px;
   --clearify-toc-width: 232px;
@@ -50,7 +57,7 @@
   --clearify-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --clearify-shadow: 0 2px 8px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04);
   --clearify-shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
-  --clearify-shadow-glow: 0 0 0 1px rgba(99, 102, 241, 0.15), 0 4px 16px rgba(99, 102, 241, 0.1);
+  --clearify-shadow-glow: 0 0 0 1px color-mix(in srgb, var(--clearify-primary) 15%, transparent), 0 4px 16px color-mix(in srgb, var(--clearify-primary) 10%, transparent);
 
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
@@ -59,9 +66,10 @@
 .dark {
   --clearify-primary: #818cf8;
   --clearify-primary-hover: #a5b4fc;
-  --clearify-primary-soft: rgba(129, 140, 248, 0.1);
+  --clearify-primary-2: #a78bfa;
+  --clearify-primary-soft: color-mix(in srgb, var(--clearify-primary) 10%, transparent);
   --clearify-gradient: linear-gradient(135deg, #818cf8 0%, #a78bfa 50%, #c4b5fd 100%);
-  --clearify-gradient-subtle: linear-gradient(135deg, rgba(129, 140, 248, 0.06) 0%, rgba(167, 139, 250, 0.06) 100%);
+  --clearify-gradient-subtle: linear-gradient(135deg, color-mix(in srgb, var(--clearify-primary) 6%, transparent) 0%, color-mix(in srgb, var(--clearify-primary-2) 6%, transparent) 100%);
 
   --clearify-bg: #09090b;
   --clearify-bg-secondary: #18181b;
@@ -74,12 +82,12 @@
   --clearify-text-tertiary: #71717a;
   --clearify-border: rgba(255, 255, 255, 0.06);
   --clearify-border-strong: rgba(255, 255, 255, 0.1);
-  --clearify-ring: rgba(129, 140, 248, 0.35);
+  --clearify-ring: color-mix(in srgb, var(--clearify-primary) 35%, transparent);
 
   --clearify-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --clearify-shadow: 0 2px 8px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
   --clearify-shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
-  --clearify-shadow-glow: 0 0 0 1px rgba(129, 140, 248, 0.2), 0 4px 16px rgba(129, 140, 248, 0.08);
+  --clearify-shadow-glow: 0 0 0 1px color-mix(in srgb, var(--clearify-primary) 20%, transparent), 0 4px 16px color-mix(in srgb, var(--clearify-primary) 8%, transparent);
 }
 
 /* ─── Base reset ─── */
@@ -116,12 +124,12 @@ a:hover {
 }
 
 ::selection {
-  background: rgba(99, 102, 241, 0.2);
+  background: color-mix(in srgb, var(--clearify-primary) 20%, transparent);
   color: inherit;
 }
 
 .dark ::selection {
-  background: rgba(129, 140, 248, 0.25);
+  background: color-mix(in srgb, var(--clearify-primary) 25%, transparent);
 }
 
 /* ─── Scrollbar ─── */
@@ -160,7 +168,7 @@ a:hover {
   width: 80%;
   height: 80%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.04) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--clearify-primary) 4%, transparent) 0%, transparent 70%);
   filter: blur(60px);
 }
 
@@ -172,16 +180,16 @@ a:hover {
   width: 60%;
   height: 60%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.03) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--clearify-primary-2) 3%, transparent) 0%, transparent 70%);
   filter: blur(60px);
 }
 
 .dark .clearify-bg-mesh::before {
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--clearify-primary) 6%, transparent) 0%, transparent 70%);
 }
 
 .dark .clearify-bg-mesh::after {
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.04) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--clearify-primary-2) 4%, transparent) 0%, transparent 70%);
 }
 
 /* ─── Prose overrides for MDX content ─── */

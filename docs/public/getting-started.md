@@ -111,7 +111,7 @@ export default defineConfig({
     { label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true },
   ],
   theme: {
-    primaryColor: '#3B82F6',
+    primaryColor: '#52FFA5',
     mode: 'auto',
   },
 });
@@ -127,7 +127,7 @@ export default defineConfig({
 | `sections` | - | Array of `{ label, docsDir, basePath?, draft? }` for multi-section |
 | `outDir` | `./docs-dist` | Build output path |
 | `exclude` | `[]` | Glob patterns to exclude from navigation |
-| `theme.primaryColor` | `#3B82F6` | Accent color |
+| `theme.primaryColor` | built-in indigo | Accent colour as hex, see [Configuration](./configuration.md#options) |
 | `theme.mode` | `auto` | `light`, `dark`, or `auto` |
 
 ## Building for production
