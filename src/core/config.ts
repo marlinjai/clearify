@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { resolve, basename, dirname, sep } from 'path';
+import { resolve, basename, dirname, sep, join, relative } from 'path';
 import { pathToFileURL } from 'url';
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, symlinkSync, readdirSync, statSync, realpathSync } from 'fs';
 import { tmpdir } from 'os';
@@ -18,10 +18,20 @@ const NavigationItemSchema: z.ZodType<any> = z.lazy(() =>
   })
 );
 
+/**
+ * The folder of a repository a hub publishes: relative, inside the
+ * repository, and free of characters git reads as pattern syntax.
+ */
+const SourcePathSchema = z
+  .string()
+  .regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._\/-]+$/, {
+    message: 'source.path must be a folder inside the repository, such as "docs/public" (no "..", no leading "/", letters, digits, ".", "_", "-" and "/" only)',
+  });
+
 const RemoteGitSourceSchema = z.object({
   repo: z.string(),
   ref: z.string().optional(),
-  path: z.string().optional(),
+  path: SourcePathSchema.optional(),
   sparse: z.boolean().optional(),
 });
 
@@ -69,7 +79,7 @@ const HubProjectSourceSchema = z.discriminatedUnion('kind', [
     kind: z.literal('git'),
     repo: z.string(),
     ref: z.string().optional(),
-    path: z.string().optional(),
+    path: SourcePathSchema.optional(),
     sparse: z.boolean().optional(),
   }),
   z.object({ kind: z.literal('url'), url: z.string() }),
@@ -543,6 +553,36 @@ function isInside(path: string, dir: string): boolean {
 }
 
 /**
+ * The first link in `dir` (the folder itself included) that resolves outside
+ * `root`, as a path relative to `dir`, or undefined. A hub publishes only
+ * source.path, and a link would otherwise carry files from beside it.
+ */
+function linkOutside(dir: string, root: string): string | undefined {
+  const realRoot = realpathSync(root);
+  const outside = (path: string) => {
+    try {
+      return !isInside(realpathSync(path), realRoot);
+    } catch {
+      return false; // a dangling link publishes nothing
+    }
+  };
+  if (outside(dir)) return '.';
+  const walk = (current: string): string | undefined => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const full = join(current, entry.name);
+      if (entry.isSymbolicLink()) {
+        if (outside(full)) return relative(dir, full);
+      } else if (entry.isDirectory()) {
+        const found = walk(full);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  };
+  return walk(dir);
+}
+
+/**
  * The first page file of these sections whose route is `apiBase` or lies below
  * it (`<section>/<rest>.md`, `<rest>/index.md` or a folder `<rest>`), so an
  * API reference never hides a page of its own project.
@@ -838,8 +878,9 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
         problem = `docs folder "${s.docsDir}" of section "${s.label}" is not in the clone of ${gitSource.repo} (ref ${gitSource.ref ?? 'main'}, path ${gitSource.path ?? 'whole repository'})`;
         break;
       }
-      if (!isInside(realpathSync(docsDir), realpathSync(publishRoot))) {
-        problem = `docs folder "${s.docsDir}" of section "${s.label}" is a link to a folder outside source.path "${gitSource.path ?? '.'}"`;
+      const link = linkOutside(docsDir, publishRoot);
+      if (link) {
+        problem = `docs folder "${s.docsDir}" of section "${s.label}" ${link === '.' ? 'is a link' : `holds a link (${link})`} to files outside source.path "${gitSource.path ?? '.'}"`;
         break;
       }
       if (countPages(docsDir) === 0) {
@@ -936,11 +977,16 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     const absoluteDocsPath = resolve(localPath, docsPath);
     const publishRoot = resolve(localPath, gitSource.path ?? '.');
     if (!isInside(absoluteDocsPath, publishRoot)) {
-      reportHubFailure(project, 'nested', `docs path "${docsPath}" lies outside source.path "${gitSource.path}", and only that folder is published`);
+      reportHubFailure(project, 'nested', `docs path "${docsPath}" lies outside source.path "${gitSource.path ?? '.'}", and only that folder is published`);
       continue;
     }
     if (!isDirectory(absoluteDocsPath)) {
       reportHubFailure(project, 'nested', `docs path "${docsPath}" is not in the clone of ${gitSource.repo}`);
+      continue;
+    }
+    const nestedLink = linkOutside(absoluteDocsPath, publishRoot);
+    if (nestedLink) {
+      reportHubFailure(project, 'nested', `docs path "${docsPath}" ${nestedLink === '.' ? 'is a link' : `holds a link (${nestedLink})`} to files outside source.path "${gitSource.path ?? '.'}"`);
       continue;
     }
     if (countPages(absoluteDocsPath) === 0) {

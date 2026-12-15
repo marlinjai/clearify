@@ -19,7 +19,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 - **New: `placement.basePath` on hub tabs**, so the hub fixes a project's URL instead of deriving it from the project's name. See [Choosing a tab's URL](./configuration.md#choosing-a-tabs-url).
 - **New: an API reference per hub project.** A tab can declare `openapi: { spec }`, a JSON spec in its docs folder, served at the tab's path plus `/api`. A site can hold several references, each loaded only when read. See [An API reference per project](./configuration.md#an-api-reference-per-project).
 
-- 2.7.1: a hub publishes only `source.path` of a project. A section of the project's own config outside it (for example `docsDir: './docs'` while the hub clones `docs/public`) fails the build, or is left out with `required: false`, and the clone no longer checks out files beside the docs folder. A nested project without `docsPath` now nests `source.path`.
+- **A hub publishes only `source.path` (2.7.1).** A section of the project's own config outside it (for example `docsDir: './docs'` while the hub clones `docs/public`), or a link in the docs folder pointing outside it, fails the build, or leaves the project out with `required: false`. The clone no longer checks out files beside the docs folder, and gets a fresh cache folder. A nested project without `docsPath` now nests `source.path`, and `source.path` must be a folder inside the repository.
 
 When you upgrade:
 

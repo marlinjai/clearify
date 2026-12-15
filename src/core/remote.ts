@@ -1,4 +1,5 @@
 import { execSync, execFileSync } from 'child_process';
+import { createHash } from 'crypto';
 import { existsSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
 import type { RemoteGitSource, SectionConfig } from '../types/index.js';
@@ -31,7 +32,7 @@ function isPinnedRef(ref: string): boolean {
 }
 
 /** The root config files a hub reads beside the docs folder. */
-const ROOT_FILES = ['/clearify.config.ts', '/clearify.config.js', '/clearify.config.mjs', '/clearify.data.json'];
+const ROOT_FILES = ['/clearify.config.ts', '/clearify.config.js', '/clearify.config.mjs', '/clearify.data.json', '/package.json'];
 
 /** Sparse-checkout patterns (non-cone) for a docs folder such as `docs/public`. */
 export function sparsePatterns(path: string): string[] {
@@ -48,9 +49,12 @@ export async function resolveRemoteSource(
   cacheDir: string,
 ): Promise<ResolvedRemote> {
   const ref = source.ref ?? 'main';
-  const slug = repoSlug(source.repo, ref);
-  const localPath = resolve(cacheDir, slug);
   const sparse = source.sparse !== false;
+  // One cache folder per checkout shape: a sparse clone of docs/public never
+  // reuses a folder that a full clone (or an older cone-mode clone) filled.
+  const shape = sparse && source.path ? `sparse:${sparsePatterns(source.path).join(',')}` : 'full';
+  const slug = `${repoSlug(source.repo, ref)}--${createHash('sha256').update(shape).digest('hex').slice(0, 8)}`;
+  const localPath = resolve(cacheDir, slug);
 
   mkdirSync(cacheDir, { recursive: true });
 
