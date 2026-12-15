@@ -19,7 +19,7 @@
   files that decide which pages a hub builds, refuses or renames) runs
   `pnpm build && pnpm hub-canary --hub <a real hub checkout> --ref origin/main` first and pastes
   the canary's last line into the description after `Hub canary:`. The canary builds that hub
-  with the candidate and with the published release (each with a fresh clone cache, nothing
-  written into the checkout), fails on a build or `check --public` failure, and fails on a page
-  the release builds but the candidate drops (unless `--allow-removed '<why>'`); its summary says
+  with the candidate and with the Clearify the hub pins (each snapshot installs from the hub's
+  lockfile, with a fresh clone cache, nothing written into the checkout), fails on a build or `check --public` failure, and fails on a page
+  the pinned release builds but the candidate drops (unless `--allow-removed '<why>'`); its summary says
   when no comparison was possible. CI fails such a pull request without the line.

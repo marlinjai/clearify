@@ -7,7 +7,8 @@
 // release builds is missing.
 //
 //   pnpm build && pnpm hub-canary --hub <hub checkout> [--ref <git ref>]
-//     [--baseline <npm version or tag, default latest; "none" to skip>]
+//     [--baseline installed | <npm version or tag> | none]  (default installed:
+//      the Clearify the hub's lockfile pins at --ref, the one its deploy runs)
 //     [--allow-removed '<why the missing pages are intended>'] [--keep]
 //
 // The hub is read with `git archive`, so only committed files of --ref count
@@ -15,12 +16,13 @@
 // marked export-ignore in its .gitattributes are left out). Its git sources
 // are cloned with your own git credentials into a fresh cache per build
 // (CLEARIFY_HUB_CACHE_DIR), so neither a stale cache nor the other build hides
-// a refusal. Nothing is written into the hub checkout: each snapshot gets its
-// own node_modules folder whose packages link to the hub's.
+// a refusal. Nothing is written into the hub checkout: each snapshot installs
+// its own packages from the hub's lockfile at that ref (pnpm install, scripts
+// skipped), so the baseline is exactly the Clearify the hub deploys.
 //
 //   --baseline-cli <path> builds the baseline with a Clearify CLI file instead
 //   of an npm release (used by the tests).
-import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, relative, sep } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -30,7 +32,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, '..', 'bin', 'clearify.js');
 
 function parseArgs(argv) {
-  const opts = { ref: 'HEAD', baseline: 'latest', keep: false };
+  const opts = { ref: 'HEAD', baseline: 'installed', keep: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -80,16 +82,9 @@ function snapshot(hub, ref, work, name) {
   mkdirSync(dir, { recursive: true });
   const archive = execFileSync('git', ['-C', hub, 'archive', '--format=tar', ref], { maxBuffer: 1 << 30 });
   execFileSync('tar', ['-x', '-C', dir], { input: archive });
-  const hubModules = join(hub, 'node_modules');
-  if (existsSync(hubModules)) {
-    // Link the installed packages one by one, so caches the build writes
-    // (node_modules/.cache) land in the snapshot, never in the hub checkout.
-    mkdirSync(join(dir, 'node_modules'));
-    for (const entry of readdirSync(hubModules)) {
-      if (entry === '.cache') continue;
-      symlinkSync(join(hubModules, entry), join(dir, 'node_modules', entry));
-    }
-  } else if (existsSync(join(dir, 'package.json'))) {
+  if (existsSync(join(dir, 'package.json'))) {
+    // Install from the hub's lockfile at this ref, so the baseline is the
+    // Clearify the hub's deploy runs and the build's packages match it.
     const frozen = existsSync(join(dir, 'pnpm-lock.yaml')) ? ['--frozen-lockfile'] : [];
     const install = run('install', 'pnpm', ['install', '--ignore-scripts', ...frozen], dir);
     if (!install.ok) throw new Error(`pnpm install failed in the hub snapshot:\n${install.out.slice(-2000)}`);
@@ -143,9 +138,21 @@ async function main() {
     if (opts.baseline !== 'none' || opts.baselineCli) {
       const baseline = snapshot(hub, opts.ref, work, 'baseline');
       const baselineDir = baseline.dir;
-      const pkg = opts.baselineCli ? opts.baselineCli : `@marlinjai/clearify@${opts.baseline}`;
-      const base = opts.baselineCli
-        ? run('baseline build', process.execPath, [opts.baselineCli, 'build'], baselineDir, baseline.env)
+      let baselineCli = opts.baselineCli;
+      let pkg = baselineCli;
+      if (!baselineCli && opts.baseline === 'installed') {
+        // The Clearify the hub's lockfile installed into the snapshot, with
+        // the hub's other packages (Puppeteer) beside it.
+        const installed = join(baselineDir, 'node_modules', '@marlinjai', 'clearify');
+        if (!existsSync(join(installed, 'bin', 'clearify.js'))) {
+          throw new Error('the hub does not install @marlinjai/clearify at this ref; pass --baseline <version> or none');
+        }
+        baselineCli = join(installed, 'bin', 'clearify.js');
+        pkg = `@marlinjai/clearify@${JSON.parse(readFileSync(join(installed, 'package.json'), 'utf-8')).version} (pinned by the hub)`;
+      }
+      if (!pkg) pkg = `@marlinjai/clearify@${opts.baseline}`;
+      const base = baselineCli
+        ? run('baseline build', process.execPath, [baselineCli, 'build'], baselineDir, baseline.env)
         : run('baseline build', 'npm', ['exec', '--yes', `--package=${pkg}`, '--', 'clearify', 'build'], baselineDir, baseline.env);
       if (!base.ok) {
         const reason = base.out.split('\n').find((l) => /Build failed|Error/.test(l))?.trim() ?? base.out.slice(-800);
