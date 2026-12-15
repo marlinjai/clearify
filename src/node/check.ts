@@ -1,4 +1,4 @@
-import { resolve, relative } from 'path';
+import { resolve, relative, posix } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import matter from 'gray-matter';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
@@ -276,6 +276,8 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
             const docDir = doc.routePath.substring(0, doc.routePath.lastIndexOf('/')) || '/';
             normalized = docDir === '/' ? '/' + normalized : docDir + '/' + normalized;
           }
+          // Resolve "./" and "../" segments, as a browser would
+          normalized = posix.normalize(normalized);
           // Remove trailing slash for comparison (except root)
           const check = normalized === '/' ? '/' : normalized.replace(/\/$/, '');
 

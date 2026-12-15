@@ -1,155 +1,48 @@
 ---
-title: Changelog & Roadmap
-description: Opt-in changelog and roadmap pages rendered from root-level markdown files
-order: 6
-summary: How a site opts into rendering the root CHANGELOG.md and ROADMAP.md as /changelog and /roadmap pages, and why both are off by default.
-type: documentation
-tags: [clearify, changelog, roadmap, automation]
+title: Release notes
+description: What changed in Clearify, release by release, and what to do when you upgrade
+order: 20
+summary: Curated release notes for the @marlinjai/clearify npm package, newest first, written for people who build docs sites with it. The engineering log stays in the repository.
+type: changelog
+tags: [clearify, changelog, releases]
 projects: [clearify]
 ---
 
-# Changelog & Roadmap
+# Release notes
 
-Clearify can render two root-level markdown files as pages. Both are **off by default**: a site publishes only its declared sections, because a root changelog or roadmap is often an internal working note (client names, operators, unreleased plans). Opt in per file when it is written for readers of the site:
+What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
-```ts
-export default defineConfig({
-  includeChangelog: true, // CHANGELOG.md -> /changelog
-  includeRoadmap: true,   // ROADMAP.md  -> /roadmap
-});
-```
+## 2.4 (2026-12-15)
 
-| File | Route | Purpose |
-|------|-------|---------|
-| `CHANGELOG.md` | `/changelog` | What shipped — release history |
-| `ROADMAP.md` | `/roadmap` | What's coming — planned and in-progress work |
+- **New: `clearify check --public`.** Run it after `clearify build` and before you deploy. It fails when the output holds a page from no public section, and with `--deny-file` when any built file (pages, scripts, the search index, the sitemap, `llms.txt`, `llms-full.txt`, file names) contains a name from your deny list: client names, people's names and addresses, internal hostnames. Findings never print the name itself, so the check is safe in the public log of a public repository. See [Deployment](./deployment.md#check-the-output-before-you-deploy).
+- 2.4.1: a name wrapped onto the next line, or written with HTML entities or JSON escapes, is found too; an output folder without `index.html` fails instead of passing; symbolic links are reported and never followed.
+- Fixed: building from a strict pnpm install no longer fails in the server-render step.
+- 2.4.2: `clearify check` resolves relative links such as `./installation.md` the way a browser does, instead of reporting them as broken.
 
-Both are scaffolded by `clearify init`. Once opted in, they are watched during development (hot reload on save), included in `clearify check` link validation, and indexed for search. When the option is off they appear nowhere in the build: not as a page, in search, in the sitemap or in `llms.txt`.
+Nothing to change when you upgrade. Add the check to your deploy workflow.
 
-If your root files are internal notes, keep them that way and write a curated public changelog as a normal page in `docs/public/` instead.
+## 2.3 (2026-12-13)
 
-## CHANGELOG.md
+- **Changed default:** the root `CHANGELOG.md` and `ROADMAP.md` are no longer published as `/changelog` and `/roadmap`. Opt in per file with `includeChangelog: true` or `includeRoadmap: true` if they are written for your readers. See [Changelog & Roadmap](./changelog-and-roadmap.md).
 
-### Publishing it as a docs page
+When you upgrade: if you relied on those pages, opt in. If you did not, a host that kept the old files (Cloudflare Pages serves removed files for up to a week) should redirect `/changelog` and `/roadmap`.
 
-1. Place a `CHANGELOG.md` in your project root (or let `clearify init` create one)
-2. Set `includeChangelog: true` in `clearify.config.ts`
-3. Run `clearify dev` or `clearify build`; the changelog appears in the sidebar at `/changelog`
+## 2.2 (2026-09-13 to 2026-11-08)
 
-### Recommended format
+- The document `type` vocabulary follows the shared document standard: `readme`, `documentation`, `plan`, `roadmap`, `changelog`, `handover`.
+- 2.2.1 and 2.2.2: Clearify requires `zod` 4.6.7 or later (the Zod denial-of-service advisory GHSA-mrhx-c7xc-m3w5) and updates dependencies with security alerts.
 
-We recommend the [Keep a Changelog](https://keepachangelog.com) format:
+When you upgrade: run `clearify check --frontmatter` and adjust any `type` it reports as invalid.
 
-```markdown
-# Changelog
+## 2.1 (2026-04-19)
 
-## [Unreleased]
+- **New: `llms.txt` and `llms-full.txt`** are generated at build time, for AI assistants reading your docs. They need `siteUrl` in the config, or `generateLlmsTxt: false`. See [llms.txt](./llms-txt.md).
 
-### Added
+## 2.0 (2026-04-19)
 
-- New feature description
+- **Breaking, hubs only:** a hub project is described by `source` (where its docs come from) and `placement` (how the hub shows it), replacing `mode`, `href`, `git`, `embedSections`, `injectInto` and `docsPath`. Run `node scripts/migrate-hub-schema.mjs <path-to-clearify.data.json>` from a checkout of the Clearify repository on every hub registry file before upgrading; it is safe to run twice. See [Hub model](./hub-model.md).
+- `clearify init --hub` registers a project with a hub and can provision the hub's dispatch token for you.
 
-## [1.0.0] - 2026-02-08
+## Earlier versions
 
-### Added
-
-- Initial release
-```
-
-### Semantic Release
-
-If you use [semantic-release](https://github.com/semantic-release/semantic-release), it automatically updates `CHANGELOG.md` on every release. Add `docs/**` to your workflow's `paths-ignore` so doc-only edits don't trigger the release pipeline, while changelog and roadmap changes (at root) still do:
-
-```yaml
-on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-```
-
-## ROADMAP.md
-
-### Convention
-
-The roadmap represents **decided work only** — items that have passed the research and decision phase. It lives at the project root for visibility on GitHub, and in the docs site when `includeRoadmap: true` is set.
-
-### Recommended format
-
-```markdown
-# Roadmap
-
-## Planned
-
-- Feature A — brief description
-- Feature B — brief description
-
-## In Progress
-
-- Feature C — brief description
-
-## Completed
-
-- Feature D — shipped in v1.5
-```
-
-Projects with version-based roadmaps can use version headers (`## v2.0`, `## v2.1`) with checkboxes instead. Clearify renders whatever markdown is there — no enforced schema.
-
-### Lifecycle
-
-```
-Research → Decision → ROADMAP.md → Implementation → CHANGELOG.md
-                      Planned →
-                      In Progress →
-                      Completed ──────────────────→ Released
-```
-
-Items enter as **Planned**, move to **In Progress** during development, then to **Completed** when done. On release, they appear in the changelog.
-
-## Keeping the changelog up to date
-
-For projects using **semantic-release** (like Clearify itself), the changelog is updated automatically on every release — no manual effort needed.
-
-For projects **without semantic-release** (apps, services, internal tools), two mechanisms keep the changelog current:
-
-### Claude Code rules
-
-`clearify init` scaffolds a `.claude/rules/clearify-docs.md` file that instructs Claude to:
-
-1. Update `CHANGELOG.md` after any user-facing change (using Keep a Changelog format)
-2. Update `ROADMAP.md` when planned features are implemented or new work is decided
-3. Update relevant docs pages when features or behavior change
-
-Since Claude is typically the one committing code, this keeps the changelog in sync without manual effort. No hooks or scripts required.
-
-### Conventional commits
-
-All projects should enforce [Conventional Commits](https://www.conventionalcommits.org/) via [commitlint](https://commitlint.js.org/) + [husky](https://typicode.github.io/husky/). This ensures every commit message follows the `type(scope): description` format (`fix:`, `feat:`, `docs:`, `chore:`, etc.).
-
-Setup:
-
-```bash
-pnpm add -D husky @commitlint/cli @commitlint/config-conventional
-npx husky init
-echo 'npx --no -- commitlint --edit "$1"' > .husky/commit-msg
-echo "module.exports = { extends: ['@commitlint/config-conventional'] };" > commitlint.config.cjs
-```
-
-This matters even without semantic-release because:
-
-- Commit messages become parseable — you can always generate a changelog later with `npx conventional-changelog -p angular -i CHANGELOG.md -s`
-- Claude's rules produce conventional commits by default, and commitlint catches any that slip through
-- If you ever add semantic-release to a project, the entire commit history is already in the right format
-
-## Per-project support
-
-Every project using Clearify can opt in:
-
-```bash
-cd my-project
-pnpm exec clearify init
-# → Creates CHANGELOG.md, ROADMAP.md, docs/, config
-# set includeChangelog / includeRoadmap in clearify.config.ts
-pnpm exec clearify dev
-# → /changelog and /roadmap appear in sidebar
-```
+1.x added remote git sections and the hub, the admin panel, Mermaid pre-rendering, the OpenAPI reference pages, the README as landing page and sidebar groups. Upgrading from 1.x to the current version: follow the 2.0 hub migration if you run a hub, then the notes above.
