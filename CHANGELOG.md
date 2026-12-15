@@ -1,3 +1,10 @@
+# [2.10.0](https://github.com/marlinjai/clearify/compare/v2.9.0...v2.10.0) (2026-12-15)
+
+
+### Features
+
+* **site:** 404 page, SVG icons, logo favicon, narrow header, clean hydration ([#31](https://github.com/marlinjai/clearify/issues/31)) ([e6ca390](https://github.com/marlinjai/clearify/commit/e6ca3901b6e699d34971490e6f20dcc7b596576e))
+
 # [2.9.0](https://github.com/marlinjai/clearify/compare/v2.8.2...v2.9.0) (2026-12-15)
 
 
