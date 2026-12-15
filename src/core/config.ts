@@ -41,8 +41,8 @@ const SectionConfigSchema = z.object({
  * path (`:splat` allowed) or an absolute http(s) URL.
  */
 export const RedirectSchema = z.object({
-  from: z.string().regex(/^\/[^\s]*$/, 'a redirect `from` must be a path starting with "/" and without spaces'),
-  to: z.string().regex(/^(\/|https?:\/\/)[^\s]*$/, 'a redirect `to` must be a path starting with "/" or an http(s) URL, without spaces'),
+  from: z.string().regex(/^\/(?!\/)[^\s#?]*$/, 'a redirect `from` must be a path starting with one "/", without spaces, "#" or "?"'),
+  to: z.string().regex(/^(\/(?!\/)[^\s]*|https?:\/\/[^\s/]+[^\s]*)$/, 'a redirect `to` must be a path starting with one "/" or an http(s) URL with a host, without spaces'),
   status: z.union([z.literal(301), z.literal(302), z.literal(303), z.literal(307), z.literal(308)]).default(301),
 });
 

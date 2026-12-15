@@ -16,7 +16,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 
 - **New: the `redirects` option.** Clearify writes the redirects you configure to `_redirects` in the output, for pages you remove or rename, instead of a hand-written workflow step. See [Removing or renaming a page](./deployment.md#removing-or-renaming-a-page).
 
-Nothing to change when you upgrade. If your deploy workflow appends to `docs-dist/_redirects` itself, move those lines into `redirects`.
+Nothing to change when you upgrade. If your deploy workflow appends to `docs-dist/_redirects` itself, move those lines into `redirects`: the build now writes that file.
 
 ## 2.4 (2026-12-15)
 

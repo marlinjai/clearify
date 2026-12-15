@@ -45,7 +45,7 @@ A finding names the file, the line, the entry number and its category, never the
 
 ## Removing or renaming a page
 
-A static host can keep a removed page online: Cloudflare Pages serves a file that a new deployment no longer has for up to a week, and a cache purge does not clear it. Every old deployment also stays reachable at its own address (`<hash>.<project>.pages.dev`). So when a page goes away:
+A static host can keep a removed page online: Cloudflare Pages may serve a file that a new deployment no longer has for up to a week in each data centre ([asset retention](https://developers.cloudflare.com/pages/configuration/serving-pages/#asset-retention)), and a cache purge does not clear it. Every old deployment also stays reachable at its own address (`<hash>.<project>.pages.dev`). So when a page goes away:
 
 1. **Redirect its path** with the `redirects` option, so the old address answers with the redirect instead of the old file:
 
@@ -59,7 +59,9 @@ A static host can keep a removed page online: Cloudflare Pages serves a file tha
    });
    ```
 
-   Clearify writes them to `docs-dist/_redirects`, after any `_redirects` your site already ships. Two rules for the same path fail the build.
+   Clearify writes them to `docs-dist/_redirects`. The host uses the **first** rule that matches, so put specific paths before a splat; the build fails on two rules for the same path, on a rule an earlier splat hides, on `:splat` without a `*` in `from`, and past Cloudflare's limits (2,000 static and 100 dynamic rules, [redirects](https://developers.cloudflare.com/pages/configuration/redirects/)).
+
+   Remove the page from the docs too: as long as its file is in a public section, it is still built, listed in the search index, the sitemap and `llms.txt`.
 2. **If the page must not be readable any more** (it held something private), delete the old deployments that still carry it: in the Cloudflare dashboard (Workers and Pages, the project, Deployments) or with the Cloudflare API, every deployment except the current production one. A redirect does not reach those addresses.
 
 ## Cloudflare Pages (Recommended)

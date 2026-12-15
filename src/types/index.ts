@@ -90,8 +90,10 @@ export interface ClearifyConfig {
    * Redirects written to `<outDir>/_redirects` at build time (Cloudflare Pages
    * and Netlify read this file). Use them for pages you remove or rename: a
    * static host can keep serving a removed file for days (Cloudflare Pages
-   * keeps it up to a week), so the old path must point somewhere.
-   * Default status 301.
+   * keeps it up to a week per data centre, see
+   * https://developers.cloudflare.com/pages/configuration/serving-pages/#asset-retention),
+   * so the old path must point somewhere. The host uses the first rule that
+   * matches; a rule hidden by an earlier splat fails the build. Default status 301.
    */
   redirects?: RedirectRule[];
 }
