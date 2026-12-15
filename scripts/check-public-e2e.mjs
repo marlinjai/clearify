@@ -30,10 +30,10 @@ function expect(label, ok, detail = '') {
 try {
   mkdirSync(join(root, 'docs', 'public'), { recursive: true });
   mkdirSync(join(root, 'docs', 'internal'), { recursive: true });
-  writeFileSync(join(root, 'docs', 'public', 'index.md'), '---\ntitle: Home\n---\n# Home\n\nWe build for Zorblax Trading.\n');
+  writeFileSync(join(root, 'docs', 'public', 'index.md'), '---\ntitle: Home\n---\n# Home\n\nWe build for Zorblax Trading. Read the [guide](./guide.md).\n');
   writeFileSync(join(root, 'docs', 'public', 'guide.md'), '---\ntitle: Guide\n---\n# Guide\n\nNothing to see.\n');
   writeFileSync(join(root, 'docs', 'public', 'blorptech-story.md'), '---\ntitle: A story\n---\n# A story\n\nAn anonymous story.\n');
-  writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
+  writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
     "export default { name: 'E2E', siteUrl: 'https://docs.example.com', sections: [" +
@@ -44,6 +44,14 @@ try {
   writeFileSync(join(root, 'draft-only.txt'), 'client:quuxcorp\n');
   writeFileSync(join(root, 'empty.txt'), '# nothing\n');
   writeFileSync(join(root, 'path-and-regex.txt'), '\uFEFFclient:blorptech\r\nhost:re:docs\\.example\\.com\r\n');
+
+  // `clearify check` (links): a "./page.md" link resolves like a browser does.
+  const links = run(['check']);
+  expect('a relative ./page.md link is not reported as broken', links.code === 0 && links.out.includes('No broken links found'), links.out);
+  writeFileSync(join(root, 'docs', 'public', 'guide.md'), '---\ntitle: Guide\n---\n# Guide\n\nSee [missing](./missing.md).\n');
+  const broken = run(['check']);
+  expect('a link to a missing page is reported', broken.code === 1 && broken.out.includes('./missing.md'), broken.out);
+  writeFileSync(join(root, 'docs', 'public', 'guide.md'), '---\ntitle: Guide\n---\n# Guide\n\nNothing to see.\n');
 
   const build = run(['build']);
   expect('the site builds', build.code === 0, build.out.slice(-2000));
