@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
 import type { ClearifyConfig, ClearifyDataConfig, HubProject, ResolvedApiSpec, ResolvedSection, SectionConfig } from '../types/index.js';
 import { resolveRemoteSections } from './remote.js';
+import { inlineRefsKeepingCycles } from './openapi-cycles.js';
 import { HEX_COLOR } from './theme-css.js';
 
 const NavigationItemSchema: z.ZodType<any> = z.lazy(() =>
@@ -718,13 +719,16 @@ export async function loadApiSpec(spec: Pick<ResolvedApiSpec, 'specPath' | 'owne
   if (!parsed || typeof parsed !== 'object' || typeof (parsed as any).paths !== 'object' || (parsed as any).paths === null) {
     throw new Error(`${where} has no "paths" object, so it is not an OpenAPI document.`);
   }
+  // The parser checks that every reference resolves; the page gets the
+  // references inlined with each cycle cut, so a recursive schema can be
+  // embedded as JSON (see openapi-cycles.ts).
   const { dereference } = await import('@scalar/openapi-parser');
   const { schema, errors } = await dereference(parsed as Record<string, any>);
   if (!schema || (errors && errors.length > 0)) {
     const first = errors?.[0]?.message ?? 'unknown error';
     throw new Error(`${where} could not be dereferenced: ${first}.`);
   }
-  return schema as Record<string, any>;
+  return inlineRefsKeepingCycles(parsed as Record<string, any>);
 }
 
 export async function scanHubProjects(config: ClearifyConfig, root: string): Promise<ClearifyConfig> {

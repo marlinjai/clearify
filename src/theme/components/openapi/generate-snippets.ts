@@ -76,6 +76,8 @@ export function generateSnippets(input: SnippetInput): { label: string; code: st
 /** Generate a minimal example object from a JSON Schema */
 function generateExample(schema: Record<string, any>): any {
   if (schema.example !== undefined) return schema.example;
+  // A recursive reference ends the example instead of repeating the schema.
+  if (schema['x-clearify-recursive']) return schema.type === 'array' ? [] : {};
 
   switch (schema.type) {
     case 'string':

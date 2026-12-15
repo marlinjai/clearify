@@ -17,6 +17,19 @@ export function SchemaViewer({
 }: SchemaViewerProps) {
   if (!schema || typeof schema !== 'object') return null;
 
+  // A schema that contains itself is shown once; the repeat names it.
+  const recursive = schema['x-clearify-recursive'];
+  if (recursive) {
+    const target = typeof recursive === 'string' ? recursive : 'the enclosing schema';
+    const marked = { ...schema, type: schema.type ?? 'object', description: `Recursive: the same ${target} as above.` };
+    if (name) return <SchemaProperty name={name} schema={marked} required={required} depth={depth} />;
+    return (
+      <div data-clearify-recursive={target} style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-secondary)', padding: '0.25rem 0' }}>
+        <TypeBadge type={marked.type} /> <span style={{ marginLeft: '0.5rem' }}>{marked.description}</span>
+      </div>
+    );
+  }
+
   // Handle oneOf / anyOf
   const variants = schema.oneOf ?? schema.anyOf;
   if (variants && Array.isArray(variants)) {
