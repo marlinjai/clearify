@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=459ac3e396dbda8407cebd78c6b72921ca8f8a44ebda5d5fe27e33a145abb782: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=b4b6f7c241cd3b0fcaa122668137ebaf0c2dc5673d2d067614c111d0c8b8442c: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -266,7 +266,7 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 
 ## Deferred — linked plans, not yet scheduled
 
-- [ ] Public and internal docs kept apart by construction: leak check on the built output (deny list from Infisical), redirects option, internal docs surface, curated public changelogs; four decisions pending with Marlin. See [plan](docs/plans/2026-12-13-public-and-internal-docs.md). (2026-12-13) <!-- aos:LUM-976 -->
+- [x] Public and internal docs kept apart by construction: leak check on the built output (deny list from Infisical), redirects option, internal docs surface, curated public changelogs; four decisions pending with Marlin. See [plan](docs/plans/2026-12-13-public-and-internal-docs.md). (2026-12-15) <!-- aos:LUM-976 -->
 - [ ] Decide the disposition of branch `wip/hub-paths-reports-2026-04-18` (still present on
   origin): it preserves 4 hub-model report files from 2026-04-18 that were accidentally bundled
   into the vocabulary pull request and stripped back out. Keep as-is, turn into a proper pull
