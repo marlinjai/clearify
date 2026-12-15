@@ -38,9 +38,10 @@ cli
 
 cli
   .command('build', 'Build static documentation site')
-  .action(async () => {
+  .option('--internal', 'Internal build: include draft sections, write to internal.outDir, noindex, no sitemap. Serve it behind a sign-in')
+  .action(async (options: { internal?: boolean }) => {
     const { build } = await import('../node/index.js');
-    await build();
+    await build({ internal: options.internal });
   });
 
 cli

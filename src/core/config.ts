@@ -46,6 +46,13 @@ export const RedirectSchema = z.object({
   status: z.union([z.literal(301), z.literal(302), z.literal(303), z.literal(307), z.literal(308)]).default(301),
 });
 
+/** The internal build (`clearify build --internal`). */
+const InternalBuildSchema = z.object({
+  outDir: z.string().default('./docs-dist-internal'),
+  siteUrl: z.string().optional(),
+  llmsTxt: z.boolean().default(false),
+}).prefault({});
+
 const MermaidConfigSchema = z.object({
   strategy: z.enum(['client', 'build']).default('client'),
 }).default({ strategy: 'client' });
@@ -147,6 +154,7 @@ const ClearifyConfigSchema = z.object({
   includeRoadmap: z.boolean().default(false),
   generateLlmsTxt: z.boolean().default(true),
   redirects: z.array(RedirectSchema).default([]),
+  internal: InternalBuildSchema,
 });
 
 /** Zod schema for clearify.data.json — Tier 1+2 visual-config fields, all optional. */

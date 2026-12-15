@@ -7,7 +7,7 @@
 //      that name passes;
 //   3. the output never prints a term.
 // Every name here is invented.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -36,7 +36,7 @@ try {
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
-    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
+    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', internal: { siteUrl: 'https://internal.example.com' }, redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
       "{ label: 'Docs', docsDir: './docs/public' }," +
       "{ label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true }] };\n",
   );
@@ -93,6 +93,28 @@ try {
   writeFileSync(join(stray, 'index.html'), '<h1>Notes</h1>');
   const strayRun = run(['check', '--public']);
   expect('a page from a draft section in the output fails', strayRun.code === 1 && strayRun.out.includes('/internal/notes'), strayRun.out);
+
+  // The internal build: drafts included, kept out of the public folder, noindex.
+  rmSync(join(root, 'docs-dist', 'internal'), { recursive: true, force: true });
+  const internalBuild = run(['build', '--internal']);
+  expect('the internal build succeeds and warns it needs a sign-in', internalBuild.code === 0 && internalBuild.out.includes('behind a sign-in'), internalBuild.out.slice(-1500));
+  const iDir = join(root, 'docs-dist-internal');
+  const iNotes = join(iDir, 'internal', 'notes', 'index.html');
+  expect('the internal build has the draft section page', existsSync(iNotes));
+  const iHtml = existsSync(iNotes) ? readFileSync(iNotes, 'utf-8') : '';
+  const iHome = existsSync(join(iDir, 'index.html')) ? readFileSync(join(iDir, 'index.html'), 'utf-8') : '';
+  expect('every internal page is noindex', iHtml.includes('name="robots" content="noindex, nofollow"') && iHome.includes('noindex, nofollow'));
+  expect('internal canonical links never point at the public site', !iHtml.includes('docs.example.com') && iHtml.includes('https://internal.example.com/internal/notes'), iHtml.match(/<link rel="canonical"[^>]*>/)?.[0] ?? '');
+  expect('robots.txt disallows everything', existsSync(join(iDir, 'robots.txt')) && readFileSync(join(iDir, 'robots.txt'), 'utf-8').includes('Disallow: /'));
+  expect('no sitemap and no llms files in the internal build', !existsSync(join(iDir, 'sitemap.xml')) && !existsSync(join(iDir, 'llms.txt')) && !existsSync(join(iDir, 'llms-full.txt')));
+  expect('the internal build writes nothing into the public output', !existsSync(join(root, 'docs-dist', 'internal')));
+
+  writeFileSync(
+    join(root, 'clearify.config.mjs'),
+    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', internal: { outDir: './docs-dist/internal-copy' } };\n",
+  );
+  const nested = run(['build', '--internal']);
+  expect('an internal outDir inside the public outDir is refused', nested.code !== 0 && nested.out.includes('must not be, contain or sit inside outDir'), nested.out.slice(-800));
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

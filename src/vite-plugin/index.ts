@@ -47,6 +47,8 @@ function findFirstNavPath(items: NavigationItem[]): string | undefined {
 }
 
 interface ClearifyPluginOptions {
+  /** Build draft sections too (the internal build). Dev always shows them. */
+  includeDrafts?: boolean;
   root?: string;
   mermaidSvgs?: Record<string, { lightSvg: string; darkSvg: string }>;
   mermaidStrategy?: 'client' | 'build';
@@ -274,8 +276,9 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       const allSections = await resolveSections(config, userRoot);
       const isDev = resolvedViteConfig.command === 'serve';
 
-      // Draft sections included in dev, excluded in build
-      visibleSections = isDev
+      // Draft sections included in dev and in the internal build, excluded
+      // from the public build
+      visibleSections = isDev || options.includeDrafts
         ? allSections
         : allSections.filter((s) => !s.draft);
 

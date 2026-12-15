@@ -6,7 +6,7 @@ import remarkFrontmatter from 'remark-frontmatter';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 import rehypeShiki from '@shikijs/rehype';
 import tailwindcss from '@tailwindcss/vite';
-import { resolve, dirname } from 'path';
+import { resolve, dirname, relative, isAbsolute } from 'path';
 import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, copyFileSync } from 'fs';
 import { basename } from 'path';
 import { fileURLToPath } from 'url';
@@ -169,6 +169,7 @@ function injectSSR(template: string, opts: {
 function getSharedPlugins(userRoot: string, options?: {
   mermaidSvgs?: Record<string, { lightSvg: string; darkSvg: string }>;
   mermaidStrategy?: 'client' | 'build';
+  includeDrafts?: boolean;
 }) {
   const plugins: any[] = [
     tailwindcss(),
@@ -176,6 +177,7 @@ function getSharedPlugins(userRoot: string, options?: {
       root: userRoot,
       mermaidSvgs: options?.mermaidSvgs,
       mermaidStrategy: options?.mermaidStrategy,
+      includeDrafts: options?.includeDrafts,
     }),
     { enforce: 'pre' as const, ...mdx({
       providerImportSource: '@mdx-js/react',
@@ -210,17 +212,43 @@ function getSharedPlugins(userRoot: string, options?: {
   return plugins;
 }
 
-export async function buildSite() {
+export interface BuildOptions {
+  /**
+   * The internal build: draft sections included, written to `internal.outDir`,
+   * every page marked noindex, robots.txt disallowing everything, no sitemap,
+   * and no llms files unless `internal.llmsTxt`. Serve it behind a sign-in.
+   */
+  internal?: boolean;
+}
+
+export async function buildSite(options: BuildOptions = {}) {
+  const internal = options.internal === true;
   const userRoot = process.cwd();
   const root = resolveClientPath();
   const userConfig = await loadUserConfig(userRoot);
   const config = resolveConfig(userConfig);
-  const outDir = resolve(userRoot, config.outDir);
+  const outDir = resolve(userRoot, internal ? (config.internal?.outDir ?? './docs-dist-internal') : config.outDir);
   const ssrOutDir = resolve(outDir, '.ssr');
+  // Canonical links of the internal site never point at the public site.
+  const siteUrl = internal ? config.internal?.siteUrl : config.siteUrl;
 
-  // Resolve sections, filter out drafts for production
+  if (internal) {
+    const publicOut = resolve(userRoot, config.outDir);
+    const rel = relative(publicOut, outDir);
+    const relBack = relative(outDir, publicOut);
+    if (outDir === publicOut || (!rel.startsWith('..') && !isAbsolute(rel)) || (!relBack.startsWith('..') && !isAbsolute(relBack))) {
+      throw new Error(
+        `clearify build --internal: internal.outDir (${config.internal?.outDir}) must not be, contain or sit inside outDir (${config.outDir}), ` +
+          'or a public deploy of outDir would carry the internal pages.',
+      );
+    }
+    console.log('\n  INTERNAL BUILD: draft sections are included. Serve ' +
+      `${config.internal?.outDir ?? './docs-dist-internal'} only behind a sign-in; Clearify adds none.\n`);
+  }
+
+  // Resolve sections; drafts only in the internal build
   const allSections = await resolveSections(config, userRoot);
-  const productionSections = allSections.filter((s) => !s.draft);
+  const productionSections = internal ? allSections : allSections.filter((s) => !s.draft);
 
   const rootFiles = resolveRootFiles(config, userRoot);
 
@@ -315,7 +343,7 @@ export async function buildSite() {
 
   const clientConfig: InlineConfig = {
     root,
-    plugins: getSharedPlugins(userRoot, sharedPluginOptions),
+    plugins: getSharedPlugins(userRoot, { ...sharedPluginOptions, includeDrafts: internal }),
     resolve: {
       alias: { '@clearify': resolve(root, '..'), ...dedupeAlias },
       dedupe,
@@ -334,7 +362,7 @@ export async function buildSite() {
 
   const ssrConfig: InlineConfig = {
     root,
-    plugins: getSharedPlugins(userRoot, sharedPluginOptions),
+    plugins: getSharedPlugins(userRoot, { ...sharedPluginOptions, includeDrafts: internal }),
     resolve: {
       alias: { '@clearify': resolve(root, '..') },
       dedupe,
@@ -388,9 +416,11 @@ export async function buildSite() {
         description: head.description,
         url: renderPath,
         siteName: head.siteName,
-        siteUrl: config.siteUrl,
+        siteUrl,
         customCss: resolvedCustomCssHref,
-        headTags: config.headTags,
+        headTags: internal
+          ? ['<meta name="robots" content="noindex, nofollow" />', ...(config.headTags ?? [])]
+          : config.headTags,
       });
 
       if (renderPath === '/') {
@@ -412,30 +442,39 @@ export async function buildSite() {
   if (redirectCount > 0) console.log(`  Wrote ${redirectCount} redirect(s) to _redirects`);
 
   // --- Step 4: Generate robots.txt ---
-  writeFileSync(resolve(outDir, 'robots.txt'), generateRobotsTxt(config.siteUrl));
+  writeFileSync(
+    resolve(outDir, 'robots.txt'),
+    internal ? 'User-agent: *\nDisallow: /\n' : generateRobotsTxt(config.siteUrl),
+  );
   console.log('  Generated robots.txt');
 
-  // --- Step 5: Generate sitemap.xml ---
-  // Only include routes from sections where sitemap is true
-  const sitemapSections = new Set(
-    productionSections.filter((s) => s.sitemap).map((s) => s.id)
-  );
-  // Include OpenAPI section in sitemap
-  if (config.openapi?.spec && config.openapi.generatePages !== false) {
-    sitemapSections.add('api');
+  // --- Step 5: Generate sitemap.xml (never for the internal build) ---
+  if (!internal) {
+    // Only include routes from sections where sitemap is true
+    const sitemapSections = new Set(
+      productionSections.filter((s) => s.sitemap).map((s) => s.id)
+    );
+    // Include OpenAPI section in sitemap
+    if (config.openapi?.spec && config.openapi.generatePages !== false) {
+      sitemapSections.add('api');
+    }
+    const sitemapRoutes = allRoutes
+      .filter((r) => !r.sectionId || sitemapSections.has(r.sectionId))
+      .map((r) => ({ ...r, path: r.path.endsWith('/*') ? r.path.slice(0, -2) : r.path }));
+    const sitemap = generateSitemap(sitemapRoutes, config.siteUrl);
+    writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap);
+    console.log('  Generated sitemap.xml');
   }
-  const sitemapRoutes = allRoutes
-    .filter((r) => !r.sectionId || sitemapSections.has(r.sectionId))
-    .map((r) => ({ ...r, path: r.path.endsWith('/*') ? r.path.slice(0, -2) : r.path }));
-  const sitemap = generateSitemap(sitemapRoutes, config.siteUrl);
-  writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap);
-  console.log('  Generated sitemap.xml');
 
   // --- Step 6: Generate llms.txt + llms-full.txt ---
-  if (config.generateLlmsTxt !== false) {
+  // The internal build writes them only when asked: they are the easiest
+  // files to copy whole, and they list every page.
+  const writeLlms = internal ? config.internal?.llmsTxt === true : config.generateLlmsTxt !== false;
+  if (writeLlms) {
+    const llmsConfig = { ...config, siteUrl };
     const llmsDocs = collectLlmsDocs(sectionDataList);
-    const llmsTxt = generateLlmsTxt(config, llmsDocs);
-    const llmsFullTxt = generateLlmsFullTxt(config, llmsDocs);
+    const llmsTxt = generateLlmsTxt(llmsConfig, llmsDocs);
+    const llmsFullTxt = generateLlmsFullTxt(llmsConfig, llmsDocs);
 
     const llmsTxtPath = resolve(outDir, 'llms.txt');
     const llmsFullTxtPath = resolve(outDir, 'llms-full.txt');
@@ -457,5 +496,5 @@ export async function buildSite() {
     clearPreRenderedMermaidSvgs();
   }
 
-  console.log(`\nBuild complete! Output in ${config.outDir}/\n`);
+  console.log(`\nBuild complete! Output in ${relative(userRoot, outDir) || '.'}/\n`);
 }
