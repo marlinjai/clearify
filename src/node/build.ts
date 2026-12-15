@@ -121,6 +121,25 @@ function generateRobotsTxt(siteUrl?: string): string {
   return lines.join('\n') + '\n';
 }
 
+/**
+ * React's renderToString puts resource hints (`<link rel="preload">` for an
+ * image such as the logo) at the start of the markup. Left inside the root
+ * element they are nodes the browser render does not have, so hydration fails
+ * and React redraws the whole page; in the head they do their job.
+ */
+export function hoistPreloads(html: string): { body: string; preloads: string[] } {
+  const preloads: string[] = [];
+  let body = html;
+  for (let m = /^<link\s[^>]*>/.exec(body); m; m = /^<link\s[^>]*>/.exec(body)) {
+    preloads.push(m[0]);
+    body = body.slice(m[0].length);
+  }
+  return { body, preloads };
+}
+
+/** An address no route matches, rendered as the site's 404.html. */
+const NOT_FOUND_RENDER_PATH = '/__clearify-not-found__';
+
 function injectSSR(template: string, opts: {
   html: string;
   title: string;
@@ -130,9 +149,17 @@ function injectSSR(template: string, opts: {
   siteUrl?: string;
   customCss?: string;
   headTags?: string[];
+  /** The not-found page: no canonical address, kept out of search engines. */
+  notFound?: boolean;
 }): string {
   const siteBase = opts.siteUrl?.replace(/\/$/, '') ?? '';
   const canonical = siteBase ? `${siteBase}${opts.url}` : opts.url;
+  const pageTags = opts.notFound
+    ? ['<meta name="robots" content="noindex" />']
+    : [
+        `<link rel="canonical" href="${canonical}" />`,
+        `<meta property="og:url" content="${canonical}" />`,
+      ];
   const escapedTitle = escapeHtml(opts.title);
   const escapedDesc = escapeHtml(opts.description);
   const escapedSiteName = escapeHtml(opts.siteName);
@@ -140,10 +167,9 @@ function injectSSR(template: string, opts: {
   const headTags = [
     `<title>${escapedTitle}</title>`,
     `<meta name="description" content="${escapedDesc}" />`,
-    `<link rel="canonical" href="${canonical}" />`,
+    ...pageTags,
     `<meta property="og:title" content="${escapedTitle}" />`,
     `<meta property="og:description" content="${escapedDesc}" />`,
-    `<meta property="og:url" content="${canonical}" />`,
     `<meta property="og:type" content="article" />`,
     `<meta property="og:site_name" content="${escapedSiteName}" />`,
     `<meta name="twitter:card" content="summary" />`,
@@ -160,10 +186,11 @@ function injectSSR(template: string, opts: {
     ...(opts.headTags ?? []),
   ].join('\n    ');
 
+  const { body, preloads } = hoistPreloads(opts.html);
   return template
     .replace('<title>Documentation</title>', '')
-    .replace('<!--clearify-head-->', headTags)
-    .replace('<!--clearify-outlet-->', opts.html)
+    .replace('<!--clearify-head-->', [headTags, ...preloads].join('\n    '))
+    .replace('<!--clearify-outlet-->', body)
     .replace('<div id="root">', '<div id="root" data-clearify-ssr="true">');
 }
 
@@ -449,6 +476,29 @@ export async function buildSite(options: BuildOptions = {}) {
       } catch (err) {
         console.warn(`    Failed to pre-render ${renderPath}:`, err instanceof Error ? err.message : err);
       }
+    }
+
+    // --- Step 3a: 404.html ---
+    // Static hosts (Cloudflare Pages, Netlify, GitHub Pages) answer an
+    // unknown address with 404.html and status 404. Without one, Cloudflare
+    // Pages serves the home page with status 200 for every address.
+    try {
+      const { html, head } = await render(NOT_FOUND_RENDER_PATH);
+      const page = injectSSR(template, {
+        html,
+        title: `Page not found | ${head.siteName}`,
+        description: 'This page could not be found.',
+        url: '/404.html',
+        siteName: head.siteName,
+        siteUrl,
+        customCss: resolvedCustomCssHref,
+        headTags: internal ? internalHeadTags : config.headTags,
+        notFound: true,
+      });
+      writeFileSync(resolve(outDir, '404.html'), page);
+      console.log('    Pre-rendered: 404.html');
+    } catch (err) {
+      throw new Error(`Could not pre-render 404.html: ${err instanceof Error ? err.message : err}`);
     }
 
     // --- Step 3b: Redirects for retired paths ---

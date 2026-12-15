@@ -9,6 +9,7 @@ import adminEnabled from 'virtual:clearify/admin-enabled';
 import { Layout } from '../theme/Layout.js';
 import { Head } from '../theme/Head.js';
 import { NotFound } from '../theme/NotFound.js';
+import { matchPageRoute } from '../theme/route-match.js';
 import { mdxComponents } from '../theme/MDXComponents.js';
 import '../theme/styles/globals.css';
 
@@ -25,9 +26,26 @@ interface RouteEntry {
   redirectTo?: string;
 }
 
+/** Page modules loaded before the first render, keyed by their loader. */
+const preloaded = new Map<() => Promise<any>, any>();
+
+/**
+ * Loads the module of the page at `pathname` before a pre-rendered page is
+ * hydrated, so the first render in the browser shows the same article the
+ * server rendered. Without it the first render is empty, React reports a
+ * hydration mismatch and redraws the whole page.
+ */
+export async function preloadPage(pathname: string): Promise<void> {
+  const route = matchPageRoute(routes as RouteEntry[], pathname);
+  if (route?.component) preloaded.set(route.component, await route.component());
+}
+
 function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<any>; fallbackFrontmatter: any }) {
   const location = useLocation();
-  const [page, setPage] = useState<{ Component: React.ComponentType; fm: any } | null>(null);
+  const [page, setPage] = useState<{ Component: React.ComponentType; fm: any } | null>(() => {
+    const mod = preloaded.get(loader);
+    return mod ? { Component: mod.default, fm: mod.frontmatter ?? fallbackFrontmatter } : null;
+  });
   const isInitialRender = useRef(true);
 
   useEffect(() => {
@@ -38,6 +56,7 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     // flash "Loading..." by clearing state only on navigation changes.
     if (isInitialRender.current) {
       isInitialRender.current = false;
+      if (page) return; // preloaded before hydration
       // Load eagerly but don't clear existing DOM content
       loader().then((mod) => {
         if (cancelled) return;

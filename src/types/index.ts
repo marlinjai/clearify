@@ -53,6 +53,11 @@ export interface ClearifyConfig {
     light?: string;
     dark?: string;
   };
+  /**
+   * The browser tab icon: a path relative to the project root (shipped with
+   * the build) or a URL. Defaults to the logo (`logo.dark`, else `logo.light`).
+   */
+  favicon?: string;
   navigation?: NavigationItem[] | null;
   exclude?: string[];
   mermaid?: {
@@ -327,6 +332,11 @@ export interface ClearifyDataConfig {
     light?: string;
     dark?: string;
   };
+  /**
+   * The browser tab icon: a path relative to the project root (shipped with
+   * the build) or a URL. Defaults to the logo (`logo.dark`, else `logo.light`).
+   */
+  favicon?: string;
   links?: {
     github?: string;
     [key: string]: string | undefined;

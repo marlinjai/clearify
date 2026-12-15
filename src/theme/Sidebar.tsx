@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import type { NavigationItem, SectionNavigation, HubProjectPartial } from '../types/index.js';
+import { usePageLocation } from './page-path.js';
 
 interface SidebarProps {
   sections: SectionNavigation[];
@@ -110,7 +111,7 @@ function SectionSwitcher({
 }
 
 export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
 
   const isSectionData = sections.length > 0 && sections[0]?.id != null && Array.isArray(sections[0]?.navigation);
@@ -439,7 +440,7 @@ interface NavItemProps {
 }
 
 function NavItem({ item, depth, onNavigate, expandedGroups, onToggleGroup, groupKeyPrefix }: NavItemProps) {
-  const location = useLocation();
+  const location = usePageLocation();
   const isActive = item.path === location.pathname;
 
   if (item.children) {

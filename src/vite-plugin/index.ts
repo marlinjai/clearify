@@ -9,7 +9,7 @@ import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, Sect
 import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { themeOverrideCss } from '../core/theme-css.js';
-import { resolveLogoAssets, logoContentType, type LogoAsset } from '../core/logo-assets.js';
+import { resolveSiteAssets, logoContentType, type LogoAsset } from '../core/logo-assets.js';
 
 const VIRTUAL_CONFIG = 'virtual:clearify/config';
 const RESOLVED_VIRTUAL_CONFIG = '\0' + VIRTUAL_CONFIG;
@@ -232,6 +232,8 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
   let apiSpecs: ResolvedApiSpec[] = [];
   let logoAssets: LogoAsset[] = [];
+  /** The favicon address, a shipped asset or the site's own URL. */
+  let faviconHref: string | undefined;
   const specCache = new Map<string, Record<string, any>>();
 
   /** A declared spec that is missing or invalid fails the build (see loadApiSpec). */
@@ -280,10 +282,12 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         ? allSections
         : allSections.filter((s) => !s.draft);
 
-      // Local logo files are served at hashed paths and shipped with the build
-      const logoResult = resolveLogoAssets(config.logo, userRoot);
-      logoAssets = logoResult.assets;
-      if (logoAssets.length > 0) config = { ...config, logo: logoResult.logo };
+      // Local logo, favicon and hub icon files are served at hashed paths and
+      // shipped with the build
+      const siteAssets = resolveSiteAssets(config, userRoot);
+      logoAssets = siteAssets.assets;
+      faviconHref = siteAssets.favicon;
+      config = siteAssets.config;
 
       await refreshDocs();
     },
@@ -697,6 +701,13 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     },
   };
 
+  /** A favicon link with the type its file extension names. */
+  function faviconTag(href: string): string {
+    const type = /^data:([^;,]+)/.exec(href)?.[1] ?? logoContentType(href.split(/[?#]/)[0]);
+    const typeAttr = type === 'application/octet-stream' ? '' : ` type="${type}"`;
+    return `<link rel="icon"${typeAttr} href="${href.replace(/"/g, '&quot;')}" />`;
+  }
+
   const headInjectionPlugin: Plugin = {
     name: 'clearify-head-injection',
     transformIndexHtml(html) {
@@ -715,6 +726,13 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
       if (config.headTags && config.headTags.length > 0) {
         tags.push(...config.headTags);
+      }
+
+      // The favicon (the logo by default) replaces the built-in book icon.
+      if (faviconHref) {
+        // The default icon is an inline SVG whose markup holds ">", so the
+        // match runs to the end of its quoted href.
+        html = html.replace(/<link rel="icon"[^>]*?href="[^"]*"[^>]*>/, faviconTag(faviconHref));
       }
 
       if (tags.length === 0) return html;

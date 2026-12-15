@@ -46,7 +46,7 @@ The project form includes:
 |-------|-------------|
 | Name | Project identifier (required) |
 | Description | Short project summary (required) |
-| Icon | Emoji or icon character |
+| Icon | An emoji, or a path to an image file such as `./assets/icons/shop.svg` |
 | Mode | `link`, `embed`, or `inject` — determines which additional fields appear |
 | Status | `active`, `beta`, `planned`, or `deprecated` |
 | Group | Logical grouping for the hub grid |

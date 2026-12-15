@@ -227,7 +227,7 @@ describe('publicRoutes', () => {
   it('holds the public section pages and no draft section page or unopted root file', () => {
     const config = resolveConfig({ siteUrl: 'https://docs.example.com' }, root);
     const { routes } = publicRoutes(config, sections(root), root);
-    expect([...routes].sort()).toEqual(['/', '/guide']);
+    expect([...routes].sort()).toEqual(['/', '/404.html', '/guide']);
   });
 
   it('holds an opted-in root changelog and the API reference base page only', () => {
@@ -237,6 +237,6 @@ describe('publicRoutes', () => {
       root,
     );
     const { routes } = publicRoutes(config, sections(root), root);
-    expect([...routes].sort()).toEqual(['/', '/api', '/changelog', '/guide']);
+    expect([...routes].sort()).toEqual(['/', '/404.html', '/api', '/changelog', '/guide']);
   });
 });

@@ -12,6 +12,15 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.9 (2026-12-15)
+
+- **Unknown addresses answer 404.** The build writes `404.html`, a not-found page with search and a link home, which static hosts serve with status 404 instead of showing the home page. See [Deployment](./deployment.md#unknown-addresses-answer-404).
+- **Project icons can be SVG files.** A hub project's `icon` (and `hubProject.icon`) accepts a path to an image file. It is shipped with the build and drawn in the text colour, so it follows light and dark mode.
+- **The favicon is your logo.** New option `favicon`; without it the browser tab shows `logo.dark`, else `logo.light`, instead of a book emoji.
+- **No theme switch on a fixed theme.** A site with `theme.mode` set to `light` or `dark` no longer shows the light and dark switch.
+- **The header fits narrow screens.** Below 640 pixels the search box becomes an icon that opens the same search dialog, and a long site name ends in an ellipsis; nothing overflows on a phone.
+- **Pre-rendered pages hydrate as they are.** The browser loaded each page's content only after its first render, so React found the page different from the pre-rendered markup and redrew all of it. The page content now loads first, and the sidebar marks the current page also at an address ending in a slash.
+
 ## 2.8 (2026-12-15)
 
 - **2.8.1: fixes 2.8.0, which could not build any site.** Two files the theme imports were left out of the npm package, so every build failed with `Could not resolve "../../core/theme-css.js"`. Upgrade from 2.8.0 directly; nothing else changes.

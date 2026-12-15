@@ -4,6 +4,7 @@ import { Modal } from './components/Modal.js';
 import { ConfirmDialog } from './components/ConfirmDialog.js';
 import { useToast, ToastContainer } from './components/Toast.js';
 import { ConfigPreview } from './components/ConfigPreview.js';
+import { ProjectIcon } from '../components/ProjectIcon.js';
 
 /* ------------------------------------------------------------------ */
 /*  Status badge colors                                                */
@@ -245,7 +246,7 @@ function ProjectForm({
       </div>
       <div>
         <label style={labelStyle}>Icon</label>
-        <input style={inputStyle} value={draft.icon ?? ''} onChange={(e) => set('icon', e.target.value)} placeholder="e.g. book, code, rocket" />
+        <input style={inputStyle} value={draft.icon ?? ''} onChange={(e) => set('icon', e.target.value)} placeholder="An emoji, or a path to an SVG file such as assets/icons/shop.svg" />
       </div>
       <div style={{ display: 'flex', gap: '0.75rem' }}>
         <div style={{ flex: 1 }}>
@@ -601,7 +602,7 @@ export function ProjectsManager() {
                     onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                   >
                     <td style={{ padding: '0.625rem 0.75rem', fontWeight: 600, color: 'var(--clearify-text)' }}>
-                      {p.icon ? `${p.icon} ` : ''}{p.name}
+                      {p.icon ? <><ProjectIcon icon={p.icon} size={14} />{' '}</> : ''}{p.name}
                     </td>
                     <td style={{ padding: '0.625rem 0.75rem', color: 'var(--clearify-text-secondary)', maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {p.description}
@@ -658,7 +659,7 @@ export function ProjectsManager() {
                   return (
                     <tr key={i} style={{ borderBottom: i < scannedProjects.length - 1 ? '1px solid var(--clearify-border)' : undefined }}>
                       <td style={{ padding: '0.625rem 0.75rem', fontWeight: 600, color: 'var(--clearify-text)' }}>
-                        {p.icon ? `${p.icon} ` : ''}{p.name}
+                        {p.icon ? <><ProjectIcon icon={p.icon} size={14} />{' '}</> : ''}{p.name}
                       </td>
                       <td style={{ padding: '0.625rem 0.75rem', color: 'var(--clearify-text-secondary)', maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {p.description}

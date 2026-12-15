@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { StatusBadge } from './StatusBadge.js';
+import { ProjectIcon } from './ProjectIcon.js';
 
 interface ProjectCardProps {
   name: string;
@@ -36,6 +37,7 @@ export function ProjectCard({ name, description, href, repo, status, icon, tags,
           <div
             style={{
               fontSize: '1.25rem',
+              color: 'var(--clearify-text)',
               width: 36,
               height: 36,
               display: 'flex',
@@ -47,7 +49,7 @@ export function ProjectCard({ name, description, href, repo, status, icon, tags,
               flexShrink: 0,
             }}
           >
-            {icon}
+            <ProjectIcon icon={icon} />
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
