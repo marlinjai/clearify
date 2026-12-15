@@ -80,6 +80,14 @@ try {
   expect('llms.txt lists the tab pages', llms.includes('/shop/quickstart'));
   const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
   expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
+  // A page outside every section and hub tab must still be reported: the wider
+  // scan may not hide a stray page.
+  write(join(out, 'stray-page', 'index.html'), '<html><body>stray</body></html>');
+  write(join(out, 'shop-extra', 'index.html'), '<html><body>stray beside a tab</body></html>');
+  const stray = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+  const strayOut = `${stray.stdout}\n${stray.stderr}`;
+  expect('check --public still fails on a page outside every section and hub tab', stray.status !== 0 && strayOut.includes('/stray-page'), strayOut.slice(-1200));
+  expect('a stray page whose path only starts like a tab path is reported too', strayOut.includes('/shop-extra'), strayOut.slice(-1200));
 
   const missing = { ...shop, name: 'Missing Module', source: { ...shop.source, path: 'docs/nowhere' }, placement: { kind: 'tab', basePath: '/missing' }, openapi: undefined };
   const fails = hub('missing', [shop, missing]);
