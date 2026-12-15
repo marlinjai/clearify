@@ -32,6 +32,7 @@ try {
   mkdirSync(join(root, 'docs', 'internal'), { recursive: true });
   writeFileSync(join(root, 'docs', 'public', 'index.md'), '---\ntitle: Home\n---\n# Home\n\nWe build for Zorblax Trading.\n');
   writeFileSync(join(root, 'docs', 'public', 'guide.md'), '---\ntitle: Guide\n---\n# Guide\n\nNothing to see.\n');
+  writeFileSync(join(root, 'docs', 'public', 'blorptech-story.md'), '---\ntitle: A story\n---\n# A story\n\nAn anonymous story.\n');
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
@@ -42,6 +43,7 @@ try {
   writeFileSync(join(root, 'both.txt'), 'client:zörblax\nclient:QUUXCORP\n');
   writeFileSync(join(root, 'draft-only.txt'), 'client:quuxcorp\n');
   writeFileSync(join(root, 'empty.txt'), '# nothing\n');
+  writeFileSync(join(root, 'path-and-regex.txt'), '\uFEFFclient:blorptech\r\nhost:re:docs\\.example\\.com\r\n');
 
   const build = run(['build']);
   expect('the site builds', build.code === 0, build.out.slice(-2000));
@@ -55,6 +57,11 @@ try {
   expect('no term is printed', !/zorblax|zörblax|quuxcorp/i.test(both.out), both.out);
   expect('every page comes from a public section', both.out.includes('every page in ./docs-dist comes from a public section'), both.out);
 
+  const pathRegex = run(['check', '--public', '--deny-file', 'path-and-regex.txt']);
+  expect('a blocked name in a page path fails, redacted', pathRegex.code === 1 && /\[blocked\]\/index\.html \(file path\) {2}entry #1 \(client\)/.test(pathRegex.out), pathRegex.out);
+  expect('a regular expression entry is found in the sitemap', /sitemap\.xml:\d+ {2}entry #2 \(host\)/.test(pathRegex.out), pathRegex.out);
+  expect('neither the name nor the expression is printed', !/blorptech|example\\?\.com/i.test(pathRegex.out), pathRegex.out);
+
   const draftOnly = run(['check', '--public', '--deny-file', 'draft-only.txt']);
   expect('a name that lives only in a draft section passes', draftOnly.code === 0, draftOnly.out);
 
@@ -63,6 +70,11 @@ try {
 
   const missing = run(['check', '--public', '--deny-file', 'nope.txt']);
   expect('a missing deny file fails', missing.code === 1, missing.out);
+
+  rmSync(join(root, 'docs-dist', 'index.html'));
+  const noHome = run(['check', '--public', '--deny-file', 'draft-only.txt']);
+  expect('an output folder without its home page fails', noHome.code === 1 && noHome.out.includes('has no index.html'), noHome.out);
+  writeFileSync(join(root, 'docs-dist', 'index.html'), '<h1>Home</h1>');
 
   const stray = join(root, 'docs-dist', 'internal', 'notes');
   mkdirSync(stray, { recursive: true });
