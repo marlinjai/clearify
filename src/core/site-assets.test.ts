@@ -2,8 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { resolveSiteAssets, isImageIcon } from './logo-assets.js';
-import { rebaseIconPath } from './config.js';
+import { resolveSiteAssets, isImageIcon, withFavicon } from './logo-assets.js';
 import { isImageIcon as themeIsImageIcon } from '../theme/components/ProjectIcon.js';
 
 let root: string;
@@ -90,14 +89,35 @@ describe('isImageIcon', () => {
   });
 });
 
-describe('rebaseIconPath', () => {
-  it('makes a scanned project icon relative to the hub root', () => {
-    expect(rebaseIconPath('./assets/shop.svg', '/hub/projects/shop', '/hub')).toBe('projects/shop/assets/shop.svg');
+describe('resolveSiteAssets: scanned project icons', () => {
+  it('ships an icon from the project folder, even outside the hub root, and drops iconRoot', () => {
+    const project = mkdtempSync(join(tmpdir(), 'clearify-scanned-'));
+    writeFileSync(join(project, 'icon.svg'), '<svg id="scanned"/>');
+    const hubRoot = join(root, 'hub-root-elsewhere');
+    const r = resolveSiteAssets({ hub: { projects: [{ name: 'Scanned', icon: './icon.svg', iconRoot: project }, { name: 'Text', icon: 'T', iconRoot: project }] } }, hubRoot);
+    const [scanned, text] = r.config.hub!.projects!;
+    expect(scanned.icon).toMatch(/^\/_clearify\/icon-[0-9a-f]{8}\.svg$/);
+    expect(r.assets.map((a) => a.path)).toEqual([join(project, 'icon.svg')]);
+    expect('iconRoot' in scanned).toBe(false);
+    expect('iconRoot' in text).toBe(false);
+    rmSync(project, { recursive: true, force: true });
   });
-  it('leaves text, URLs and host paths alone', () => {
-    expect(rebaseIconPath('📒', '/hub/p', '/hub')).toBe('📒');
-    expect(rebaseIconPath('https://cdn.example.org/i.svg', '/hub/p', '/hub')).toBe('https://cdn.example.org/i.svg');
-    expect(rebaseIconPath('/icons/i.svg', '/hub/p', '/hub')).toBe('/icons/i.svg');
-    expect(rebaseIconPath(undefined, '/hub/p', '/hub')).toBeUndefined();
+
+  it('refuses a scanned icon that leaves its project folder', () => {
+    expect(() => resolveSiteAssets({ hub: { projects: [{ name: 'Scanned', icon: '../shop.svg', iconRoot: join(root, 'assets', 'icons') }] } }, root)).toThrow(/outside the project root/);
+  });
+});
+
+describe('withFavicon', () => {
+  const template = `<head>\n<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><text>A</text></svg>" />\n</head>`;
+  it('replaces the default inline SVG icon whole', () => {
+    expect(withFavicon(template, '/_clearify/logo-1a2b3c4d.svg')).toBe('<head>\n<link rel="icon" type="image/svg+xml" href="/_clearify/logo-1a2b3c4d.svg" />\n</head>');
+  });
+  it('keeps "$" in a URL literally and escapes quotes and ampersands', () => {
+    expect(withFavicon(template, "https://cdn.example.org/i.png?v=$'&a=\"")).toContain(`href="https://cdn.example.org/i.png?v=$'&amp;a=&quot;"`);
+  });
+  it('names the type of a data URI and leaves out an unknown one', () => {
+    expect(withFavicon(template, 'data:image/png;base64,AAAA')).toContain('type="image/png"');
+    expect(withFavicon(template, 'https://cdn.example.org/icon')).toContain('<link rel="icon" href="https://cdn.example.org/icon" />');
   });
 });

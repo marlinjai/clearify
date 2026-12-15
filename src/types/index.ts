@@ -248,6 +248,12 @@ export type HubProjectPlacement =
   | { kind: 'nested'; into: string; docsPath?: string; group?: string };
 
 export interface HubProject {
+  /**
+   * Set by `hub.scan`: the folder an image `icon` path is relative to (the
+   * scanned project's own). Used at build time and removed before the
+   * config reaches the browser.
+   */
+  iconRoot?: string;
   name: string;
   description: string;
   repo?: string;

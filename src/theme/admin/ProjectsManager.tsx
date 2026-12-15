@@ -4,7 +4,7 @@ import { Modal } from './components/Modal.js';
 import { ConfirmDialog } from './components/ConfirmDialog.js';
 import { useToast, ToastContainer } from './components/Toast.js';
 import { ConfigPreview } from './components/ConfigPreview.js';
-import { ProjectIcon } from '../components/ProjectIcon.js';
+import { ProjectIcon, isImageIcon } from '../components/ProjectIcon.js';
 
 /* ------------------------------------------------------------------ */
 /*  Status badge colors                                                */
@@ -602,7 +602,7 @@ export function ProjectsManager() {
                     onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                   >
                     <td style={{ padding: '0.625rem 0.75rem', fontWeight: 600, color: 'var(--clearify-text)' }}>
-                      {p.icon ? <><ProjectIcon icon={p.icon} size={14} />{' '}</> : ''}{p.name}
+                      {p.icon ? <><AdminIcon icon={p.icon} />{' '}</> : ''}{p.name}
                     </td>
                     <td style={{ padding: '0.625rem 0.75rem', color: 'var(--clearify-text-secondary)', maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {p.description}
@@ -659,7 +659,7 @@ export function ProjectsManager() {
                   return (
                     <tr key={i} style={{ borderBottom: i < scannedProjects.length - 1 ? '1px solid var(--clearify-border)' : undefined }}>
                       <td style={{ padding: '0.625rem 0.75rem', fontWeight: 600, color: 'var(--clearify-text)' }}>
-                        {p.icon ? <><ProjectIcon icon={p.icon} size={14} />{' '}</> : ''}{p.name}
+                        {p.icon ? <><AdminIcon icon={p.icon} />{' '}</> : ''}{p.name}
                       </td>
                       <td style={{ padding: '0.625rem 0.75rem', color: 'var(--clearify-text-secondary)', maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {p.description}
@@ -713,3 +713,14 @@ export function ProjectsManager() {
 }
 
 export default ProjectsManager;
+
+/**
+ * A project icon in the admin tables. A relative file path is not served at
+ * that address (the build ships it under /_clearify/), so it shows as text.
+ */
+function AdminIcon({ icon }: { icon: string }) {
+  if (isImageIcon(icon) && !/^(?:\/|[a-z][a-z0-9+.-]+:)/i.test(icon)) {
+    return <code style={{ fontSize: '0.75em' }}>{icon}</code>;
+  }
+  return <ProjectIcon icon={icon} size={14} />;
+}

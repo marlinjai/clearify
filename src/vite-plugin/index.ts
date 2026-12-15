@@ -9,7 +9,7 @@ import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, Sect
 import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { themeOverrideCss } from '../core/theme-css.js';
-import { resolveSiteAssets, logoContentType, type LogoAsset } from '../core/logo-assets.js';
+import { resolveSiteAssets, logoContentType, withFavicon, type LogoAsset } from '../core/logo-assets.js';
 
 const VIRTUAL_CONFIG = 'virtual:clearify/config';
 const RESOLVED_VIRTUAL_CONFIG = '\0' + VIRTUAL_CONFIG;
@@ -701,13 +701,6 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     },
   };
 
-  /** A favicon link with the type its file extension names. */
-  function faviconTag(href: string): string {
-    const type = /^data:([^;,]+)/.exec(href)?.[1] ?? logoContentType(href.split(/[?#]/)[0]);
-    const typeAttr = type === 'application/octet-stream' ? '' : ` type="${type}"`;
-    return `<link rel="icon"${typeAttr} href="${href.replace(/"/g, '&quot;')}" />`;
-  }
-
   const headInjectionPlugin: Plugin = {
     name: 'clearify-head-injection',
     transformIndexHtml(html) {
@@ -730,9 +723,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
       // The favicon (the logo by default) replaces the built-in book icon.
       if (faviconHref) {
-        // The default icon is an inline SVG whose markup holds ">", so the
-        // match runs to the end of its quoted href.
-        html = html.replace(/<link rel="icon"[^>]*?href="[^"]*"[^>]*>/, faviconTag(faviconHref));
+        html = withFavicon(html, faviconHref);
       }
 
       if (tags.length === 0) return html;

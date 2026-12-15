@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { resolve, basename, dirname, sep, join, relative } from 'path';
-import { isImageIcon } from './logo-assets.js';
 import { pathToFileURL } from 'url';
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, symlinkSync, readdirSync, statSync, realpathSync } from 'fs';
 import { tmpdir } from 'os';
@@ -767,8 +766,9 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
           description: hp.description,
           repo: hp.repo,
           status: hp.status,
-          // An icon file is relative to the project; the hub ships it from its own root.
-          icon: rebaseIconPath(hp.icon, dirname(configPath), root),
+          // An icon file is relative to the project and shipped from its folder.
+          icon: hp.icon,
+          iconRoot: dirname(configPath),
           tags: hp.tags,
           group: hp.group,
           source: { kind: 'none' },
@@ -1092,12 +1092,3 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
 }
 
 export { defineConfig } from '../types/index.js';
-
-/**
- * A scanned project's `hubProject.icon` file path, made relative to the hub
- * root (where the build resolves it). Text icons, URLs and host paths stay.
- */
-export function rebaseIconPath(icon: string | undefined, projectRoot: string, hubRoot: string): string | undefined {
-  if (!isImageIcon(icon) || /^(?:[a-z][a-z0-9+.-]+:|\/\/|\/)/i.test(icon)) return icon;
-  return relative(hubRoot, resolve(projectRoot, icon)).split(sep).join('/');
-}

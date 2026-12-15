@@ -65,7 +65,7 @@ export function isImageIcon(icon: string | undefined): icon is string {
 export interface SiteAssetInput {
   logo?: Logo;
   favicon?: string;
-  hub?: { projects?: { name?: string; icon?: string }[] };
+  hub?: { projects?: { name?: string; icon?: string; iconRoot?: string }[] };
 }
 
 /**
@@ -80,11 +80,13 @@ export function resolveSiteAssets<T extends SiteAssetInput>(config: T, root: str
   if (config.favicon) favicon = shipFile(config.favicon, 'favicon', root, 'favicon', assets) ?? config.favicon;
   else favicon = logo?.dark ?? logo?.light;
   let hub = config.hub;
-  if (hub?.projects?.some((p) => isImageIcon(p.icon))) {
+  if (hub?.projects?.some((p) => isImageIcon(p.icon) || p.iconRoot)) {
     hub = {
       ...hub,
-      projects: hub.projects.map((p) =>
-        isImageIcon(p.icon) ? { ...p, icon: shipFile(p.icon, `icon of hub project "${p.name ?? ''}"`, root, 'icon', assets) ?? p.icon } : p,
+      projects: hub.projects.map(({ iconRoot, ...p }) =>
+        // A scanned project's icon is relative to (and must stay inside) its
+        // own folder; iconRoot is a local path and never reaches the browser.
+        isImageIcon(p.icon) ? { ...p, icon: shipFile(p.icon, `icon of hub project "${p.name ?? ''}"`, iconRoot ?? root, 'icon', assets) ?? p.icon } : p,
       ),
     };
   }
@@ -104,4 +106,17 @@ const CONTENT_TYPES: Record<string, string> = {
 
 export function logoContentType(path: string): string {
   return CONTENT_TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream';
+}
+
+/**
+ * The page template with its favicon link pointing at `href`, with the type
+ * the file extension (or data URI) names. The default icon is an inline SVG
+ * whose markup holds ">", so the match runs to the end of its quoted href.
+ */
+export function withFavicon(html: string, href: string): string {
+  const type = /^data:([^;,]+)/.exec(href)?.[1] ?? logoContentType(href.split(/[?#]/)[0]);
+  const typeAttr = type === 'application/octet-stream' ? '' : ` type="${type}"`;
+  const tag = `<link rel="icon"${typeAttr} href="${href.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" />`;
+  // A function replacer: "$" in a URL is not a replacement pattern.
+  return html.replace(/<link rel="icon"[^>]*?href="[^"]*"[^>]*>/, () => tag);
 }
