@@ -822,12 +822,24 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
       continue;
     }
 
+    // Only source.path is published: a section of the project's own config
+    // that lies outside it (its config says ./docs, the hub clones
+    // docs/public) would publish files the hub never chose.
+    const publishRoot = resolve(localPath, gitSource.path ?? '.');
     const pulled: SectionConfig[] = [];
     let problem: string | undefined;
     for (const [i, s] of filtered.entries()) {
       const docsDir = s.docsDir.startsWith('/') ? s.docsDir : resolve(localPath, s.docsDir);
+      if (!isInside(docsDir, publishRoot)) {
+        problem = `docs folder "${s.docsDir}" of section "${s.label}" lies outside source.path "${gitSource.path ?? '.'}", and only that folder is published`;
+        break;
+      }
       if (!isDirectory(docsDir)) {
         problem = `docs folder "${s.docsDir}" of section "${s.label}" is not in the clone of ${gitSource.repo} (ref ${gitSource.ref ?? 'main'}, path ${gitSource.path ?? 'whole repository'})`;
+        break;
+      }
+      if (!isInside(realpathSync(docsDir), realpathSync(publishRoot))) {
+        problem = `docs folder "${s.docsDir}" of section "${s.label}" is a link to a folder outside source.path "${gitSource.path ?? '.'}"`;
         break;
       }
       if (countPages(docsDir) === 0) {
@@ -919,8 +931,14 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
       continue;
     }
 
-    const docsPath = placement.docsPath ?? 'docs';
+    // Without its own docsPath a nested project publishes source.path.
+    const docsPath = placement.docsPath ?? gitSource.path ?? 'docs';
     const absoluteDocsPath = resolve(localPath, docsPath);
+    const publishRoot = resolve(localPath, gitSource.path ?? '.');
+    if (!isInside(absoluteDocsPath, publishRoot)) {
+      reportHubFailure(project, 'nested', `docs path "${docsPath}" lies outside source.path "${gitSource.path}", and only that folder is published`);
+      continue;
+    }
     if (!isDirectory(absoluteDocsPath)) {
       reportHubFailure(project, 'nested', `docs path "${docsPath}" is not in the clone of ${gitSource.repo}`);
       continue;

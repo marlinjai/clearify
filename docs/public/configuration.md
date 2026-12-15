@@ -328,7 +328,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 |--------|-------------------|
 | `'card'` | `href` (required). Card click opens this URL. |
 | `'tab'` | `sections?: 'all' \| 'public' \| string[]` (default `'public'`): which sections from the cloned config to import as tabs. `basePath?`: the URL prefix the hub gives the project, see [Choosing a tab's URL](#choosing-a-tabs-url). |
-| `'nested'` | `into` (required, target section label), `docsPath?` (default `'docs'`), `group?` (optional subfolder name). |
+| `'nested'` | `into` (required, target section label), `docsPath?` (default: `source.path`, else `'docs'`; must lie inside `source.path`), `group?` (optional subfolder name). |
 
 ### Hub backlink
 
@@ -378,7 +378,8 @@ Each imported section appears as a new tab in the hub site's section switcher. C
 A tab or nested project with a `git` source is required by default. The build fails, naming the project and the cause, when:
 
 - the repository cannot be cloned (wrong URL or ref, a private repository without credentials);
-- a section's docs folder is not in the clone (for example `source.path` points to a folder the repository does not have, or a section lies outside `source.path`);
+- a section's docs folder is not in the clone (for example `source.path` points to a folder the repository does not have);
+- a section of the project's own config lies outside `source.path` (its config says `./docs`, the hub clones `docs/public`): only `source.path` is ever published, so files beside it, such as plans in `docs/`, never reach the hub;
 - a docs folder has no `.md` or `.mdx` pages;
 - `placement.sections` names a section the project does not have, or matches no section at all;
 - its config cannot be loaded and `source.path` is not set (see above);

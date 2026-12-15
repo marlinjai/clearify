@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { execSync, execFileSync } from 'child_process';
 import { existsSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
 import type { RemoteGitSource, SectionConfig } from '../types/index.js';
@@ -28,6 +28,16 @@ function repoSlug(repo: string, ref: string): string {
  */
 function isPinnedRef(ref: string): boolean {
   return /^[0-9a-f]{40}$/i.test(ref) || /^v?\d+\.\d+/.test(ref);
+}
+
+/** The root config files a hub reads beside the docs folder. */
+const ROOT_FILES = ['/clearify.config.ts', '/clearify.config.js', '/clearify.config.mjs', '/clearify.data.json'];
+
+/** Sparse-checkout patterns (non-cone) for a docs folder such as `docs/public`. */
+export function sparsePatterns(path: string): string[] {
+  const folder = path.replace(/^\.?\/+/, '').replace(/\/+$/, '');
+  if (!folder || folder === '.') return ['/*'];
+  return [`/${folder}/`, ...ROOT_FILES];
 }
 
 /**
@@ -74,10 +84,10 @@ export async function resolveRemoteSource(
         `git clone --no-checkout --depth 1 --branch ${ref} ${source.repo} ${JSON.stringify(localPath)}`,
         { stdio: 'pipe', timeout: 60_000 },
       );
-      execSync(`git -C ${JSON.stringify(localPath)} sparse-checkout init --cone`, {
-        stdio: 'pipe',
-      });
-      execSync(`git -C ${JSON.stringify(localPath)} sparse-checkout set ${source.path}`, {
+      // Non-cone patterns: only the docs folder and the root config files are
+      // checked out. Cone mode would also check out every file in the docs
+      // folder's parent folders (docs/*.md beside docs/public).
+      execFileSync('git', ['-C', localPath, 'sparse-checkout', 'set', '--no-cone', ...sparsePatterns(source.path)], {
         stdio: 'pipe',
       });
       execSync(`git -C ${JSON.stringify(localPath)} checkout`, { stdio: 'pipe' });

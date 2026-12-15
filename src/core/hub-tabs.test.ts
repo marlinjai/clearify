@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, renameSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, renameSync, readdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { execFileSync } from 'child_process';
@@ -168,7 +168,7 @@ describe('hub tab sources are required by default', () => {
   it('fails when a section lies outside the cloned path', async () => {
     const project = tab('Shop', configRepo);
     (project.source as any).path = 'docs/public';
-    await expect(scan('outside-path', [project])).rejects.toThrow(/docs folder "\.\/docs\/guides" of section "Guides" is not in the clone/);
+    await expect(scan('outside-path', [project])).rejects.toThrow(/docs folder "\.\/docs\/guides" of section "Guides" lies outside source\.path "docs\/public"/);
   });
 
   it('fails when placement.sections names a section the project does not have, even beside a valid one', async () => {
@@ -210,6 +210,51 @@ describe('hub tab sources are required by default', () => {
       placement: { kind: 'nested', into: 'Home', docsPath: 'nowhere' },
     };
     await expect(scan('nested-path', [project])).rejects.toThrow(/docs path "nowhere" is not in the clone/);
+  });
+});
+
+describe('only source.path is published', () => {
+  let wideRepo: string;
+  beforeAll(() => {
+    // A module whose own config publishes ./docs, holding plans beside docs/public.
+    wideRepo = makeRepo('wide-config', {
+      'clearify.config.mjs': "export default { name: 'Wide', docsDir: './docs' };",
+      'docs/plan-for-a-client.md': '# A plan that must stay private\n',
+      'docs/public/index.md': '# Public home\n',
+    });
+  });
+
+  it('fails a required tab whose config section lies outside source.path', async () => {
+    await expect(scan('wide', [tab('Wide', wideRepo)])).rejects.toThrow(/docs folder "\.\/docs" of section "Wide" lies outside source\.path "docs\/public"/);
+  });
+
+  it('leaves out a required: false tab with that problem, with a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { scanned } = await scan('wide-optional', [tab('Wide', wideRepo, { required: false })]);
+    expect(scanned.sections!.map((s) => s.label)).toEqual(['Home']);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/left out \(required: false\).*lies outside source\.path/);
+    warn.mockRestore();
+  });
+
+  it('checks out nothing beside the docs folder but the root config files', async () => {
+    const cache = join(work, 'scope-cache');
+    await expect(scan('wide-cache', [], { hub: { projects: [tab('Wide', wideRepo)], cacheDir: cache } })).rejects.toThrow();
+    const clone = readdirSync(cache).map((d) => join(cache, d))[0];
+    expect(existsSync(join(clone, 'docs/public/index.md'))).toBe(true);
+    expect(existsSync(join(clone, 'clearify.config.mjs'))).toBe(true);
+    expect(existsSync(join(clone, 'docs/plan-for-a-client.md'))).toBe(false);
+  });
+
+  it('nests source.path when a nested project names no docsPath, and refuses one outside it', async () => {
+    const nested = (docsPath?: string): HubProject => ({
+      name: 'Wide',
+      description: 'd',
+      source: { kind: 'git', repo: wideRepo, path: 'docs/public' },
+      placement: { kind: 'nested', into: 'Home', ...(docsPath ? { docsPath } : {}) },
+    });
+    const { scanned } = await scan('nested-default', [nested()]);
+    expect(scanned.sections![0].docsDir).toMatch(/clearify-inject/);
+    await expect(scan('nested-outside', [nested('docs')])).rejects.toThrow(/docs path "docs" lies outside source\.path "docs\/public"/);
   });
 });
 
