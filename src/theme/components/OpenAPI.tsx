@@ -28,12 +28,12 @@ export function OpenAPI({ spec }: OpenAPIProps) {
 
   const baseUrl = spec.servers?.[0]?.url ?? 'http://localhost:3000';
   const paths = spec.paths ?? {};
-  const tagMap = new Map<string, { tag: string; description?: string; operations: Array<{ method: string; path: string; operation: Record<string, any> }> }>();
-  const tagDescriptions = new Map<string, string>();
+  const tagMap = new Map<string, { tag: string; description?: Record<string, any>; operations: Array<{ method: string; path: string; operation: Record<string, any> }> }>();
+  const tagDescriptions = new Map<string, Record<string, any>>();
 
   if (Array.isArray(spec.tags)) {
     for (const t of spec.tags) {
-      if (t.name && t.description) tagDescriptions.set(t.name, t.description);
+      if (t.name && t.description) tagDescriptions.set(t.name, t);
     }
   }
 

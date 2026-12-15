@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { OperationCard } from './OperationCard.js';
+import { Description } from './Description.js';
 
 interface TagGroupProps {
   tag: string;
-  description?: string;
+  /** The spec's tag object, which carries the tag's description. */
+  description?: Record<string, any>;
   operations: Array<{ method: string; path: string; operation: Record<string, any> }>;
   baseUrl: string;
 }
@@ -84,17 +86,13 @@ export function TagGroup({ tag, description, operations, baseUrl }: TagGroupProp
         </span>
       </button>
 
-      {description && (
-        <div style={{
-          fontSize: '0.875rem',
-          color: 'var(--clearify-text-secondary)',
-          marginBottom: '0.75rem',
-          paddingLeft: '2.125rem',
-          lineHeight: 1.6,
-        }}>
-          {description}
-        </div>
-      )}
+      <Description of={description} style={{
+        fontSize: '0.875rem',
+        color: 'var(--clearify-text-secondary)',
+        marginBottom: '0.75rem',
+        paddingLeft: '2.125rem',
+        lineHeight: 1.6,
+      }} />
 
       {/* Operations */}
       {expanded && (

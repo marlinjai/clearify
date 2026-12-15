@@ -9,7 +9,7 @@ const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch'] as const;
  * route module that renders this page with that spec, so a site with several
  * references loads only the one being read.
  */
-export default function OpenAPIPage({ spec }: { spec: Record<string, any> | null }) {
+export default function OpenAPIPage({ spec, specUrl }: { spec: Record<string, any> | null; specUrl?: string }) {
   // Scroll to hash anchor on mount and hash change
   useEffect(() => {
     const scrollToHash = () => {
@@ -49,12 +49,12 @@ export default function OpenAPIPage({ spec }: { spec: Record<string, any> | null
 
   // Group operations by tag
   const paths = spec.paths ?? {};
-  const tagMap = new Map<string, { tag: string; description?: string; operations: Array<{ method: string; path: string; operation: Record<string, any> }> }>();
-  const tagDescriptions = new Map<string, string>();
+  const tagMap = new Map<string, { tag: string; description?: Record<string, any>; operations: Array<{ method: string; path: string; operation: Record<string, any> }> }>();
+  const tagDescriptions = new Map<string, Record<string, any>>();
 
   if (Array.isArray(spec.tags)) {
     for (const t of spec.tags) {
-      if (t.name && t.description) tagDescriptions.set(t.name, t.description);
+      if (t.name && t.description) tagDescriptions.set(t.name, t);
     }
   }
 
@@ -87,7 +87,7 @@ export default function OpenAPIPage({ spec }: { spec: Record<string, any> | null
 
   return (
     <div className="clearify-openapi-page" style={{ maxWidth: 'none' }}>
-      <ApiHeader spec={spec} />
+      <ApiHeader spec={spec} specUrl={specUrl} />
       {tagGroups.map((group) => (
         <TagGroup
           key={group.tag}

@@ -57,6 +57,7 @@ try {
         '/orders': {
           get: {
             summary: 'List orders',
+            description: 'Pages with `cursor`. See [paging](#paging).\n\n- newest first\n- <script>alert(1)</script>',
             tags: ['Orders'],
             // A recursive schema (a filter whose children are filters) once failed the build.
             requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/OrderFilter' } } } },
@@ -112,6 +113,11 @@ try {
   const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
   expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
   expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
+  expect('operation descriptions render as Markdown', api.includes('<code>cursor</code>') && api.includes('<a href="#paging">paging</a>') && api.includes('<li>newest first</li>'));
+  expect('raw HTML in a description is dropped', !api.includes('<script>alert(1)'));
+  const specCopy = existsSync(join(out, 'shop', 'api', 'openapi.json')) ? readFileSync(join(out, 'shop', 'api', 'openapi.json'), 'utf-8') : '';
+  expect('the spec file is published at <basePath>/openapi.json as written', specCopy === readFileSync(join(repo, 'docs', 'public', 'openapi.json'), 'utf-8'));
+  expect('the reference links the spec for download', api.includes('href="/shop/api/openapi.json" download=""') && api.includes('Download OpenAPI spec'));
   const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
   expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
   const llms = existsSync(join(out, 'llms.txt')) ? readFileSync(join(out, 'llms.txt'), 'utf-8') : '';

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Description } from './Description.js';
 
 interface Parameter {
   name: string;
@@ -94,16 +95,12 @@ export function ParameterTable({ parameters }: ParameterTableProps) {
                     <span style={{ fontSize: '0.6875rem', color: 'var(--clearify-text-tertiary)' }}>deprecated</span>
                   )}
                 </div>
-                {param.description && (
-                  <div style={{
-                    fontSize: '0.8125rem',
-                    color: 'var(--clearify-text-secondary)',
-                    marginTop: '0.25rem',
-                    lineHeight: 1.5,
-                  }}>
-                    {param.description}
-                  </div>
-                )}
+                <Description of={param} style={{
+                  fontSize: '0.8125rem',
+                  color: 'var(--clearify-text-secondary)',
+                  marginTop: '0.25rem',
+                  lineHeight: 1.5,
+                }} />
                 {param.schema?.enum && (
                   <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', marginTop: '0.375rem' }}>
                     {param.schema.enum.map((val: any, j: number) => (
