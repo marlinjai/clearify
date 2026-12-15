@@ -1,15 +1,15 @@
-import config from 'virtual:clearify/config';
-import openapiSpec from 'virtual:clearify/openapi-spec';
-
 import React, { useEffect } from 'react';
 import { ApiHeader } from './openapi/ApiHeader.js';
 import { TagGroup } from './openapi/TagGroup.js';
 
 const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch'] as const;
 
-export default function OpenAPIPage() {
-  const spec = openapiSpec as Record<string, any> | null;
-
+/**
+ * A full API reference page. Each configured spec gets its own generated
+ * route module that renders this page with that spec, so a site with several
+ * references loads only the one being read.
+ */
+export default function OpenAPIPage({ spec }: { spec: Record<string, any> | null }) {
   // Scroll to hash anchor on mount and hash change
   useEffect(() => {
     const scrollToHash = () => {
@@ -39,7 +39,7 @@ export default function OpenAPIPage() {
         color: 'var(--clearify-text-secondary)',
         fontSize: '0.875rem',
       }}>
-        No OpenAPI spec provided. Set <code style={{ fontFamily: 'var(--font-mono)' }}>openapi.spec</code> in your Clearify config.
+        No OpenAPI spec provided.
       </div>
     );
   }

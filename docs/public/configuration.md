@@ -42,7 +42,7 @@ export default defineConfig({
 | `logo` | `{ light?: string; dark?: string }` | - | Logo images for light and dark mode (paths relative to project root) |
 | `customCss` | `string` | - | Path to a custom CSS file to load after built-in styles |
 | `headTags` | `string[]` | `[]` | Raw HTML strings injected into the `<head>` of every page (e.g. analytics scripts) |
-| `openapi` | `{ spec, basePath?, generatePages? }` | - | OpenAPI spec path and options for auto-generated API reference pages |
+| `openapi` | `{ spec, basePath?, generatePages? }` | - | OpenAPI spec (JSON) and options for the generated API reference, served at `basePath` (default `/api`). A spec that is missing or invalid fails the build. Hub projects can add more references, see [An API reference per project](#an-api-reference-per-project). |
 | `includeReadme` | `boolean` | `false` | Use the root `README.md` as the landing page when the primary section has no index page |
 | `includeChangelog` | `boolean` | `false` | Publish the root `CHANGELOG.md` as `/changelog`. Off by default: only declared sections are published |
 | `redirects` | `{ from, to, status? }[]` | `[]` | Written to `_redirects` in the output (Cloudflare Pages and Netlify read it). `from` is a path (`*` matches the rest), `to` a path (`:splat` inserts it) or an http(s) URL, `status` 301 (default), 302, 303, 307 or 308. See [Deployment](./deployment.md#removing-or-renaming-a-page). |
@@ -303,6 +303,8 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `description` | `string` | - | Short project description |
 | `source` | `HubProjectSource` | - | Where the content comes from (see below) |
 | `placement` | `HubProjectPlacement` | - | How it shows up in the hub UI (see below) |
+| `required` | `boolean` | `true` | For a `git` source with `tab` or `nested` placement: a source that cannot be cloned, or whose docs folder is missing or has no pages, fails the build. Set `false` to build without it (a warning is printed). See [Required sources](#required-sources). |
+| `openapi` | `{ spec, basePath? }` | - | An OpenAPI spec in the project's docs folder, rendered as its API reference. `tab` placement with a `git` source only. See [An API reference per project](#an-api-reference-per-project). |
 | `repo` | `string` | - | GitHub repository URL shown as a link on the card |
 | `status` | `'active' \| 'beta' \| 'planned' \| 'deprecated'` | `'active'` | Project status badge |
 | `icon` | `string` | - | Emoji or icon character |
@@ -316,7 +318,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `kind` | Additional fields |
 |--------|-------------------|
 | `'none'` | (none) |
-| `'git'` | `repo` (required), `ref` (default `'main'`), `path` (default `'docs/public'`), `sparse` (default `true` when `path` is set) |
+| `'git'` | `repo` (required), `ref` (default `'main'`), `path` (the folder to check out, usually `'docs/public'`; without it the whole repository is cloned), `sparse` (default `true` when `path` is set) |
 | `'url'` | `url`. Reserved, not implemented; throws at build time. |
 | `'inline'` | `markdown`. Reserved, not implemented; throws at build time. |
 
@@ -325,7 +327,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `kind` | Additional fields |
 |--------|-------------------|
 | `'card'` | `href` (required). Card click opens this URL. |
-| `'tab'` | `sections?: 'all' \| 'public' \| string[]` (default `'public'`). Which sections from the cloned config to import as tabs. |
+| `'tab'` | `sections?: 'all' \| 'public' \| string[]` (default `'public'`): which sections from the cloned config to import as tabs. `basePath?`: the URL prefix the hub gives the project, see [Choosing a tab's URL](#choosing-a-tabs-url). |
 | `'nested'` | `into` (required, target section label), `docsPath?` (default `'docs'`), `group?` (optional subfolder name). |
 
 ### Hub backlink
@@ -369,7 +371,66 @@ The `placement.sections` field controls which sections from the remote project a
 - `'all'`: import every section defined in the remote config
 - `string[]`: import specific sections by label (e.g. `['Docs', 'API']`)
 
-The remote project must have its own `clearify.config.ts` with `sections` defined. Each imported section appears as a new tab in the hub site's section switcher.
+Each imported section appears as a new tab in the hub site's section switcher. Clearify reads the sections from the project's own `clearify.config.*`. A sparse clone holds only the repository's root files and `source.path`, so a config that imports a file from elsewhere in its repository cannot load there: the build then prints a warning and uses `source.path` as the project's only section. Without `source.path` that config failure fails the build, because the project's draft sections could not be told apart from its public ones. A repository without a config file uses `source.path` (or `./docs` without one) as its only section, and the build log says so.
+
+#### Required sources
+
+A tab or nested project with a `git` source is required by default. The build fails, naming the project and the cause, when:
+
+- the repository cannot be cloned (wrong URL or ref, a private repository without credentials);
+- a section's docs folder is not in the clone (for example `source.path` points to a folder the repository does not have, or a section lies outside `source.path`);
+- a docs folder has no `.md` or `.mdx` pages;
+- `placement.sections` names a section the project does not have, or matches no section at all;
+- its config cannot be loaded and `source.path` is not set (see above);
+- a nested project's `into` names a section the hub does not have;
+- a declared `openapi.spec` is missing, is not a valid JSON OpenAPI document, or a page of the project lies where the reference would be served.
+
+The same rules apply to `clearify dev`. When a cached clone exists and only the update fails (offline, for example), the stale cache is used with a warning.
+
+To build without a project that is allowed to be missing, set `required: false` on its entry: the build prints `Hub tab "<name>" left out (required: false): <cause>` and carries on.
+
+```typescript
+{
+  name: 'Example Shop',
+  description: 'Orders and carts',
+  source: { kind: 'git', repo: 'https://github.com/example/shop.git', path: 'docs/public' },
+  placement: { kind: 'tab' },
+  required: false,
+}
+```
+
+#### Choosing a tab's URL
+
+Without `placement.basePath`, a tab's URL comes from the project's own section `basePath`, or from its section label as a slug. A section labelled `Documentation`, or a project without a usable config, takes the hub entry's `name` (`"Example Shop"` becomes `/example-shop`), so renaming the hub entry moves every URL of the project. Set `placement.basePath` to fix it on the hub side:
+
+```typescript
+placement: { kind: 'tab', basePath: '/shop' }
+```
+
+- A project with one imported section is served at the base path (`/shop`).
+- With several sections, the base path is a prefix: the first imported section is served at `/shop`, every other one at `/shop` plus its own base path, or plus its label as a slug (`/shop/guides`).
+- A base path starts with `/`, holds segments of letters, digits, `.`, `_` or `-`, and has no trailing `/`.
+- Two sections or API references on the same base path fail the build, naming both owners.
+
+#### An API reference per project
+
+A hub project can ship an OpenAPI spec in its docs folder, so the reference is generated in the module's repository and published with its pages:
+
+```typescript
+{
+  name: 'Example Shop',
+  description: 'Orders and carts',
+  source: { kind: 'git', repo: 'https://github.com/example/shop.git', path: 'docs/public' },
+  placement: { kind: 'tab', basePath: '/shop' },
+  openapi: { spec: 'openapi.json' },
+}
+```
+
+- `spec` is relative to the cloned docs folder (`source.path`) and must stay inside it; a symbolic link to a file outside it is refused. Only JSON is read, and the spec is checked when the hub is scanned, so `required: false` also covers a broken spec.
+- The reference is served at the tab's base path plus `/api` (`/shop/api`), or at `openapi.basePath`. Each reference appears in the section switcher as "<name> API", has its operations in search, and is pre-rendered and listed in `sitemap.xml`.
+- A site can hold any number of references next to its own top-level `openapi`. Each loads only when it is read.
+- A page of the project at the reference's base path or below it fails the build, since the reference would hide it.
+- The project's own `openapi` option in its `clearify.config.*` is not used by the hub: declare the spec on the hub entry.
 
 ### `source: git` + `placement: nested`
 
@@ -404,7 +465,7 @@ Clearify creates a staging directory that overlays the injected docs onto the ta
 
 ### `source: git` + `placement: card`
 
-Unlocked by the v2.0 schema: clone a repo so its docs land in the hub's global search index, while the card still links out to the project's canonical docs site.
+The schema accepts it, but the build does not clone a card's repository today: the card links out to `href` and the `source` is not used.
 
 ```typescript
 {

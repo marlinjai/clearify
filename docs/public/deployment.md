@@ -19,7 +19,7 @@ pnpm exec clearify build
 
 ## Check the output before you deploy
 
-`clearify check --public` reads the built `docs-dist/` and fails (exit code 1) when it would publish something you did not declare public. Run it after `clearify build` and before the upload step, in every deploy workflow.
+`clearify check --public` reads the built `docs-dist/` and fails (exit code 1) when it would publish something you did not declare public. Run it after `clearify build` and before the upload step, in every deploy workflow. On a hub it reads the hub projects again the way the build did (from the same cache, so with the same network access and credentials), because their tab pages and API references belong in the output too.
 
 ```bash
 pnpm exec clearify build

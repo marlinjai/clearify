@@ -1,6 +1,6 @@
 import { resolve, relative, join, sep } from 'path';
 import { readFileSync, readdirSync, lstatSync, existsSync, statSync } from 'fs';
-import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
+import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs } from '../core/config.js';
 import { buildSectionData, resolveRootFiles } from '../core/navigation.js';
 import type { ClearifyConfig, ResolvedSection } from '../types/index.js';
 
@@ -208,10 +208,10 @@ export function publicRoutes(
       routes.add(normalizeRoute(route.path));
     }
   }
-  // The build pre-renders only the API reference's base path (its catch-all
+  // The build pre-renders only each API reference's base path (its catch-all
   // route is cut to the base), so only that exact page is allowed.
-  if (config.openapi?.spec && config.openapi.generatePages !== false) {
-    routes.add(normalizeRoute(config.openapi.basePath ?? '/api'));
+  for (const apiSpec of resolveApiSpecs(config, userRoot)) {
+    routes.add(normalizeRoute(apiSpec.basePath));
   }
   return { routes };
 }
@@ -304,7 +304,9 @@ export function checkPublicOutput(opts: {
 export async function checkPublic(options: { denyFile?: string } = {}): Promise<boolean> {
   const userRoot = process.cwd();
   const userConfig = await loadUserConfig(userRoot);
-  const config = resolveConfig(userConfig, userRoot);
+  // Hub tabs are pre-rendered by the build, so their pages and API
+  // references are part of what the output may hold.
+  const config = await scanHubProjects(resolveConfig(userConfig, userRoot), userRoot);
   const sections = await resolveSections(config, userRoot);
   const outDir = resolve(userRoot, config.outDir);
 

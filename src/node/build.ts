@@ -12,12 +12,11 @@ import { basename } from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import { clearifyPlugin } from '../vite-plugin/index.js';
-import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
+import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs } from '../core/config.js';
 import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import { remarkMermaidToComponent, setPreRenderedMermaidSvgs, clearPreRenderedMermaidSvgs } from '../core/remark-mermaid.js';
 import { mermaidContentHash } from '../core/mermaid-utils.js';
-import type { RouteEntry } from '../types/index.js';
-import { parseOpenAPISpec } from '../core/openapi-parser.js';
+import type { ClearifyConfig, RouteEntry } from '../types/index.js';
 import { generateLlmsTxt, generateLlmsFullTxt, type LlmsDocEntry } from '../core/llms-txt.js';
 import { writeRedirects } from '../core/redirects.js';
 import { internalOutDirProblem } from './internal-out.js';
@@ -168,6 +167,7 @@ function injectSSR(template: string, opts: {
 }
 
 function getSharedPlugins(userRoot: string, options?: {
+  config?: ClearifyConfig;
   mermaidSvgs?: Record<string, { lightSvg: string; darkSvg: string }>;
   mermaidStrategy?: 'client' | 'build';
   internal?: boolean;
@@ -176,6 +176,7 @@ function getSharedPlugins(userRoot: string, options?: {
     tailwindcss(),
     ...clearifyPlugin({
       root: userRoot,
+      config: options?.config,
       mermaidSvgs: options?.mermaidSvgs,
       mermaidStrategy: options?.mermaidStrategy,
       internal: options?.internal,
@@ -227,7 +228,10 @@ export async function buildSite(options: BuildOptions = {}) {
   const userRoot = process.cwd();
   const root = resolveClientPath();
   const userConfig = await loadUserConfig(userRoot);
-  const config = resolveConfig(userConfig);
+  // Hub tabs are cloned once here and the result handed to both Vite builds,
+  // so their pages are pre-rendered and listed in the sitemap and llms files.
+  // A required hub source that cannot be used throws here and fails the build.
+  const config = await scanHubProjects(resolveConfig(userConfig, userRoot), userRoot);
   const outDir = resolve(userRoot, internal ? (config.internal?.outDir ?? './docs-dist-internal') : config.outDir);
   const ssrOutDir = resolve(outDir, '.ssr');
   // Canonical links of the internal site never point at the public site.
@@ -259,19 +263,17 @@ export async function buildSite(options: BuildOptions = {}) {
   // Merge all routes for pre-rendering
   const allRoutes: RouteEntry[] = sectionDataList.flatMap((sd) => sd.routes);
 
-  // Add OpenAPI catch-all route for pre-rendering if configured
-  if (config.openapi?.spec && config.openapi.generatePages !== false) {
-    const basePath = config.openapi.basePath ?? '/api';
-    const specPath = resolve(userRoot, config.openapi.spec);
-    if (existsSync(specPath)) {
-      allRoutes.push({
-        path: `${basePath}/*`,
-        filePath: '',
-        componentPath: '@clearify/theme/components/OpenAPIPage',
-        frontmatter: { title: 'API Reference', description: 'API documentation' },
-        sectionId: 'api',
-      });
-    }
+  // One catch-all route per API reference (the site's own and each hub
+  // project's); only its base path is pre-rendered. A missing or invalid spec
+  // fails the Vite build below.
+  const apiSpecs = resolveApiSpecs(config, userRoot);
+  for (const apiSpec of apiSpecs) {
+    allRoutes.push({
+      path: `${apiSpec.basePath}/*`,
+      filePath: '',
+      frontmatter: { title: apiSpec.label },
+      sectionId: apiSpec.id,
+    });
   }
 
   const mermaidStrategy = config.mermaid?.strategy ?? 'client';
@@ -334,6 +336,7 @@ export async function buildSite(options: BuildOptions = {}) {
   console.log('  Step 1: Client build...');
 
   const sharedPluginOptions = {
+    config,
     mermaidSvgs,
     mermaidStrategy: mermaidStrategy as 'client' | 'build',
   };
@@ -463,10 +466,8 @@ export async function buildSite(options: BuildOptions = {}) {
       const sitemapSections = new Set(
         productionSections.filter((s) => s.sitemap).map((s) => s.id)
       );
-      // Include OpenAPI section in sitemap
-      if (config.openapi?.spec && config.openapi.generatePages !== false) {
-        sitemapSections.add('api');
-      }
+      // Include the API references in the sitemap
+      for (const apiSpec of apiSpecs) sitemapSections.add(apiSpec.id);
       const sitemapRoutes = allRoutes
         .filter((r) => !r.sectionId || sitemapSections.has(r.sectionId))
         .map((r) => ({ ...r, path: r.path.endsWith('/*') ? r.path.slice(0, -2) : r.path }));

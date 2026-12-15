@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+// End-to-end proof of hub tab sources, run by `pnpm verify` after `pnpm build`.
+// Builds a throwaway hub whose tab is a local git repository (no network) and asserts:
+//   1. the tab is pre-rendered at the hub-chosen base path, with its per-project
+//      API reference, and both are in the sitemap and llms.txt;
+//   2. a tab whose docs path is missing fails `clearify build` with a non-zero exit;
+//   3. the same tab marked `required: false` is left out and the build passes.
+// Every name here is invented.
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'clearify.js');
+const work = mkdtempSync(join(tmpdir(), 'clearify-hub-e2e-'));
+let failed = false;
+
+function expect(label, ok, detail = '') {
+  console.log(`${ok ? 'pass' : 'FAIL'}  ${label}${ok || !detail ? '' : `\n      ${detail}`}`);
+  if (!ok) failed = true;
+}
+
+function write(path, content) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content);
+}
+
+function hub(name, projects, extra = {}) {
+  const root = join(work, name);
+  write(join(root, 'docs', 'index.md'), '---\ntitle: Hub\n---\n# Hub\n');
+  write(
+    join(root, 'clearify.config.mjs'),
+    `export default ${JSON.stringify({
+      name: 'Example Hub',
+      siteUrl: 'https://hub.example.org',
+      sections: [{ label: 'Home', docsDir: './docs' }],
+      hub: { projects },
+      ...extra,
+    })};\n`,
+  );
+  const r = spawnSync(process.execPath, [cli, 'build'], { cwd: root, encoding: 'utf-8' });
+  return { root, code: r.status, out: `${r.stdout}\n${r.stderr}` };
+}
+
+try {
+  const repo = join(work, 'module-repo');
+  write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\n---\n# Example Shop\n\nOrders and carts.\n');
+  write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n');
+  write(
+    join(repo, 'docs', 'public', 'openapi.json'),
+    JSON.stringify({
+      openapi: '3.0.0',
+      info: { title: 'Example Shop API', version: '1.0.0' },
+      paths: { '/orders': { get: { summary: 'List orders', tags: ['Orders'], responses: { 200: { description: 'ok' } } } } },
+    }),
+  );
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: repo, stdio: 'pipe' });
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'init');
+
+  const shop = {
+    name: 'Example Shop',
+    description: 'An invented module',
+    source: { kind: 'git', repo, path: 'docs/public' },
+    placement: { kind: 'tab', basePath: '/shop' },
+    openapi: { spec: 'openapi.json' },
+  };
+
+  const ok = hub('ok', [shop]);
+  const out = join(ok.root, 'docs-dist');
+  expect('hub build with a tab passes', ok.code === 0, ok.out.slice(-1500));
+  expect('tab home is pre-rendered at /shop', existsSync(join(out, 'shop', 'index.html')));
+  expect('tab page is pre-rendered at /shop/quickstart', existsSync(join(out, 'shop', 'quickstart', 'index.html')));
+  const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
+  expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
+  const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
+  expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
+  const llms = existsSync(join(out, 'llms.txt')) ? readFileSync(join(out, 'llms.txt'), 'utf-8') : '';
+  expect('llms.txt lists the tab pages', llms.includes('/shop/quickstart'));
+  const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+  expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
+  // A page outside every section and hub tab must still be reported: the wider
+  // scan may not hide a stray page.
+  write(join(out, 'stray-page', 'index.html'), '<html><body>stray</body></html>');
+  write(join(out, 'shop-extra', 'index.html'), '<html><body>stray beside a tab</body></html>');
+  const stray = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+  const strayOut = `${stray.stdout}\n${stray.stderr}`;
+  expect('check --public still fails on a page outside every section and hub tab', stray.status !== 0 && strayOut.includes('/stray-page'), strayOut.slice(-1200));
+  expect('a stray page whose path only starts like a tab path is reported too', strayOut.includes('/shop-extra'), strayOut.slice(-1200));
+
+  const missing = { ...shop, name: 'Missing Module', source: { ...shop.source, path: 'docs/nowhere' }, placement: { kind: 'tab', basePath: '/missing' }, openapi: undefined };
+  const fails = hub('missing', [shop, missing]);
+  expect('a tab with a missing docs path fails the build', fails.code !== 0 && /Hub tab "Missing Module"/.test(fails.out), `exit ${fails.code}`);
+  expect('the failed build names the fix', /required": false/.test(fails.out));
+  const failsCheck = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: fails.root, encoding: 'utf-8' });
+  expect('check --public on the same hub exits non-zero with the reason', failsCheck.status !== 0 && /Check failed: Hub tab "Missing Module"/.test(`${failsCheck.stdout}${failsCheck.stderr}`));
+
+  const siteSpec = hub('site-spec', [shop], { openapi: { spec: './missing-openapi.json' } });
+  expect("a site's own openapi.spec that is missing fails the build", siteSpec.code !== 0 && /OpenAPI spec of openapi\.spec .* not found/.test(siteSpec.out), siteSpec.out.slice(-800));
+
+  const optional = hub('optional', [shop, { ...missing, required: false }]);
+  expect('the same tab with required: false is left out and the build passes', optional.code === 0 && /left out \(required: false\)/.test(optional.out), optional.out.slice(-800));
+  expect('the left-out tab has no pages', !existsSync(join(optional.root, 'docs-dist', 'missing')));
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+
+if (failed) process.exit(1);
+console.log('hub build e2e: all checks passed');

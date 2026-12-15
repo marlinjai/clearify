@@ -156,3 +156,25 @@ describe('ClearifyDataSchema: hub project source+placement', () => {
     ).toThrow();
   });
 });
+
+describe('ClearifyDataSchema: hub tab options of 2.7', () => {
+  it('keeps required, openapi and placement.basePath, so saving clearify.data.json does not drop them', () => {
+    const project = {
+      name: 'Example Shop',
+      description: 'd',
+      source: { kind: 'git', repo: 'https://example.com/shop.git', path: 'docs/public' },
+      placement: { kind: 'tab', basePath: '/shop' },
+      required: false,
+      openapi: { spec: 'openapi.json', basePath: '/shop/reference' },
+    };
+    const parsed = ClearifyDataSchema.parse({ hub: { projects: [project] } });
+    expect(parsed.hub!.projects[0]).toEqual({ ...project, status: 'active' });
+  });
+
+  it('rejects a malformed base path or an empty spec', () => {
+    const base = { name: 'A', description: 'd', source: { kind: 'git', repo: 'r' } };
+    expect(() => ClearifyDataSchema.parse({ hub: { projects: [{ ...base, placement: { kind: 'tab', basePath: 'shop/' } }] } })).toThrow();
+    expect(() => ClearifyDataSchema.parse({ hub: { projects: [{ ...base, placement: { kind: 'tab' }, openapi: { spec: '' } }] } })).toThrow();
+    expect(() => ClearifyDataSchema.parse({ hub: { projects: [{ ...base, placement: { kind: 'tab' }, openapi: { spec: 'a.json', basePath: '/a/' } }] } })).toThrow();
+  });
+});

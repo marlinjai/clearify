@@ -35,7 +35,7 @@
     "test": "vitest run",
     "check:roadmap": "npx --yes github:marlinjai/actions-shared#roadmap-check-v1 --root .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:e2e": "node scripts/check-public-e2e.mjs",
+    "test:e2e": "node scripts/check-public-e2e.mjs && node scripts/hub-build-e2e.mjs",
     "verify": "pnpm typecheck && pnpm test && pnpm check:release-notes && pnpm build && pnpm test:e2e",
     "check:release-notes": "node scripts/check-release-notes.mjs"
   },

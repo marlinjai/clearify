@@ -41,7 +41,14 @@ cli
   .option('--internal', 'Internal build: include draft sections, write to internal.outDir, noindex, no sitemap. Serve it behind a sign-in')
   .action(async (options: { internal?: boolean }) => {
     const { build } = await import('../node/index.js');
-    await build({ internal: options.internal });
+    try {
+      await build({ internal: options.internal });
+    } catch (err) {
+      // A failed build (a required hub source that cannot be used, a missing
+      // OpenAPI spec, ...) exits non-zero with the reason, so CI stops.
+      console.error(`\n  Build failed: ${err instanceof Error ? err.message : err}\n`);
+      process.exitCode = 1;
+    }
   });
 
 cli
@@ -94,7 +101,12 @@ cli
   .action(async (options: { frontmatter?: boolean; public?: boolean; denyFile?: string }) => {
     if (options.public) {
       const { checkPublic } = await import('../node/check-public.js');
-      await checkPublic({ denyFile: options.denyFile });
+      try {
+        await checkPublic({ denyFile: options.denyFile });
+      } catch (err) {
+        console.error(`\n  Check failed: ${err instanceof Error ? err.message : err}\n`);
+        process.exitCode = 1;
+      }
       return;
     }
     if (options.denyFile) {

@@ -12,6 +12,19 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.7 (2026-12-15)
+
+- **Hub sources are required.** A hub tab or nested project with a `git` source now fails the build when it cannot be cloned, when its docs folder is missing or has no pages, or when `placement.sections` matches nothing. Before, it was logged and the project's pages silently disappeared. Mark a project `required: false` to keep the old behaviour for it. See [Required sources](./configuration.md#required-sources).
+- **Hub tab pages are pre-rendered.** `clearify build` now reads hub tabs itself, so their pages get their own HTML, and appear in `sitemap.xml` and `llms.txt`. Before, they existed only in the JavaScript bundle.
+- **New: `placement.basePath` on hub tabs**, so the hub fixes a project's URL instead of deriving it from the project's name. See [Choosing a tab's URL](./configuration.md#choosing-a-tabs-url).
+- **New: an API reference per hub project.** A tab can declare `openapi: { spec }`, a JSON spec in its docs folder, served at the tab's path plus `/api`. A site can hold several references, each loaded only when read. See [An API reference per project](./configuration.md#an-api-reference-per-project).
+
+When you upgrade:
+
+- A hub build that worked only because a broken tab was skipped now fails with the project's name and the cause. Fix the source, or set `required: false` on that entry.
+- An `openapi.spec` that is missing, not valid JSON, or YAML now fails the build instead of leaving the reference out. Convert a YAML spec to JSON.
+- Two sections or API references on the same base path now fail with both owners named.
+
 ## 2.6 (2026-12-15)
 
 - **New: `clearify build --internal`.** Builds your draft sections (internal docs, plans) into a second site in `docs-dist-internal/`, with every page `noindex`, a `robots.txt` that disallows everything, no sitemap and no llms files. Clearify adds no sign-in: [Internal docs behind a sign-in](./internal-docs.md) lists the usual ways to put one in front.
