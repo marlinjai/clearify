@@ -1,3 +1,10 @@
+# [2.5.0](https://github.com/marlinjai/clearify/compare/v2.4.2...v2.5.0) (2026-12-15)
+
+
+### Features
+
+* **config:** redirects option, written to _redirects at build ([#18](https://github.com/marlinjai/clearify/issues/18)) ([f034e0d](https://github.com/marlinjai/clearify/commit/f034e0d89724ec5aa9bd96b3297858869394c7e5))
+
 ## [2.4.2](https://github.com/marlinjai/clearify/compare/v2.4.1...v2.4.2) (2026-12-15)
 
 
