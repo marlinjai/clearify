@@ -579,7 +579,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         try {
           // GET /__clearify/api/config → full resolved config
           if (req.method === 'GET' && pathname === '/__clearify/api/config') {
-            res.end(JSON.stringify(browserConfig(config, false)));
+            res.end(JSON.stringify(browserConfig(config)));
             return;
           }
 
