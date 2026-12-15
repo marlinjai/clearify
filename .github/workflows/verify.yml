@@ -24,5 +24,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # pnpm does not run puppeteer's download script; the Mermaid render test needs a real Chrome
+      - run: pnpm exec puppeteer browsers install chrome
       # typecheck, unit tests, build, then the check --public end-to-end run
       - run: pnpm verify
