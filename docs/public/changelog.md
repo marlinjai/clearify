@@ -15,6 +15,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 ## 2.8 (2026-12-15)
 
 - **2.8.1: fixes 2.8.0, which could not build any site.** Two files the theme imports were left out of the npm package, so every build failed with `Could not resolve "../../core/theme-css.js"`. Upgrade from 2.8.0 directly; nothing else changes.
+- **2.8.2: a module config without a docs folder no longer fails a hub.** 2.7.1 read a config that sets neither `docsDir` nor `sections` as `./docs` and refused it beside `source.path`. Such a config now gets `source.path`, as a repository without a config does.
 - **API references with recursive schemas build.** A schema that refers to itself, directly or through others, failed the whole build with "Converting circular structure to JSON". The reference now shows it once and names it where it repeats.
 - **`theme.primaryColor` now colours the site.** Before, it was accepted and never applied: every site was indigo. Links, the active section, gradients, highlights, info callouts and badges now follow it in light and dark mode, and text on a filled accent turns dark when white would be hard to read. See [Configuration](./configuration.md#options).
 - **Logo files are shipped with the build.** `logo.light` and `logo.dark` files are copied into the output, so the header no longer points at a file the deploy does not have.

@@ -130,6 +130,41 @@ try {
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
   expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
 
+  // The hub canary on this hub, committed to git (no baseline: no network).
+  const canary = join(dirname(cli), '..', 'scripts', 'hub-canary.mjs');
+  write(join(ok.root, '.gitignore'), 'docs-dist\nnode_modules\n');
+  const gitIn = (dir, ...args) =>
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir, stdio: 'pipe' });
+  gitIn(ok.root, 'init', '-q', '-b', 'main');
+  gitIn(ok.root, 'add', '-A');
+  gitIn(ok.root, 'commit', '-q', '-m', 'hub');
+  // An installed node_modules in the hub checkout: the canary must write nothing into it.
+  write(join(ok.root, 'node_modules', 'example-pkg', 'index.js'), '');
+  // The fixture's own build above filled node_modules/.cache; start clean.
+  rmSync(join(ok.root, 'node_modules', '.cache'), { recursive: true, force: true });
+  const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+  expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
+  expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
+  // A baseline that builds one page more: the canary reports it as dropped.
+  const fakeBaseline = join(work, 'baseline-cli.mjs');
+  write(
+    fakeBaseline,
+    `import { spawnSync } from 'node:child_process';\nimport { mkdirSync, writeFileSync } from 'node:fs';\n` +
+      `const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\n` +
+      `mkdirSync('docs-dist/retired', { recursive: true });\nwriteFileSync('docs-dist/retired/index.html', '');\nprocess.exit(r.status ?? 1);\n`,
+  );
+  const dropped = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline], { encoding: 'utf-8' });
+  expect('the canary fails on a page the baseline builds and the candidate drops', dropped.status === 1 && dropped.stdout.includes('- /retired') && /hub canary: FAILED, \d+ pages, compared with .*: 0 added, 1 dropped/.test(dropped.stdout), dropped.stdout.slice(-1500));
+  const allowed = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline, '--allow-removed', 'the retired page moved'], { encoding: 'utf-8' });
+  expect('--allow-removed accepts dropped pages with a reason', allowed.status === 0 && allowed.stdout.includes('dropped pages accepted: the retired page moved'), allowed.stdout.slice(-1500));
+  const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
+  broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
+  write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);
+  gitIn(ok.root, 'commit', '-q', '-am', 'break the tab');
+  const canaryBroken = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+  expect('the hub canary fails when the candidate cannot build the hub', canaryBroken.status === 1 && canaryBroken.stdout.includes('the candidate cannot build the hub'), canaryBroken.stdout.slice(-1500));
+  gitIn(ok.root, 'reset', '-q', '--hard', 'HEAD~1');
+
   const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
   expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
   // A page outside every section and hub tab must still be reported: the wider

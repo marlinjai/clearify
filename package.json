@@ -41,7 +41,8 @@
     "test:e2e": "node scripts/check-public-e2e.mjs && node scripts/hub-build-e2e.mjs",
     "verify": "pnpm typecheck && pnpm test && pnpm check:release-notes && pnpm build && pnpm test:e2e",
     "check:release-notes": "node scripts/check-release-notes.mjs",
-    "check:pack": "node scripts/pack-smoke.mjs"
+    "check:pack": "node scripts/pack-smoke.mjs",
+    "hub-canary": "node scripts/hub-canary.mjs"
   },
   "dependencies": {
     "@inquirer/password": "^5.2.5",

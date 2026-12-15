@@ -1,0 +1,24 @@
+name: Hub canary note
+
+# A change to what a hub builds or refuses carries the summary of a hub canary
+# run in its description (AGENTS.md, "Hub canary"); CI cannot read a real
+# hub's sources. Its own workflow, so editing the description re-runs only
+# this check and not the whole Verify.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  hub-canary-note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node scripts/check-hub-canary-note.mjs "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}

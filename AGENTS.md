@@ -12,3 +12,17 @@
   (what changed and what to do when upgrading, no internal detail). Every minor release gets a
   `## <major>.<minor> (date)` entry; `pnpm check:release-notes` fails without one. The root
   `CHANGELOG.md` is semantic-release's engineering log and is never published.
+- **Hub canary before a release that changes hub behaviour.** Every merge to `main` publishes to
+  npm, and hubs install the latest release on each deploy, so a stricter rule ships straight into
+  their builds (2.7.1 refused a module config without `docsDir` and blocked a hub deploy). A pull
+  request that changes a file listed in `HUB_PATHS` (`scripts/check-hub-canary-note.mjs`: the
+  files that decide which pages a hub builds, refuses or renames) runs
+  `pnpm build && pnpm hub-canary --hub <a real hub checkout> --ref origin/main` first and pastes
+  the canary's last line into the description after `Hub canary:`. The canary builds that hub
+  with the candidate and with the Clearify the hub pins (each snapshot installs from the hub's
+  lockfile, with a fresh clone cache, nothing written into the checkout), fails on a build or `check --public` failure, and fails on a page
+  the pinned release builds but the candidate drops (unless `--allow-removed '<why>'`); its summary says
+  when no comparison was possible. CI fails such a pull request without the line. The canary
+  stays a local pre-release aid on purpose: this public repository holds no credential for a
+  private hub (decided 2026-12-15). The gate for a hub is its own pull request that bumps its
+  pinned Clearify, whose run builds the whole hub before merge.

@@ -296,7 +296,7 @@ The scanner uses `name` from the child config and `siteUrl` as the card href, as
 | `hub.projects` | `HubProject[]` | `[]` | Manually listed projects |
 | `hub.groups` | `string[]` | - | Order of the project groups in `<ProjectGrid>`, for example `['Apps', 'Platform', 'Libraries and tools']`. Groups not listed follow in the order they first appear in `hub.projects`. |
 | `hub.scan` | `string` | - | Glob pattern to find child `clearify.config.ts` files |
-| `hub.cacheDir` | `string` | `'node_modules/.cache/clearify-remote'` | Directory for cloned remote repositories (any project with `source.kind: 'git'`) |
+| `hub.cacheDir` | `string` | `'node_modules/.cache/clearify-remote'` | Directory for cloned remote repositories (any project with `source.kind: 'git'`). The environment variable `CLEARIFY_HUB_CACHE_DIR` overrides it for one run, for example to build with a fresh cache. |
 
 ### HubProject fields
 
@@ -384,7 +384,7 @@ A tab or nested project with a `git` source is required by default. The build fa
 
 - the repository cannot be cloned (wrong URL or ref, a private repository without credentials);
 - a section's docs folder is not in the clone (for example `source.path` points to a folder the repository does not have);
-- a section of the project's own config lies outside `source.path` (its config says `./docs`, the hub clones `docs/public`): only `source.path` is ever published, so files beside it, such as plans in `docs/`, never reach the hub;
+- a section of the project's own config lies outside `source.path` (its config says `docsDir: './docs'`, the hub clones `docs/public`): only `source.path` is ever published, so files beside it, such as plans in `docs/`, never reach the hub. A config that sets neither `docsDir` nor `sections` declares no folder, so the hub uses `source.path` for it;
 - the docs folder is, or holds, a link to files outside `source.path` (with `sparse: false` those files are on disk, and a link would publish them);
 - a docs folder has no `.md` or `.mdx` pages;
 - `placement.sections` names a section the project does not have, or matches no section at all;

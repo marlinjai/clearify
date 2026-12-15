@@ -799,9 +799,13 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     }
   }
 
-  const cacheDir = config.hub?.cacheDir
-    ? resolve(root, config.hub.cacheDir)
-    : resolve(root, 'node_modules/.cache/clearify-remote');
+  // CLEARIFY_HUB_CACHE_DIR wins, so a run can use a fresh cache without
+  // editing the hub's config (the hub canary does).
+  const cacheDir = process.env.CLEARIFY_HUB_CACHE_DIR
+    ? resolve(process.env.CLEARIFY_HUB_CACHE_DIR)
+    : config.hub?.cacheDir
+      ? resolve(root, config.hub.cacheDir)
+      : resolve(root, 'node_modules/.cache/clearify-remote');
   const { resolveRemoteSource } = await import('./remote.js');
 
   // Tab placements with a git source: clone the repo, read its config, and add
@@ -836,8 +840,11 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     } else {
       try {
         const remoteConfig = await loadUserConfig(localPath, { throwOnError: true });
+        // A config that declares no docs folder leaves the choice to the hub:
+        // its single section is source.path, as for a repository without a
+        // config. Only a folder the module declares is checked against it.
         remoteSections = remoteConfig.sections ?? [
-          { label: remoteConfig.name ?? project.name, docsDir: remoteConfig.docsDir ?? './docs' },
+          { label: remoteConfig.name ?? project.name, docsDir: remoteConfig.docsDir ?? gitSource.path ?? './docs' },
         ];
       } catch (err) {
         const reason = err instanceof Error ? err.message.split('\n')[0] : String(err);
