@@ -1,3 +1,10 @@
+# [2.8.0](https://github.com/marlinjai/clearify/compare/v2.7.1...v2.8.0) (2026-12-15)
+
+
+### Features
+
+* **theme:** primaryColor colours the site, logos shipped, build-time heading ids ([#26](https://github.com/marlinjai/clearify/issues/26)) ([e6e0c0a](https://github.com/marlinjai/clearify/commit/e6e0c0a169a1e358aea83d80233c2a6b5bb400ec)), closes [#anchor](https://github.com/marlinjai/clearify/issues/anchor)
+
 ## [2.7.1](https://github.com/marlinjai/clearify/compare/v2.7.0...v2.7.1) (2026-12-15)
 
 
