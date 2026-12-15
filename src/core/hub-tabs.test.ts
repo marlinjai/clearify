@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, renameSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { execFileSync } from 'child_process';
@@ -34,6 +34,7 @@ let plainRepo: string;
 let configRepo: string;
 let emptyRepo: string;
 let brokenConfigRepo: string;
+let draftFirstRepo: string;
 
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), 'clearify-hub-tabs-'));
@@ -58,6 +59,16 @@ beforeAll(() => {
     'clearify.config.ts': "import { defineConfig } from './src/types/index.js';\nexport default defineConfig({ name: 'X', docsDir: './elsewhere' });\n",
     'src/types/index.ts': 'export const defineConfig = (c: unknown) => c;\n',
     'docs/public/index.md': '# Home\n',
+  });
+  draftFirstRepo = makeRepo('draft-first', {
+    'clearify.config.mjs':
+      "export default { name: 'X', sections: [" +
+      "{ label: 'Internal', docsDir: './docs/internal', draft: true }," +
+      "{ label: 'Guide', docsDir: './docs/public', basePath: '/guide' }] };",
+    'docs/public/index.md': '# Guide\n',
+    'docs/public/api.md': '# A page where the API reference would go\n',
+    'docs/public/openapi.json': SPEC,
+    'docs/internal/notes.md': '# Notes\n',
   });
   emptyRepo = makeRepo('empty', { 'docs/public/readme.txt': 'no pages here\n', 'README.md': '# x\n' });
 });
@@ -115,6 +126,28 @@ describe('hub tab sources are required by default', () => {
     warn.mockRestore();
   });
 
+  it('fails when the project config cannot load and source.path is not set, since drafts could leak', async () => {
+    const repo = makeRepo('really-broken-config', {
+      'clearify.config.mjs': "import x from './missing.mjs';\nexport default x;\n",
+      'docs/index.md': '# Home\n',
+    });
+    const project = tab('Example Shop', repo);
+    delete (project.source as any).path;
+    await expect(scan('broken-config-nopath', [project])).rejects.toThrow(/could not be loaded.*without source\.path/);
+  });
+
+  it('uses a stale cache with a warning when the update fails', async () => {
+    const repo = makeRepo('goes-away', { 'docs/public/index.md': '# Home\n' });
+    const cache = join(work, 'shared-cache');
+    await scan('stale-1', [tab('Shop', repo)], { hub: { projects: [tab('Shop', repo)], cacheDir: cache } });
+    renameSync(repo, repo + '-moved');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { scanned } = await scan('stale-2', [], { hub: { projects: [tab('Shop', repo)], cacheDir: cache } });
+    expect(scanned.sections!.some((s) => s.label === 'Shop')).toBe(true);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/using stale cache/);
+    warn.mockRestore();
+  });
+
   it('fails the scan when the clone fails', async () => {
     await expect(scan('clone-fails', [tab('Gone', join(work, 'repos', 'does-not-exist'))])).rejects.toThrow(
       /Hub tab "Gone": Failed to clone.*required": false/s,
@@ -138,8 +171,14 @@ describe('hub tab sources are required by default', () => {
     await expect(scan('outside-path', [project])).rejects.toThrow(/docs folder "\.\/docs\/guides" of section "Guides" is not in the clone/);
   });
 
+  it('fails when placement.sections names a section the project does not have, even beside a valid one', async () => {
+    await expect(scan('typo-section', [tab('Shop', configRepo, {}, { sections: ['Guides', 'Refrence'] })])).rejects.toThrow(
+      /placement\.sections names "Refrence", which the project does not have/,
+    );
+  });
+
   it('fails when placement.sections matches no section', async () => {
-    await expect(scan('no-section', [tab('Shop', configRepo, {}, { sections: ['Nope'] })])).rejects.toThrow(/no section to show/);
+    await expect(scan('no-section', [tab('Shop', configRepo, {}, { sections: [] })])).rejects.toThrow(/no section to show/);
   });
 
   it('builds without a project marked required: false, with a warning', async () => {
@@ -184,6 +223,13 @@ describe('placement.basePath', () => {
     const { scanned } = await scan('bp-many', [tab('Shop', configRepo, {}, { basePath: '/shop', sections: 'all' })]);
     const byLabel = Object.fromEntries(scanned.sections!.map((s) => [s.label, s.basePath]));
     expect(byLabel).toMatchObject({ Shop: '/shop', Guides: '/shop/guides', Internal: '/shop/internal' });
+  });
+
+  it('serves the first imported section at the base path even when its own base path differs or a draft came first', async () => {
+    const project = tab('Shop', draftFirstRepo, {}, { basePath: '/shop' });
+    (project.source as any).path = 'docs';
+    const { scanned } = await scan('bp-own', [project]);
+    expect(scanned.sections!.find((s) => s.label === 'Guide')?.basePath).toBe('/shop');
   });
 
   it('keeps today\'s paths without it', async () => {
@@ -246,7 +292,7 @@ describe('per-project OpenAPI', () => {
 
   it('fails when the spec points outside the clone', async () => {
     await expect(scan('api-escape', [tab('Shop', plainRepo, { openapi: { spec: '../../../../etc/hosts' } })])).rejects.toThrow(
-      /points outside the cloned repository/,
+      /points outside the cloned docs folder/,
     );
   });
 
@@ -270,6 +316,46 @@ describe('per-project OpenAPI', () => {
         openapi: { spec: './site-openapi.json' },
       }),
     ).rejects.toThrow(/lies inside the one of openapi\.spec/);
+  });
+
+  it('leaves out a required: false project whose spec is invalid, instead of failing the build', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { scanned } = await scan('api-optional-bad', [
+      tab('Shop', plainRepo, { required: false, openapi: { spec: 'broken.json' } }, { basePath: '/shop' }),
+    ]);
+    expect(scanned.sections!.map((s) => s.label)).toEqual(['Home']);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/left out \(required: false\).*not valid JSON/);
+    warn.mockRestore();
+  });
+
+  it('fails a required project whose spec is invalid during the scan', async () => {
+    await expect(scan('api-bad', [tab('Shop', plainRepo, { openapi: { spec: 'nopaths.json' } })])).rejects.toThrow(/has no "paths" object/);
+  });
+
+  it('fails when a page of the project lies where its API reference would be served', async () => {
+    const project = tab('Shop', draftFirstRepo, { openapi: { spec: 'public/openapi.json' } }, { basePath: '/shop' });
+    (project.source as any).path = 'docs';
+    await expect(scan('api-hides-page', [project])).rejects.toThrow(/its page "Guide\/api\.md" lies inside its API reference at "\/shop\/api"/);
+  });
+
+  it('refuses a spec that is a link to a file outside the docs folder', async () => {
+    const outside = join(work, 'outside-spec.json');
+    writeFileSync(outside, SPEC);
+    const repo = makeRepo('linked-spec', { 'docs/public/index.md': '# Home\n' });
+    symlinkSync(outside, join(repo, 'docs/public/openapi.json'));
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'add', '-A'], { cwd: repo });
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'link'], { cwd: repo });
+    await expect(scan('api-link', [tab('Shop', repo, { openapi: { spec: 'openapi.json' } })])).rejects.toThrow(/link to a file outside/);
+  });
+
+  it('gives each reference a navigation id no section has', async () => {
+    const { root, scanned } = await scan(
+      'api-ids',
+      [tab('Shop', plainRepo, { openapi: { spec: 'openapi.json' } }, { basePath: '/shop' })],
+      { sections: [{ label: 'Home', docsDir: './docs' }, { label: 'API', docsDir: './docs', basePath: '/reference' }], openapi: { spec: './site-openapi.json' } },
+    );
+    const ids = resolveApiSpecs(scanned, root).map((s) => s.id);
+    expect(ids).toEqual(['api-2', 'shop-api']);
   });
 
   it('fails loudly on a spec that is not valid JSON, is YAML, or has no paths', async () => {

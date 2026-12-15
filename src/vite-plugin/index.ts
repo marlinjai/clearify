@@ -128,7 +128,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       }
       const specData = await getSpecData(apiSpec);
       const tagGroups = parseOpenAPISpec(specData);
-      const sectionId = allSectionNavigations.some((n) => n.id === apiSpec.id) ? `${apiSpec.id}-${index}` : apiSpec.id;
+      const sectionId = apiSpec.id;
 
       // Scalar-compatible hash fragment for an operation: /basePath#tag/{tag}/{method}{path}
       const opAnchor = (tag: string, method: string, opPath: string): string => {

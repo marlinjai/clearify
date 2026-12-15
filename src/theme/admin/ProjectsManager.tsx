@@ -79,7 +79,7 @@ function emptyDraft(): DraftProject {
   };
 }
 
-function projectToDraft(p: HubProject): DraftProject {
+export function projectToDraft(p: HubProject): DraftProject {
   const d = emptyDraft();
   d.name = p.name;
   d.description = p.description;
@@ -119,7 +119,7 @@ function projectToDraft(p: HubProject): DraftProject {
   return d;
 }
 
-function draftToProject(d: DraftProject): HubProject {
+export function draftToProject(d: DraftProject): HubProject {
   let source: HubProjectSource;
   if (d.sourceKind === 'git') {
     const g: Extract<HubProjectSource, { kind: 'git' }> = {

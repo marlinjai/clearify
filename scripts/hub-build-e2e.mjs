@@ -26,7 +26,7 @@ function write(path, content) {
   writeFileSync(path, content);
 }
 
-function hub(name, projects) {
+function hub(name, projects, extra = {}) {
   const root = join(work, name);
   write(join(root, 'docs', 'index.md'), '---\ntitle: Hub\n---\n# Hub\n');
   write(
@@ -36,6 +36,7 @@ function hub(name, projects) {
       siteUrl: 'https://hub.example.org',
       sections: [{ label: 'Home', docsDir: './docs' }],
       hub: { projects },
+      ...extra,
     })};\n`,
   );
   const r = spawnSync(process.execPath, [cli, 'build'], { cwd: root, encoding: 'utf-8' });
@@ -93,6 +94,11 @@ try {
   const fails = hub('missing', [shop, missing]);
   expect('a tab with a missing docs path fails the build', fails.code !== 0 && /Hub tab "Missing Module"/.test(fails.out), `exit ${fails.code}`);
   expect('the failed build names the fix', /required": false/.test(fails.out));
+  const failsCheck = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: fails.root, encoding: 'utf-8' });
+  expect('check --public on the same hub exits non-zero with the reason', failsCheck.status !== 0 && /Check failed: Hub tab "Missing Module"/.test(`${failsCheck.stdout}${failsCheck.stderr}`));
+
+  const siteSpec = hub('site-spec', [shop], { openapi: { spec: './missing-openapi.json' } });
+  expect("a site's own openapi.spec that is missing fails the build", siteSpec.code !== 0 && /OpenAPI spec of openapi\.spec .* not found/.test(siteSpec.out), siteSpec.out.slice(-800));
 
   const optional = hub('optional', [shop, { ...missing, required: false }]);
   expect('the same tab with required: false is left out and the build passes', optional.code === 0 && /left out \(required: false\)/.test(optional.out), optional.out.slice(-800));

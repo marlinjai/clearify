@@ -101,7 +101,12 @@ cli
   .action(async (options: { frontmatter?: boolean; public?: boolean; denyFile?: string }) => {
     if (options.public) {
       const { checkPublic } = await import('../node/check-public.js');
-      await checkPublic({ denyFile: options.denyFile });
+      try {
+        await checkPublic({ denyFile: options.denyFile });
+      } catch (err) {
+        console.error(`\n  Check failed: ${err instanceof Error ? err.message : err}\n`);
+        process.exitCode = 1;
+      }
       return;
     }
     if (options.denyFile) {
