@@ -45,6 +45,11 @@ jobs:
       - run: npm install -g npm@latest
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Packs the package as npm would publish it, installs the tarball into a
+      # fresh site and builds it, so a file missing from package.json "files"
+      # fails here instead of in every site (2.8.0 shipped without one).
+      - run: pnpm exec puppeteer browsers install chrome
+      - run: pnpm check:pack
       - run: pnpm release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
