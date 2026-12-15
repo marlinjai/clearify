@@ -1,3 +1,10 @@
+# [2.4.0](https://github.com/marlinjai/clearify/compare/v2.3.0...v2.4.0) (2026-12-15)
+
+
+### Features
+
+* **check:** clearify check --public fails a build that would publish more than declared ([#15](https://github.com/marlinjai/clearify/issues/15)) ([6758aca](https://github.com/marlinjai/clearify/commit/6758aca1d2ed53164260639c386f961197567b31))
+
 # [2.3.0](https://github.com/marlinjai/clearify/compare/v2.2.2...v2.3.0) (2026-12-13)
 
 
