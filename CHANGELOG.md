@@ -1,3 +1,10 @@
+## [2.7.1](https://github.com/marlinjai/clearify/compare/v2.7.0...v2.7.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hub:** publish only source.path of a hub project ([#25](https://github.com/marlinjai/clearify/issues/25)) ([20fd5c8](https://github.com/marlinjai/clearify/commit/20fd5c8defba068120078d16669375597a67bcf7))
+
 # [2.7.0](https://github.com/marlinjai/clearify/compare/v2.6.1...v2.7.0) (2026-12-15)
 
 
