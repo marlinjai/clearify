@@ -24,7 +24,10 @@
     "bin",
     "dist",
     "src/client",
-    "src/theme"
+    "src/theme",
+    "src/core/theme-css.ts",
+    "src/core/heading-ids.ts",
+    "!src/**/*.test.*"
   ],
   "scripts": {
     "build": "tsup",
@@ -37,7 +40,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:e2e": "node scripts/check-public-e2e.mjs && node scripts/hub-build-e2e.mjs",
     "verify": "pnpm typecheck && pnpm test && pnpm check:release-notes && pnpm build && pnpm test:e2e",
-    "check:release-notes": "node scripts/check-release-notes.mjs"
+    "check:release-notes": "node scripts/check-release-notes.mjs",
+    "check:pack": "node scripts/pack-smoke.mjs"
   },
   "dependencies": {
     "@inquirer/password": "^5.2.5",
