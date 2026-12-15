@@ -10,6 +10,7 @@ import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { themeOverrideCss } from '../core/theme-css.js';
 import { withDescriptionHtml } from '../core/openapi-markdown.js';
+import { withThemeBootstrap } from '../core/theme-bootstrap.js';
 import { resolveSiteAssets, logoContentType, withFavicon, type LogoAsset } from '../core/logo-assets.js';
 
 const VIRTUAL_CONFIG = 'virtual:clearify/config';
@@ -725,6 +726,11 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     name: 'clearify-head-injection',
     transformIndexHtml(html) {
       const tags: string[] = [];
+
+      // The theme is set before the first paint: a fixed mode is written into
+      // <html>, and in auto mode a small script reads the visitor's choice
+      // (or the system setting) before anything renders.
+      html = withThemeBootstrap(html, config.theme?.mode ?? 'auto');
 
       if (config.customCss) {
         const cssPath = resolve(userRoot, config.customCss);

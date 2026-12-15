@@ -35,6 +35,9 @@ export function ThemeProvider({
 }) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (mode === 'auto') {
+      // The head script already chose (see core/theme-bootstrap.ts); no
+      // markup depends on this value, so it cannot break hydration.
+      if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) return 'dark';
       return getStoredTheme() ?? getSystemTheme();
     }
     return mode;
@@ -47,6 +50,7 @@ export function ThemeProvider({
     } else {
       root.classList.remove('dark');
     }
+    root.style.colorScheme = theme;
   }, [theme]);
 
   useEffect(() => {

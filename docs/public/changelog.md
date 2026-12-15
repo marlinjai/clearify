@@ -12,6 +12,12 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+
+## 2.12 (2026-12-15)
+
+- **No flash of the wrong theme.** Pages painted light first and switched to dark once the page's script ran, so a dark site showed a white page with an invisible white logo for a moment. A site with `theme.mode` `dark` or `light` now has the theme written into its HTML, and `auto` applies the visitor's choice or the system setting with a small script before the first paint.
+- **The site name is no longer cut off on wide screens.** A logo SVG with only a `viewBox` (no `width` or `height`) stretched across the header; the logo is now 28 pixels high and at most 160 wide, and the name is shortened only when the header runs out of room.
+- **Wide tables scroll on phones.** A Markdown table wider than the screen scrolls inside its own frame instead of pushing the whole page sideways.
 ## 2.11 (2026-12-15)
 
 - **API references offer their spec for download.** The build publishes each spec file unchanged at `<basePath>/openapi.json` (for example `/api/openapi.json`) and the reference links it as "Download OpenAPI spec". The file is public like the reference itself.

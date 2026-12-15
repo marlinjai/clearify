@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest';
+import { withThemeBootstrap, THEME_BOOTSTRAP_SCRIPT } from './theme-bootstrap.js';
+
+const template = '<!DOCTYPE html>\n<html lang="en">\n  <head>\n    <meta charset="UTF-8" />\n  </head>\n</html>';
+
+describe('withThemeBootstrap', () => {
+  it('writes a fixed dark mode into <html>', () => {
+    expect(withThemeBootstrap(template, 'dark')).toContain('<html lang="en" class="dark" style="color-scheme: dark">');
+  });
+  it('writes a fixed light mode as color-scheme only', () => {
+    const html = withThemeBootstrap(template, 'light');
+    expect(html).toContain('<html lang="en" style="color-scheme: light">');
+    expect(html).not.toContain('<script');
+  });
+  it('puts the script first in <head> in auto mode', () => {
+    const html = withThemeBootstrap(template, 'auto');
+    expect(html).toContain(`<head>\n    ${THEME_BOOTSTRAP_SCRIPT}\n    <meta charset`);
+    expect(html).toContain('<html lang="en">');
+  });
+
+  const run = (stored: string | null, systemDark: boolean) => {
+    const classes = new Set<string>();
+    const root = { classList: { add: (c: string) => classes.add(c) }, style: {} as Record<string, string> };
+    const body = THEME_BOOTSTRAP_SCRIPT.replace(/^<script>/, '').replace(/<\/script>$/, '');
+    new Function('localStorage', 'matchMedia', 'document', body)(
+      { getItem: () => stored },
+      () => ({ matches: systemDark }),
+      { documentElement: root },
+    );
+    return { dark: classes.has('dark'), scheme: root.style.colorScheme };
+  };
+  it.each([
+    [null, true, true],
+    [null, false, false],
+    ['light', true, false],
+    ['dark', false, true],
+    ['nonsense', true, true],
+  ])('script: stored %s, system dark %s -> dark %s', (stored, systemDark, dark) => {
+    const r = run(stored as string | null, systemDark as boolean);
+    expect(r.dark).toBe(dark);
+    expect(r.scheme).toBe(dark ? 'dark' : 'light');
+  });
+  it('script survives storage that throws', () => {
+    const body = THEME_BOOTSTRAP_SCRIPT.replace(/^<script>/, '').replace(/<\/script>$/, '');
+    expect(() => new Function('localStorage', 'matchMedia', 'document', body)({ getItem: () => { throw new Error('denied'); } }, () => ({ matches: true }), {})).not.toThrow();
+  });
+});

@@ -61,7 +61,8 @@ try {
   const homeHtml = readFileSync(join(root, 'docs-dist', 'index.html'), 'utf-8');
   const fav = homeHtml.match(/<link rel="icon" type="image\/png" href="(\/_clearify\/favicon-[0-9a-f]{8}\.png)" \/>/)?.[1];
   expect('the favicon option ships the file and replaces the default icon', !!fav && existsSync(join(root, 'docs-dist', fav)) && !homeHtml.includes('font-size=\'90\''), homeHtml.match(/<link rel="icon"[^>]*>/)?.[0]);
-  expect('a site in auto mode keeps its theme toggle', /Switch to (light|dark) mode/.test(homeHtml));
+  expect('a site in auto mode sets its theme in <head> before the first paint', /<head>\s*<script>\(function\(\)\{try\{var t=localStorage\.getItem\('clearify-theme'\)/.test(homeHtml));
+  expect('a site in auto mode keeps its theme toggle', homeHtml.includes('aria-label="Toggle light and dark mode"'));
   expect('404.html is in the output and passes as a public page', existsSync(join(root, 'docs-dist', '404.html')));
 
   let redirects = '';

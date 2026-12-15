@@ -43,4 +43,10 @@ export const mdxComponents = {
   ProjectGrid,
   // Override default pre element with CodeBlock
   pre: (props: React.HTMLAttributes<HTMLPreElement>) => <CodeBlock {...props} />,
+  // A wide table scrolls inside its frame instead of widening the page
+  table: (props: React.TableHTMLAttributes<HTMLTableElement>) => (
+    <div className="clearify-table-wrap">
+      <table {...props} />
+    </div>
+  ),
 };
