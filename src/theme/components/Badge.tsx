@@ -25,11 +25,12 @@ const variants = {
     color: '#dc2626',
     colorDark: '#f87171',
   },
+  // Follows theme.primaryColor in both modes.
   info: {
-    bg: 'rgba(99, 102, 241, 0.08)',
-    bgDark: 'rgba(99, 102, 241, 0.15)',
-    color: '#6366f1',
-    colorDark: '#818cf8',
+    bg: 'color-mix(in srgb, var(--clearify-primary) 8%, transparent)',
+    bgDark: 'color-mix(in srgb, var(--clearify-primary) 15%, transparent)',
+    color: 'var(--clearify-primary)',
+    colorDark: 'var(--clearify-primary)',
   },
 };
 

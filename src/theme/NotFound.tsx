@@ -215,11 +215,11 @@ export function NotFound() {
           padding: '0.625rem 1.5rem',
           borderRadius: 'var(--clearify-radius)',
           background: 'var(--clearify-gradient)',
-          color: '#fff',
+          color: 'var(--clearify-on-primary)',
           textDecoration: 'none',
           fontWeight: 600,
           fontSize: '0.875rem',
-          boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)',
+          boxShadow: '0 2px 8px color-mix(in srgb, var(--clearify-primary) 25%, transparent)',
           transition: 'box-shadow 0.2s, transform 0.2s',
         }}
         className="clearify-404-btn"
@@ -232,7 +232,7 @@ export function NotFound() {
 
         <style>{`
           .clearify-404-btn:hover {
-            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3) !important;
+            box-shadow: 0 4px 16px color-mix(in srgb, var(--clearify-primary) 30%, transparent) !important;
             transform: translateY(-1px);
           }
           .clearify-404-suggestion:hover {

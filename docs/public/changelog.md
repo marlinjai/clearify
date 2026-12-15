@@ -12,6 +12,21 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.8 (2026-12-15)
+
+- **`theme.primaryColor` now colours the site.** Before, it was accepted and never applied: every site was indigo. Links, the active section, gradients, highlights, info callouts and badges now follow it in light and dark mode, and text on a filled accent turns dark when white would be hard to read. See [Configuration](./configuration.md#options).
+- **Logo files are shipped with the build.** `logo.light` and `logo.dark` files are copied into the output, so the header no longer points at a file the deploy does not have.
+- **Heading anchors work everywhere.** Headings get their ids at build time (GitHub's rule), so `#anchor` links work in pre-rendered pages and after navigating between pages. See [Heading anchors](./configuration.md#heading-anchors).
+- **New: `hub.groups`** sets the order of the groups in `<ProjectGrid>`.
+- Fixed: a home page titled like the site no longer reads "Example Docs | Example Docs"; breadcrumbs show page titles instead of title-cased slugs; the site name in the header no longer wraps; section pills in the sidebar wrap instead of overflowing.
+
+When you upgrade:
+
+- If you set `theme.primaryColor`, your site now uses it. Without it nothing changes. A value that is not a hex colour (`red`, `rgb(...)`) now fails the build: write it as `#rrggbb`.
+- A `clearify.data.json` that does not match the config schema now fails the build with the field named, instead of being ignored silently.
+- A `logo.light` or `logo.dark` that is a relative path to a missing file now fails the build.
+- Heading ids follow GitHub's rule. A link written against the old rule (a heading's punctuation turned into `-`, as in `#node-js-setup` for "Node.js setup") now needs the GitHub form (`#nodejs-setup`). Headings made of letters, digits and spaces keep their ids.
+
 ## 2.7 (2026-12-15)
 
 - **Hub sources are required.** A hub tab or nested project with a `git` source now fails the build when it cannot be cloned, when its docs folder is missing or has no pages, or when `placement.sections` matches nothing. Before, it was logged and the project's pages silently disappeared. Mark a project `required: false` to keep the old behaviour for it. See [Required sources](./configuration.md#required-sources).

@@ -40,7 +40,13 @@ export interface ClearifyConfig {
   siteUrl?: string;
   sections?: SectionConfig[];
   theme: {
-    primaryColor: string;
+    /**
+     * Accent colour (hex, for example "#52FFA5"). Links, the active section,
+     * gradients and highlights follow it in light and dark mode; text on a
+     * primary fill switches to a dark ink when white would be hard to read.
+     * Without it the built-in indigo palette is used.
+     */
+    primaryColor?: string;
     mode: 'light' | 'dark' | 'auto';
   };
   logo?: {
@@ -300,6 +306,11 @@ export interface HubProjectPartial {
 
 export interface HubConfig {
   projects: HubProject[];
+  /**
+   * Order of the project groups in `<ProjectGrid>`. Groups listed come first,
+   * in this order; the others follow in the order they first appear.
+   */
+  groups?: string[];
   scan?: string;
   cacheDir?: string;
 }

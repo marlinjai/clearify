@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import config from 'virtual:clearify/config';
 import { useHeadContext } from './HeadContext.js';
+import { pageTitle } from './page-title.js';
 
 interface HeadProps {
   title?: string;
@@ -13,10 +14,10 @@ export function Head({ title, description, url }: HeadProps) {
 
   // SSR mode: push data to collector, no DOM access
   if (headCtx) {
-    const pageTitle = title ? `${title} | ${config.name}` : config.name;
+    const fullTitle = pageTitle(title, config.name);
     const desc = description ?? `${config.name} documentation`;
     headCtx.collect({
-      title: pageTitle,
+      title: fullTitle,
       description: desc,
       url: url ?? '',
       siteName: config.name,
@@ -26,8 +27,8 @@ export function Head({ title, description, url }: HeadProps) {
 
   // Client mode: useEffect DOM mutations (existing behavior)
   useEffect(() => {
-    const pageTitle = title ? `${title} | ${config.name}` : config.name;
-    document.title = pageTitle;
+    const fullTitle = pageTitle(title, config.name);
+    document.title = fullTitle;
 
     const desc = description ?? `${config.name} documentation`;
 
@@ -41,14 +42,14 @@ export function Head({ title, description, url }: HeadProps) {
     metaDesc.setAttribute('content', desc);
 
     // Update OG tags
-    setMeta('og:title', pageTitle);
+    setMeta('og:title', fullTitle);
     setMeta('og:description', desc);
     setMeta('og:type', 'article');
     setMeta('og:site_name', config.name);
 
     // Update Twitter tags
     setMeta('twitter:card', 'summary', 'name');
-    setMeta('twitter:title', pageTitle, 'name');
+    setMeta('twitter:title', fullTitle, 'name');
     setMeta('twitter:description', desc, 'name');
 
     // Update canonical link

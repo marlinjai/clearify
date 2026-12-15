@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { headingSlug } from '../core/heading-ids.js';
 
 interface Heading {
   id: string;
@@ -9,24 +11,27 @@ interface Heading {
 export function TableOfContents() {
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState('');
+  const { pathname } = useLocation();
 
+  // Headings carry their ids from the build (rehypeHeadingIds). The layout
+  // stays mounted across navigation and a page's content arrives after the
+  // route changes, so the list is read again whenever the content changes.
   useEffect(() => {
-    const elements = document.querySelectorAll('.clearify-prose h2, .clearify-prose h3');
-    const items: Heading[] = [];
-
-    elements.forEach((el) => {
-      if (!el.id) {
-        el.id = el.textContent?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') ?? '';
-      }
-      items.push({
-        id: el.id,
-        text: el.textContent ?? '',
-        level: el.tagName === 'H2' ? 2 : 3,
+    const collect = () => {
+      const items: Heading[] = [];
+      document.querySelectorAll('.clearify-prose h2, .clearify-prose h3').forEach((el) => {
+        if (!el.id) el.id = headingSlug(el.textContent ?? '');
+        items.push({ id: el.id, text: el.textContent ?? '', level: el.tagName === 'H2' ? 2 : 3 });
       });
-    });
-
-    setHeadings(items);
-  }, []);
+      setHeadings((prev) =>
+        prev.length === items.length && prev.every((h, i) => h.id === items[i].id && h.text === items[i].text) ? prev : items,
+      );
+    };
+    collect();
+    const observer = new MutationObserver(collect);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname]);
 
   useEffect(() => {
     if (headings.length === 0) return;

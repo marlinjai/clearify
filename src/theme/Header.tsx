@@ -67,6 +67,8 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem',
+          whiteSpace: 'nowrap',
+          flexShrink: 0,
         }}
       >
         {logo && (logo.light || logo.dark) ? (
@@ -85,7 +87,7 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
               height: 24,
               borderRadius: 'var(--clearify-radius-sm)',
               background: 'var(--clearify-gradient)',
-              color: '#fff',
+              color: 'var(--clearify-on-primary)',
               fontSize: '0.6875rem',
               fontWeight: 800,
             }}
@@ -111,7 +113,7 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
               padding: '0.375rem 0.75rem',
               borderRadius: 'var(--clearify-radius-sm)',
               background: 'var(--clearify-gradient)',
-              color: '#fff',
+              color: 'var(--clearify-on-primary)',
               fontSize: '0.8125rem',
               fontWeight: 600,
               textDecoration: 'none',

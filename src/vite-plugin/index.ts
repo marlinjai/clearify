@@ -8,6 +8,8 @@ import { buildSectionData, resolveRootFiles, type SectionData } from '../core/na
 import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, SectionNavigation, NavigationItem } from '../types/index.js';
 import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
+import { themeOverrideCss } from '../core/theme-css.js';
+import { resolveLogoAssets, logoContentType, type LogoAsset } from '../core/logo-assets.js';
 
 const VIRTUAL_CONFIG = 'virtual:clearify/config';
 const RESOLVED_VIRTUAL_CONFIG = '\0' + VIRTUAL_CONFIG;
@@ -229,6 +231,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
   }
 
   let apiSpecs: ResolvedApiSpec[] = [];
+  let logoAssets: LogoAsset[] = [];
   const specCache = new Map<string, Record<string, any>>();
 
   /** A declared spec that is missing or invalid fails the build (see loadApiSpec). */
@@ -277,7 +280,18 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         ? allSections
         : allSections.filter((s) => !s.draft);
 
+      // Local logo files are served at hashed paths and shipped with the build
+      const logoResult = resolveLogoAssets(config.logo, userRoot);
+      logoAssets = logoResult.assets;
+      if (logoAssets.length > 0) config = { ...config, logo: logoResult.logo };
+
       await refreshDocs();
+    },
+
+    generateBundle() {
+      for (const asset of logoAssets) {
+        this.emitFile({ type: 'asset', fileName: asset.url.slice(1), source: readFileSync(asset.path) });
+      }
     },
 
     resolveId(id) {
@@ -326,6 +340,15 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     },
 
     configureServer(server: ViteDevServer) {
+      // Serve the logo files at the paths the browser config names
+      server.middlewares.use((req, res, next) => {
+        const url = req.url?.split('?')[0];
+        const asset = logoAssets.find((a) => a.url === url);
+        if (!asset) return next();
+        res.setHeader('Content-Type', logoContentType(asset.path));
+        res.end(readFileSync(asset.path));
+      });
+
       // Watch all section directories
       for (const section of visibleSections) {
         server.watcher.add(section.docsDir);
@@ -685,6 +708,10 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         const href = `/@fs/${cssPath}`;
         tags.push(`<link rel="stylesheet" href="${href}" />`);
       }
+
+      // theme.primaryColor, before the site's own head tags so those can still override it
+      const themeCss = themeOverrideCss(config.theme?.primaryColor);
+      if (themeCss) tags.push(`<style data-clearify-theme>${themeCss}</style>`);
 
       if (config.headTags && config.headTags.length > 0) {
         tags.push(...config.headTags);

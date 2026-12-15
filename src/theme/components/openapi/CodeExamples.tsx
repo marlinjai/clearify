@@ -53,7 +53,7 @@ export function CodeExamples({ method, path, baseUrl, parameters, requestBody, s
                 padding: '0.5rem 0.625rem',
                 background: 'none',
                 border: 'none',
-                borderBottom: i === activeTab ? '2px solid #818cf8' : '2px solid transparent',
+                borderBottom: i === activeTab ? '2px solid var(--clearify-primary)' : '2px solid transparent',
                 color: i === activeTab ? '#e2e8f0' : '#94a3b8',
                 cursor: 'pointer',
                 transition: 'color 0.15s ease',
@@ -72,7 +72,7 @@ export function CodeExamples({ method, path, baseUrl, parameters, requestBody, s
             padding: '0.2rem 0.5rem',
             cursor: 'pointer',
             fontSize: '0.6875rem',
-            color: copied ? '#818cf8' : '#94a3b8',
+            color: copied ? 'var(--clearify-primary)' : '#94a3b8',
             fontFamily: 'var(--font-sans)',
             transition: 'all 0.15s ease',
           }}
