@@ -53,7 +53,25 @@ try {
     JSON.stringify({
       openapi: '3.0.0',
       info: { title: 'Example Shop API', version: '1.0.0' },
-      paths: { '/orders': { get: { summary: 'List orders', tags: ['Orders'], responses: { 200: { description: 'ok' } } } } },
+      paths: {
+        '/orders': {
+          get: {
+            summary: 'List orders',
+            tags: ['Orders'],
+            // A recursive schema (a filter whose children are filters) once failed the build.
+            requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/OrderFilter' } } } },
+            responses: { 200: { description: 'ok' } },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          OrderFilter: {
+            type: 'object',
+            properties: { field: { type: 'string' }, children: { type: 'array', items: { $ref: '#/components/schemas/OrderFilter' } } },
+          },
+        },
+      },
     }),
   );
   const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: repo, stdio: 'pipe' });
@@ -91,6 +109,7 @@ try {
   expect('tab home is pre-rendered at /shop', existsSync(join(out, 'shop', 'index.html')));
   expect('tab page is pre-rendered at /shop/quickstart', existsSync(join(out, 'shop', 'quickstart', 'index.html')));
   const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
+  expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
   expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
   const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
   expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
