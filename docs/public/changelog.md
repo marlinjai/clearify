@@ -12,6 +12,12 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.6 (2026-12-15)
+
+- **New: `clearify build --internal`.** Builds your draft sections (internal docs, plans) into a second site in `docs-dist-internal/`, with every page `noindex`, a `robots.txt` that disallows everything, no sitemap and no llms files. Clearify adds no sign-in: [Internal docs behind a sign-in](./internal-docs.md) lists the usual ways to put one in front.
+
+Nothing to change when you upgrade.
+
 ## 2.5 (2026-12-15)
 
 - **New: the `redirects` option.** Clearify writes the redirects you configure to `_redirects` in the output, for pages you remove or rename, instead of a hand-written workflow step. See [Removing or renaming a page](./deployment.md#removing-or-renaming-a-page).

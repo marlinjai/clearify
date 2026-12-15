@@ -96,6 +96,21 @@ export interface ClearifyConfig {
    * matches; a rule hidden by an earlier splat fails the build. Default status 301.
    */
   redirects?: RedirectRule[];
+  /**
+   * Options for `clearify build --internal`, the build that includes draft
+   * sections (internal docs, plans). Its output must be served behind a
+   * sign-in; Clearify itself adds none.
+   */
+  internal?: InternalBuildConfig;
+}
+
+export interface InternalBuildConfig {
+  /** Output folder of the internal build. Default `./docs-dist-internal`; must differ from `outDir`. */
+  outDir?: string;
+  /** Production address of the internal site, for canonical links. Never the public `siteUrl`. */
+  siteUrl?: string;
+  /** Write `llms.txt` and `llms-full.txt` into the internal build. Default `false`. */
+  llmsTxt?: boolean;
 }
 
 export interface RedirectRule {

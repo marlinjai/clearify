@@ -92,6 +92,8 @@ Not built, on purpose: per-page `public: true` flags (one more thing to forget; 
 4. **Internal surface** per decision D1 and section 7: one branch in Clearify (the generic internal build and the "behind a sign-in" docs page), one in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
 5. **Curated public changelogs** per decision D3.
 
+Progress (2026-12-15): phase 2 done (Clearify 2.4.x `check --public`; the email editor, receipts and hub docs workflows run it with the Infisical list and gitleaks, also on pull requests); phase 3 done (Clearify 2.5 `redirects`); phase 5 done (release notes for Clearify and the Storage Brain SDK, enforced at release); phase 4 in progress (Clearify `build --internal` first, then the auth-brain gate, then the hub's internal build).
+
 ## 6. Decisions for Marlin
 
 **D1. Where do you read internal docs (design docs, plans, runbooks) in a browser?** Decided by Marlin on 2026-12-14, see section 7.
@@ -106,7 +108,8 @@ Today they are only readable in the repositories (GitHub or locally). The public
 - B. Make every repository that is not meant as open source private now.
 - C. Keep them public as they are.
 - **Recommendation: A**, because it answers the question with evidence and touches nothing until you have seen the result. Whether these are open source products is your call, which is why this is a question.
-- **Answer (Marlin, 2026-12-15): A.** The scan ran the same day over fresh clones of all seven repositories (current files per area and all of git history, counts only). Results went to Marlin through the coordinator, never into a repository or pull request. Hostnames and examples in current files were fixed where they were live on a public site or on npm; repositories whose plans or roadmap name a client wait for Marlin's per-repository call, because fixing current files leaves the names in git history. No visibility was changed.
+- **Answer (Marlin, 2026-12-15): A.** The scan ran the same day over fresh clones of all seven repositories (current files per area and all of git history, counts only). Results went to Marlin through the coordinator, never into a repository or pull request. Hostnames and examples in current files were fixed where they were live on a public site or on npm; repositories whose plans or roadmap name a client wait for Marlin's per-repository call, because fixing current files leaves the names in git history. No visibility was changed by the scan.
+- **Marlin's decision on the result (2026-12-15):** framer-clone, storage-brain and receipt-ocr-app are now private on GitHub (anonymous view answers 404); data-table, analytics-platform, brain-core and clearify stay public. framer-clone's current files still get the client names removed (roadmap, plans, a spec folder name), at low priority, because its contents may feed public docs later. The hub (docs.lumitra.co) clones the now private repositories with read-only deploy keys, added by the suite docs overhaul.
 
 **D3. Should products with outside readers get a curated public changelog?**
 Example: the email editor's users would see "June: scheduled sends, breaking: none" instead of commit-level notes naming clients.

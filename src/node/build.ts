@@ -6,7 +6,7 @@ import remarkFrontmatter from 'remark-frontmatter';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 import rehypeShiki from '@shikijs/rehype';
 import tailwindcss from '@tailwindcss/vite';
-import { resolve, dirname } from 'path';
+import { resolve, dirname, relative, isAbsolute } from 'path';
 import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, copyFileSync } from 'fs';
 import { basename } from 'path';
 import { fileURLToPath } from 'url';
@@ -20,6 +20,7 @@ import type { RouteEntry } from '../types/index.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { generateLlmsTxt, generateLlmsFullTxt, type LlmsDocEntry } from '../core/llms-txt.js';
 import { writeRedirects } from '../core/redirects.js';
+import { internalOutDirProblem } from './internal-out.js';
 
 function findPackageRoot(): string {
   let dir = fileURLToPath(new URL('.', import.meta.url));
@@ -169,6 +170,7 @@ function injectSSR(template: string, opts: {
 function getSharedPlugins(userRoot: string, options?: {
   mermaidSvgs?: Record<string, { lightSvg: string; darkSvg: string }>;
   mermaidStrategy?: 'client' | 'build';
+  internal?: boolean;
 }) {
   const plugins: any[] = [
     tailwindcss(),
@@ -176,6 +178,7 @@ function getSharedPlugins(userRoot: string, options?: {
       root: userRoot,
       mermaidSvgs: options?.mermaidSvgs,
       mermaidStrategy: options?.mermaidStrategy,
+      internal: options?.internal,
     }),
     { enforce: 'pre' as const, ...mdx({
       providerImportSource: '@mdx-js/react',
@@ -210,17 +213,41 @@ function getSharedPlugins(userRoot: string, options?: {
   return plugins;
 }
 
-export async function buildSite() {
+export interface BuildOptions {
+  /**
+   * The internal build: draft sections included, written to `internal.outDir`,
+   * every page marked noindex, robots.txt disallowing everything, no sitemap,
+   * and no llms files unless `internal.llmsTxt`. Serve it behind a sign-in.
+   */
+  internal?: boolean;
+}
+
+export async function buildSite(options: BuildOptions = {}) {
+  const internal = options.internal === true;
   const userRoot = process.cwd();
   const root = resolveClientPath();
   const userConfig = await loadUserConfig(userRoot);
   const config = resolveConfig(userConfig);
-  const outDir = resolve(userRoot, config.outDir);
+  const outDir = resolve(userRoot, internal ? (config.internal?.outDir ?? './docs-dist-internal') : config.outDir);
   const ssrOutDir = resolve(outDir, '.ssr');
+  // Canonical links of the internal site never point at the public site.
+  const siteUrl = internal ? config.internal?.siteUrl : config.siteUrl;
 
-  // Resolve sections, filter out drafts for production
+  // Resolve sections; drafts only in the internal build
   const allSections = await resolveSections(config, userRoot);
-  const productionSections = allSections.filter((s) => !s.draft);
+  const productionSections = internal ? allSections : allSections.filter((s) => !s.draft);
+
+  if (internal) {
+    const problem = internalOutDirProblem({
+      userRoot,
+      publicOutDir: resolve(userRoot, config.outDir),
+      internalOutDir: outDir,
+      sourceDirs: allSections.map((s) => s.docsDir),
+    });
+    if (problem) throw new Error(`clearify build --internal: ${problem} (internal.outDir: ${config.internal?.outDir}, outDir: ${config.outDir}).`);
+    console.log('\n  INTERNAL BUILD: draft sections are included. Serve ' +
+      `${config.internal?.outDir ?? './docs-dist-internal'} only behind a sign-in; Clearify adds none.\n`);
+  }
 
   const rootFiles = resolveRootFiles(config, userRoot);
 
@@ -315,7 +342,7 @@ export async function buildSite() {
 
   const clientConfig: InlineConfig = {
     root,
-    plugins: getSharedPlugins(userRoot, sharedPluginOptions),
+    plugins: getSharedPlugins(userRoot, { ...sharedPluginOptions, internal }),
     resolve: {
       alias: { '@clearify': resolve(root, '..'), ...dedupeAlias },
       dedupe,
@@ -334,7 +361,7 @@ export async function buildSite() {
 
   const ssrConfig: InlineConfig = {
     root,
-    plugins: getSharedPlugins(userRoot, sharedPluginOptions),
+    plugins: getSharedPlugins(userRoot, { ...sharedPluginOptions, internal }),
     resolve: {
       alias: { '@clearify': resolve(root, '..') },
       dedupe,
@@ -355,101 +382,123 @@ export async function buildSite() {
   await viteBuild(ssrConfig);
   console.log('  SSR build complete.');
 
-  // --- Step 3: Pre-render ---
-  console.log('  Step 3: Pre-rendering pages...');
+  // The SSR bundle holds every page's content; it is removed whatever happens.
+  try {
+    // --- Step 3: Pre-render ---
+    console.log('  Step 3: Pre-rendering pages...');
 
-  const template = readFileSync(resolve(outDir, 'index.html'), 'utf-8');
-  const ssrModule = await import(resolve(ssrOutDir, 'entry-server.js'));
-  const { render } = ssrModule;
+    const template = readFileSync(resolve(outDir, 'index.html'), 'utf-8');
+    const ssrModule = await import(resolve(ssrOutDir, 'entry-server.js'));
+    const { render } = ssrModule;
 
-  // Copy custom CSS to output directory if configured
-  let resolvedCustomCssHref: string | undefined;
-  if (config.customCss) {
-    const cssSource = resolve(userRoot, config.customCss);
-    if (existsSync(cssSource)) {
-      const cssFilename = basename(cssSource);
-      copyFileSync(cssSource, resolve(outDir, cssFilename));
-      resolvedCustomCssHref = '/' + cssFilename;
-    }
-  }
-
-  for (const route of allRoutes) {
-    // For catch-all routes (e.g., /api/*), only pre-render the base path.
-    // The custom OpenAPI renderer handles client-side routing for individual endpoints.
-    const renderPath = route.path.endsWith('/*')
-      ? route.path.slice(0, -2)
-      : route.path;
-
-    try {
-      const { html, head } = await render(renderPath);
-      const page = injectSSR(template, {
-        html,
-        title: head.title,
-        description: head.description,
-        url: renderPath,
-        siteName: head.siteName,
-        siteUrl: config.siteUrl,
-        customCss: resolvedCustomCssHref,
-        headTags: config.headTags,
-      });
-
-      if (renderPath === '/') {
-        writeFileSync(resolve(outDir, 'index.html'), page);
-      } else {
-        const dir = resolve(outDir, renderPath.replace(/^\//, ''));
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(resolve(dir, 'index.html'), page);
+    // Copy custom CSS to output directory if configured
+    let resolvedCustomCssHref: string | undefined;
+    if (config.customCss) {
+      const cssSource = resolve(userRoot, config.customCss);
+      if (existsSync(cssSource)) {
+        const cssFilename = basename(cssSource);
+        copyFileSync(cssSource, resolve(outDir, cssFilename));
+        resolvedCustomCssHref = '/' + cssFilename;
       }
-
-      console.log(`    Pre-rendered: ${renderPath}`);
-    } catch (err) {
-      console.warn(`    Failed to pre-render ${renderPath}:`, err instanceof Error ? err.message : err);
     }
+
+    // The internal build adds noindex and drops any head tag of the site's own
+    // that would point at an address (a canonical link, og:url, a robots tag).
+    const internalHeadTags = [
+      '<meta name="robots" content="noindex, nofollow" />',
+      ...(config.headTags ?? []).filter((t) => !/rel=["']?canonical|og:url|name=["']?robots/i.test(t)),
+    ];
+    if (internal && internalHeadTags.length - 1 < (config.headTags ?? []).length) {
+      console.warn('  headTags: canonical, og:url and robots tags are left out of the internal build.');
+    }
+
+    for (const route of allRoutes) {
+      // For catch-all routes (e.g., /api/*), only pre-render the base path.
+      // The custom OpenAPI renderer handles client-side routing for individual endpoints.
+      const renderPath = route.path.endsWith('/*')
+        ? route.path.slice(0, -2)
+        : route.path;
+
+      try {
+        const { html, head } = await render(renderPath);
+        const page = injectSSR(template, {
+          html,
+          title: head.title,
+          description: head.description,
+          url: renderPath,
+          siteName: head.siteName,
+          siteUrl,
+          customCss: resolvedCustomCssHref,
+          headTags: internal ? internalHeadTags : config.headTags,
+        });
+
+        if (renderPath === '/') {
+          writeFileSync(resolve(outDir, 'index.html'), page);
+        } else {
+          const dir = resolve(outDir, renderPath.replace(/^\//, ''));
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(resolve(dir, 'index.html'), page);
+        }
+
+        console.log(`    Pre-rendered: ${renderPath}`);
+      } catch (err) {
+        console.warn(`    Failed to pre-render ${renderPath}:`, err instanceof Error ? err.message : err);
+      }
+    }
+
+    // --- Step 3b: Redirects for retired paths ---
+    const redirectCount = writeRedirects(outDir, config.redirects ?? []);
+    if (redirectCount > 0) console.log(`  Wrote ${redirectCount} redirect(s) to _redirects`);
+
+    // --- Step 4: Generate robots.txt ---
+    writeFileSync(
+      resolve(outDir, 'robots.txt'),
+      internal ? 'User-agent: *\nDisallow: /\n' : generateRobotsTxt(config.siteUrl),
+    );
+    console.log('  Generated robots.txt');
+
+    // --- Step 5: Generate sitemap.xml (never for the internal build) ---
+    if (!internal) {
+      // Only include routes from sections where sitemap is true
+      const sitemapSections = new Set(
+        productionSections.filter((s) => s.sitemap).map((s) => s.id)
+      );
+      // Include OpenAPI section in sitemap
+      if (config.openapi?.spec && config.openapi.generatePages !== false) {
+        sitemapSections.add('api');
+      }
+      const sitemapRoutes = allRoutes
+        .filter((r) => !r.sectionId || sitemapSections.has(r.sectionId))
+        .map((r) => ({ ...r, path: r.path.endsWith('/*') ? r.path.slice(0, -2) : r.path }));
+      const sitemap = generateSitemap(sitemapRoutes, config.siteUrl);
+      writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap);
+      console.log('  Generated sitemap.xml');
+    }
+
+    // --- Step 6: Generate llms.txt + llms-full.txt ---
+    // The internal build writes them only when asked: they are the easiest
+    // files to copy whole, and they list every page.
+    const writeLlms = internal ? config.internal?.llmsTxt === true : config.generateLlmsTxt !== false;
+    if (writeLlms) {
+      const llmsConfig = { ...config, siteUrl };
+      const llmsDocs = collectLlmsDocs(sectionDataList);
+      const llmsTxt = generateLlmsTxt(llmsConfig, llmsDocs);
+      const llmsFullTxt = generateLlmsFullTxt(llmsConfig, llmsDocs);
+
+      const llmsTxtPath = resolve(outDir, 'llms.txt');
+      const llmsFullTxtPath = resolve(outDir, 'llms-full.txt');
+      writeFileSync(llmsTxtPath, llmsTxt);
+      writeFileSync(llmsFullTxtPath, llmsFullTxt);
+
+      const llmsTxtSize = Buffer.byteLength(llmsTxt, 'utf-8');
+      const llmsFullSize = Buffer.byteLength(llmsFullTxt, 'utf-8');
+      console.log(`  Generated ${llmsTxtPath} (${formatBytes(llmsTxtSize)})`);
+      console.log(`  Generated ${llmsFullTxtPath} (${formatBytes(llmsFullSize)})`);
+    }
+  } finally {
+    // --- Step 7: Cleanup SSR build ---
+    rmSync(ssrOutDir, { recursive: true, force: true });
   }
-
-  // --- Step 3b: Redirects for retired paths ---
-  const redirectCount = writeRedirects(outDir, config.redirects ?? []);
-  if (redirectCount > 0) console.log(`  Wrote ${redirectCount} redirect(s) to _redirects`);
-
-  // --- Step 4: Generate robots.txt ---
-  writeFileSync(resolve(outDir, 'robots.txt'), generateRobotsTxt(config.siteUrl));
-  console.log('  Generated robots.txt');
-
-  // --- Step 5: Generate sitemap.xml ---
-  // Only include routes from sections where sitemap is true
-  const sitemapSections = new Set(
-    productionSections.filter((s) => s.sitemap).map((s) => s.id)
-  );
-  // Include OpenAPI section in sitemap
-  if (config.openapi?.spec && config.openapi.generatePages !== false) {
-    sitemapSections.add('api');
-  }
-  const sitemapRoutes = allRoutes
-    .filter((r) => !r.sectionId || sitemapSections.has(r.sectionId))
-    .map((r) => ({ ...r, path: r.path.endsWith('/*') ? r.path.slice(0, -2) : r.path }));
-  const sitemap = generateSitemap(sitemapRoutes, config.siteUrl);
-  writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap);
-  console.log('  Generated sitemap.xml');
-
-  // --- Step 6: Generate llms.txt + llms-full.txt ---
-  if (config.generateLlmsTxt !== false) {
-    const llmsDocs = collectLlmsDocs(sectionDataList);
-    const llmsTxt = generateLlmsTxt(config, llmsDocs);
-    const llmsFullTxt = generateLlmsFullTxt(config, llmsDocs);
-
-    const llmsTxtPath = resolve(outDir, 'llms.txt');
-    const llmsFullTxtPath = resolve(outDir, 'llms-full.txt');
-    writeFileSync(llmsTxtPath, llmsTxt);
-    writeFileSync(llmsFullTxtPath, llmsFullTxt);
-
-    const llmsTxtSize = Buffer.byteLength(llmsTxt, 'utf-8');
-    const llmsFullSize = Buffer.byteLength(llmsFullTxt, 'utf-8');
-    console.log(`  Generated ${llmsTxtPath} (${formatBytes(llmsTxtSize)})`);
-    console.log(`  Generated ${llmsFullTxtPath} (${formatBytes(llmsFullSize)})`);
-  }
-
-  // --- Step 7: Cleanup SSR build ---
-  rmSync(ssrOutDir, { recursive: true, force: true });
   console.log('  Cleaned up SSR build artifacts.');
 
   // Cleanup mermaid remark cache
@@ -457,5 +506,5 @@ export async function buildSite() {
     clearPreRenderedMermaidSvgs();
   }
 
-  console.log(`\nBuild complete! Output in ${config.outDir}/\n`);
+  console.log(`\nBuild complete! Output in ${relative(userRoot, outDir) || '.'}/\n`);
 }

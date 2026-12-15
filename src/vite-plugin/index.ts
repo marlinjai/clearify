@@ -47,6 +47,11 @@ function findFirstNavPath(items: NavigationItem[]): string | undefined {
 }
 
 interface ClearifyPluginOptions {
+  /**
+   * The internal build: draft sections included, and the client config carries
+   * `internal.siteUrl` as its `siteUrl`. Dev always shows drafts.
+   */
+  internal?: boolean;
   root?: string;
   mermaidSvgs?: Record<string, { lightSvg: string; darkSvg: string }>;
   mermaidStrategy?: 'client' | 'build';
@@ -274,8 +279,9 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       const allSections = await resolveSections(config, userRoot);
       const isDev = resolvedViteConfig.command === 'serve';
 
-      // Draft sections included in dev, excluded in build
-      visibleSections = isDev
+      // Draft sections included in dev and in the internal build, excluded
+      // from the public build
+      visibleSections = isDev || options.internal
         ? allSections
         : allSections.filter((s) => !s.draft);
 
@@ -296,7 +302,12 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
     async load(id) {
       if (id === RESOLVED_VIRTUAL_CONFIG) {
-        return `export default ${JSON.stringify(config)};`;
+        // The internal build options never reach a browser bundle (the public
+        // bundle must not name the internal host), and the internal build's
+        // client uses the internal address for canonical links.
+        const { internal: internalOptions, ...clientConfig } = config;
+        if (options.internal) clientConfig.siteUrl = internalOptions?.siteUrl;
+        return `export default ${JSON.stringify(clientConfig)};`;
       }
       if (id === RESOLVED_VIRTUAL_ROUTES) {
         return generateRoutesCode();
