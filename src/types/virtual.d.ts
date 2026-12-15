@@ -10,6 +10,8 @@ declare module 'virtual:clearify/routes' {
     path: string;
     component: () => Promise<any>;
     frontmatter: PageFrontmatter;
+    /** Set on a retired path that sends the visitor to another route. */
+    redirectTo?: string;
   }
   const routes: Route[];
   export default routes;

@@ -56,6 +56,7 @@ export default defineConfig({
 | `clearify init` | Scaffold a docs folder (use `--no-internal` to skip internal section) |
 | `clearify init --hub` | Scaffold and register the project with an existing hub (prompts for hub owner/repo) |
 | `clearify check` | Check for broken internal links |
+| `clearify check --public [--deny-file <path>]` | After a build: fail when the output holds a page from no public section, or a term from the deny list. See [Deployment](./docs/public/deployment.md) |
 | `clearify openapi:generate` | Generate OpenAPI spec from a NestJS app |
 
 ## Requirements

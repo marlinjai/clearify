@@ -62,7 +62,7 @@ Not found in credible sources: how Framer, Canva and Apple author their public d
 
 ## 3. The model for Marlin's repositories
 
-1. **The public site is built from an allow list.** Only `docs/public/**` (sections without `draft: true`) and root files a site explicitly opts into. This is Clearify's default since 2.3.0, and the hub clones only `docs/public` of each project. Draft sections are never built for production; a `status: draft` page in a public section is not shipped either.
+1. **The public site is built from an allow list.** Only `docs/public/**` (sections without `draft: true`) and root files a site explicitly opts into. This is Clearify's default since 2.3.0, and the hub clones only `docs/public` of each project. Draft sections are never built for production. A page's own `status` (the document lifecycle field) does not change what is published: the folder is the allow list, and the internal build must show draft plans (corrected 2026-12-15; an earlier version said a `status: draft` page was left out, which Clearify never did).
 2. **Internal docs stay docs-as-code in the repository** (`docs/internal/`, `docs/plans/`), next to the code they describe, so agents read them offline. They are read on a second, internal Clearify site gated by auth-brain (decision D1, section 7), never on the public site.
 3. **The roadmap lives in the Agentic OS**, already decided in the roadmap plan above; `ROADMAP.md` becomes its generated copy. It is never a public page. A public roadmap, if a product wants one, is a short hand-written page in `docs/public/` with a "not a commitment" line.
 4. **The root `CHANGELOG.md` is the engineering log** (semantic-release output, internal detail). A product with outside readers gets a curated `docs/public/changelog.md` written for users (decision D3).
@@ -87,7 +87,7 @@ Not built, on purpose: per-page `public: true` flags (one more thing to forget; 
 ## 5. Phases
 
 1. **Done 2026-12-13**: allow-list default, consumers bumped, redirects, old deployments deleted.
-2. **Leak check** (one branch in Clearify, about 300 lines): `check --public`, deny-file scan, tests that seed a name into `docs/public` and into a draft section and assert the right one fails. Then one small pull request per docs workflow (email editor, receipts, hub, Clearify's own site) wiring it in with the Infisical term list.
+2. **Leak check** (one branch in Clearify, about 300 lines): `check --public`, deny-file scan, tests that seed a name into `docs/public` and into a draft section and assert the right one fails. Built 2026-12-15 together with `pnpm verify` (typecheck, unit tests, build, the end-to-end run) as Clearify's first CI check. Then one small pull request per docs workflow (email editor, receipts, hub, Clearify's own site) wiring it in with the Infisical term list.
 3. **Redirects option** in Clearify, replacing the workflow steps; deployment runbook.
 4. **Internal surface** per decision D1 and section 7: one branch in Clearify (the generic internal build and the "behind a sign-in" docs page), one in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
 5. **Curated public changelogs** per decision D3.

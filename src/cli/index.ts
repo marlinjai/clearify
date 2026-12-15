@@ -88,7 +88,19 @@ cli
 cli
   .command('check', 'Check for broken internal links and frontmatter issues')
   .option('--frontmatter', 'Only run frontmatter validation (skip broken link detection)')
-  .action(async (options: { frontmatter?: boolean }) => {
+  .option('--public', 'Check the built output: every page comes from a public section (run after `clearify build`)')
+  .option('--deny-file <path>', 'With --public: fail when any built file contains a term from this list (one `category:term` per line)')
+  .action(async (options: { frontmatter?: boolean; public?: boolean; denyFile?: string }) => {
+    if (options.public) {
+      const { checkPublic } = await import('../node/check-public.js');
+      await checkPublic({ denyFile: options.denyFile });
+      return;
+    }
+    if (options.denyFile) {
+      console.error('\n  --deny-file needs --public: it scans the built output.\n');
+      process.exitCode = 1;
+      return;
+    }
     const { checkLinks } = await import('../node/check.js');
     await checkLinks({ frontmatterOnly: options.frontmatter });
   });

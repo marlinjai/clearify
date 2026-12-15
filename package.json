@@ -33,7 +33,10 @@
     "prepare": "husky",
     "release": "semantic-release",
     "test": "vitest run",
-    "check:roadmap": "npx --yes github:marlinjai/actions-shared#roadmap-check-v1 --root ."
+    "check:roadmap": "npx --yes github:marlinjai/actions-shared#roadmap-check-v1 --root .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:e2e": "node scripts/check-public-e2e.mjs",
+    "verify": "pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
     "@inquirer/password": "^5.2.5",

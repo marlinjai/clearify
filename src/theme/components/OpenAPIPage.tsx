@@ -1,6 +1,4 @@
-// @ts-expect-error virtual module
 import config from 'virtual:clearify/config';
-// @ts-expect-error virtual module
 import openapiSpec from 'virtual:clearify/openapi-spec';
 
 import React, { useEffect } from 'react';

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-// @ts-expect-error virtual module
 import config from 'virtual:clearify/config';
 import { useHeadContext } from './HeadContext.js';
 

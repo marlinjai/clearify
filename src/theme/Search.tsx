@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-// @ts-expect-error virtual module
 import searchEntries from 'virtual:clearify/search-index';
 
 interface SearchEntry {
