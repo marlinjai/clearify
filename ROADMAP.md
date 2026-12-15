@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=394f71ea7e40e011ba0288f58723b3cd200681a98026861fa878527acb688c73: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=5f60e7a00a1c3d6ed17780c6292f2551e581e1215953fd8fa75cf049015681ac: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -281,6 +281,8 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 - [ ] Project icons as SVG files: hub project icon and hubProject.icon accept a path to an SVG, copied into the build like the logo and shown at about 20 px in the text colour (2026-12-15) <!-- aos:LUM-1661 -->
 - [ ] Theme toggle only when the mode can change: hide it when theme.mode is light or dark (2026-12-15) <!-- aos:LUM-1662 -->
 - [ ] Favicon from the logo by default (logo.dark, else logo.light), with a favicon option, instead of an emoji (2026-12-15) <!-- aos:LUM-1663 -->
+- [ ] API reference publishes its spec: copy the OpenAPI file to <basePath>/openapi.json and show a Download OpenAPI spec link on the reference page (2026-12-15) <!-- aos:LUM-1665 -->
+- [ ] API reference renders descriptions as Markdown (CommonMark, as OpenAPI defines), for operations, parameters and schemas, without raw HTML (2026-12-15) <!-- aos:LUM-1666 -->
 
 ## Out of Scope
 
