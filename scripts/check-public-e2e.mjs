@@ -7,7 +7,7 @@
 //      that name passes;
 //   3. the output never prints a term.
 // Every name here is invented.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -36,14 +36,14 @@ try {
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
-    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', internal: { siteUrl: 'https://internal.example.com' }, redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
+    "export default { name: 'E2E', siteUrl: 'https://public-e2e.example.org', internal: { siteUrl: 'https://internal.example.com' }, redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
       "{ label: 'Docs', docsDir: './docs/public' }," +
       "{ label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true }] };\n",
   );
   writeFileSync(join(root, 'both.txt'), 'client:zörblax\nclient:QUUXCORP\n');
   writeFileSync(join(root, 'draft-only.txt'), 'client:quuxcorp\n');
   writeFileSync(join(root, 'empty.txt'), '# nothing\n');
-  writeFileSync(join(root, 'path-and-regex.txt'), '\uFEFFclient:blorptech\r\nhost:re:docs\\.example\\.com\r\n');
+  writeFileSync(join(root, 'path-and-regex.txt'), '\uFEFFclient:blorptech\r\nhost:re:public-e2e\\.example\\.org\r\n');
 
   // `clearify check` (links): a "./page.md" link resolves like a browser does.
   const links = run(['check']);
@@ -72,7 +72,7 @@ try {
   const pathRegex = run(['check', '--public', '--deny-file', 'path-and-regex.txt']);
   expect('a blocked name in a page path fails, redacted', pathRegex.code === 1 && /\[blocked\]\/index\.html \(file path\) {2}entry #1 \(client\)/.test(pathRegex.out), pathRegex.out);
   expect('a regular expression entry is found in the sitemap', /sitemap\.xml:\d+ {2}entry #2 \(host\)/.test(pathRegex.out), pathRegex.out);
-  expect('neither the name nor the expression is printed', !/blorptech|example\\?\.com/i.test(pathRegex.out), pathRegex.out);
+  expect('neither the name nor the expression is printed', !/blorptech|public-e2e/i.test(pathRegex.out), pathRegex.out);
 
   const draftOnly = run(['check', '--public', '--deny-file', 'draft-only.txt']);
   expect('a name that lives only in a draft section passes', draftOnly.code === 0, draftOnly.out);
@@ -104,14 +104,20 @@ try {
   const iHtml = existsSync(iNotes) ? readFileSync(iNotes, 'utf-8') : '';
   const iHome = existsSync(join(iDir, 'index.html')) ? readFileSync(join(iDir, 'index.html'), 'utf-8') : '';
   expect('every internal page is noindex', iHtml.includes('name="robots" content="noindex, nofollow"') && iHome.includes('noindex, nofollow'));
-  expect('internal canonical links never point at the public site', !iHtml.includes('docs.example.com') && iHtml.includes('https://internal.example.com/internal/notes'), iHtml.match(/<link rel="canonical"[^>]*>/)?.[0] ?? '');
-  expect('robots.txt disallows everything', existsSync(join(iDir, 'robots.txt')) && readFileSync(join(iDir, 'robots.txt'), 'utf-8').includes('Disallow: /'));
+  expect('internal canonical links never point at the public site', !iHtml.includes('public-e2e.example.org') && iHtml.includes('https://internal.example.com/internal/notes'), iHtml.match(/<link rel="canonical"[^>]*>/)?.[0] ?? '');
+  const jsText = (dir) => {
+    const assets = join(dir, 'assets');
+    return existsSync(assets) ? readdirSync(assets).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(assets, f), 'utf-8')).join('\n') : '';
+  };
+  expect('the internal scripts never name the public address', !jsText(iDir).includes('public-e2e.example.org'));
+  expect('the public scripts never name the internal address', !jsText(join(root, 'docs-dist')).includes('internal.example.com'));
+    expect('robots.txt disallows everything', existsSync(join(iDir, 'robots.txt')) && readFileSync(join(iDir, 'robots.txt'), 'utf-8').includes('Disallow: /'));
   expect('no sitemap and no llms files in the internal build', !existsSync(join(iDir, 'sitemap.xml')) && !existsSync(join(iDir, 'llms.txt')) && !existsSync(join(iDir, 'llms-full.txt')));
   expect('the internal build writes nothing into the public output', !existsSync(join(root, 'docs-dist', 'internal')));
 
   writeFileSync(
     join(root, 'clearify.config.mjs'),
-    "export default { name: 'E2E', siteUrl: 'https://docs.example.com', internal: { outDir: './docs-dist/internal-copy' } };\n",
+    "export default { name: 'E2E', siteUrl: 'https://public-e2e.example.org', internal: { outDir: './docs-dist/internal-copy' } };\n",
   );
   const nested = run(['build', '--internal']);
   expect('an internal outDir inside the public outDir is refused', nested.code !== 0 && nested.out.includes('must not be, contain or sit inside outDir'), nested.out.slice(-800));

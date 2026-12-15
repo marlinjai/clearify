@@ -25,6 +25,9 @@ pnpm exec clearify build --internal   # public + draft sections -> docs-dist-int
 - Writes no `llms.txt` or `llms-full.txt` unless you set `internal.llmsTxt: true`: they list every page and are the easiest files to copy whole.
 - Uses `internal.siteUrl` for canonical links, never your public `siteUrl`.
 - Prints a reminder that the output must be served behind a sign-in.
+- Leaves out any of your `headTags` that name an address (a canonical link, `og:url`, a robots tag), and never puts the `internal` options into the public site's scripts.
+
+The config is shared with the public build, so it still needs a public `siteUrl` (or `generateLlmsTxt: false`).
 
 ```ts
 export default defineConfig({
@@ -41,7 +44,7 @@ export default defineConfig({
 });
 ```
 
-**Clearify adds no sign-in.** `noindex` keeps well-behaved search engines away; it does not stop anyone who knows the address. Who may read the site is decided by the host in front of it.
+**Clearify adds no sign-in.** `noindex` keeps well-behaved search engines away; it does not stop anyone who knows the address. And a crawler that obeys `robots.txt` never fetches a page, so it never sees that page's `noindex`: send `X-Robots-Tag: noindex` from the gate as well, as the example below does. Who may read the site is decided by the host in front of it.
 
 ## Putting it behind a sign-in
 
@@ -56,7 +59,7 @@ Pick the one that matches where you deploy and who your readers are. Whatever yo
 
 ### Example: a Cloudflare Pages Function calling your own login
 
-Deploy `docs-dist-internal/` to its own Pages project and add `functions/_middleware.ts` to it. A middleware runs before every file the project serves, on every address of the project, which a rule on the custom domain alone would not cover.
+Deploy `docs-dist-internal/` to its own Pages project and add `functions/_middleware.ts`. The `functions/` folder sits in the folder you run `wrangler pages deploy docs-dist-internal` from, never inside `docs-dist-internal/`: the next build empties that folder, and the site would then be served without the gate. A middleware runs before every file the project serves, on every address of the project, which a rule on the custom domain alone would not cover.
 
 ```ts
 // functions/_middleware.ts
@@ -67,7 +70,7 @@ export const onRequest: PagesFunction = async (ctx) => {
   try {
     const url = new URL(ctx.request.url);
     // Only the custom domain carries the session cookie.
-    if (url.origin !== SITE) return Response.redirect(`${SITE}${url.pathname}${url.search}`, 301);
+    if (url.origin !== SITE) return Response.redirect(`${SITE}${url.pathname}${url.search}`, 302);
 
     const verify = await fetch(`${LOGIN}/api/session`, {
       headers: { cookie: ctx.request.headers.get('cookie') ?? '' },
@@ -78,7 +81,7 @@ export const onRequest: PagesFunction = async (ctx) => {
     }
     if (!verify.ok) return new Response('Sign-in service unavailable, try again shortly', { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
     const session = (await verify.json()) as { canReadInternalDocs?: boolean };
-    if (!session.canReadInternalDocs) return new Response('No access to the internal docs', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    if (session.canReadInternalDocs !== true) return new Response('No access to the internal docs', { status: 403, headers: { 'Cache-Control': 'no-store' } });
 
     const res = await ctx.next();
     const out = new Response(res.body, res);
