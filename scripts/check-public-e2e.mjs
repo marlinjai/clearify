@@ -36,10 +36,12 @@ try {
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
-    "export default { name: 'E2E', siteUrl: 'https://public-e2e.example.org', internal: { siteUrl: 'https://internal.example.com' }, redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
+    "export default { name: 'E2E', favicon: './brand/tab.png', siteUrl: 'https://public-e2e.example.org', internal: { siteUrl: 'https://internal.example.com' }, redirects: [{ from: '/roadmap', to: '/' }, { from: '/old/*', to: '/guide', status: 302 }], sections: [" +
       "{ label: 'Docs', docsDir: './docs/public' }," +
       "{ label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true }] };\n",
   );
+  mkdirSync(join(root, 'brand'), { recursive: true });
+  writeFileSync(join(root, 'brand', 'tab.png'), Buffer.from('89504e470d0a1a0a', 'hex'));
   writeFileSync(join(root, 'both.txt'), 'client:zörblax\nclient:QUUXCORP\n');
   writeFileSync(join(root, 'draft-only.txt'), 'client:quuxcorp\n');
   writeFileSync(join(root, 'empty.txt'), '# nothing\n');
@@ -55,6 +57,12 @@ try {
 
   const build = run(['build']);
   expect('the site builds', build.code === 0, build.out.slice(-2000));
+
+  const homeHtml = readFileSync(join(root, 'docs-dist', 'index.html'), 'utf-8');
+  const fav = homeHtml.match(/<link rel="icon" type="image\/png" href="(\/_clearify\/favicon-[0-9a-f]{8}\.png)" \/>/)?.[1];
+  expect('the favicon option ships the file and replaces the default icon', !!fav && existsSync(join(root, 'docs-dist', fav)) && !homeHtml.includes('font-size=\'90\''), homeHtml.match(/<link rel="icon"[^>]*>/)?.[0]);
+  expect('a site in auto mode keeps its theme toggle', /Switch to (light|dark) mode/.test(homeHtml));
+  expect('404.html is in the output and passes as a public page', existsSync(join(root, 'docs-dist', '404.html')));
 
   let redirects = '';
   try { redirects = readFileSync(join(root, 'docs-dist', '_redirects'), 'utf-8'); } catch {}

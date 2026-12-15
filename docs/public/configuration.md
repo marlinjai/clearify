@@ -34,12 +34,13 @@ export default defineConfig({
 | `port` | `number` | `4747` | Dev server port |
 | `siteUrl` | `string` | - | Production URL for canonical links, sitemap, and OG tags |
 | `theme.primaryColor` | `string` (hex) | built-in indigo | Accent colour, for example `'#52FFA5'`. Links, the active section, gradients, highlights and focus rings follow it in light and dark mode. Text on a filled accent (buttons, the active section, step numbers) turns to a dark ink tinted with the colour when white would be hard to read. Only hex values are accepted (`#rgb` or `#rrggbb`). One colour serves both modes, so pick one that reads on a light and on a dark background. To set the variables yourself, target `html:root` and `html.dark` in your own CSS. Status colours (Active, Beta, Planned, Deprecated) and HTTP method badges keep their own colours. |
-| `theme.mode` | `'light' \| 'dark' \| 'auto'` | `'auto'` | Color scheme |
+| `theme.mode` | `'light' \| 'dark' \| 'auto'` | `'auto'` | Color scheme. The header shows the light and dark switch only in `auto`; a site set to `light` or `dark` stays in that mode. |
 | `navigation` | `NavigationItem[]` | `null` | Override auto-generated sidebar navigation |
 | `exclude` | `string[]` | `[]` | Glob patterns to exclude files from navigation and routing |
 | `mermaid.strategy` | `'client' \| 'build'` | `'client'` | Mermaid rendering strategy (see below) |
 | `links` | `Record<string, string>` | - | Links shown in header/footer (e.g. `{ github: 'https://...' }`) |
 | `logo` | `{ light?: string; dark?: string }` | - | Logo images for light and dark mode, as paths relative to the project root (`./assets/logo.svg`). The build copies each file into the output as `/_clearify/logo-<hash>.<ext>`, and a relative path to a missing file, or a path outside the project root, fails the build. An `https:` or `data:` URL is used as it is; a path starting with `/` that is not a file in the project is left for your host to serve. |
+| `favicon` | `string` | the logo | The browser tab icon: a path relative to the project root (copied into the build) or a URL. Without it the icon is `logo.dark`, else `logo.light`, else a built-in book icon. A path to a missing file fails the build. |
 | `customCss` | `string` | - | Path to a custom CSS file to load after built-in styles |
 | `headTags` | `string[]` | `[]` | Raw HTML strings injected into the `<head>` of every page (e.g. analytics scripts) |
 | `openapi` | `{ spec, basePath?, generatePages? }` | - | OpenAPI spec (JSON) and options for the generated API reference, served at `basePath` (default `/api`). A spec that is missing or invalid fails the build. Local `$ref`s are inlined; a schema that contains itself (a filter whose children are filters) is shown once, and where it repeats the reference names it instead of expanding it again. Hub projects can add more references, see [An API reference per project](#an-api-reference-per-project). |
@@ -312,7 +313,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `openapi` | `{ spec, basePath? }` | - | An OpenAPI spec in the project's docs folder, rendered as its API reference. `tab` placement with a `git` source only. See [An API reference per project](#an-api-reference-per-project). |
 | `repo` | `string` | - | GitHub repository URL shown as a link on the card |
 | `status` | `'active' \| 'beta' \| 'planned' \| 'deprecated'` | `'active'` | Project status badge |
-| `icon` | `string` | - | Emoji or icon character |
+| `icon` | `string` | - | An emoji, or a path to an image file relative to the hub root (`./assets/icons/shop.svg`) or a URL. A file is copied into the build like the logo and drawn at 20 pixels in the text colour, so a one-colour SVG follows light and dark mode. A missing file fails the build. In a scanned project's `hubProject.icon` the path is relative to that project. |
 | `tags` | `string[]` | - | Category tags shown on the card |
 | `group` | `string` | - | Group name for organizing projects in the hub grid |
 | `hubUrl` | `string` | - | URL of the parent hub site (enables sidebar backlink) |

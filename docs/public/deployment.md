@@ -28,7 +28,7 @@ pnpm exec clearify check --public --deny-file "$RUNNER_TEMP/deny.txt"
 
 It checks two things:
 
-1. **Every page comes from a public section.** Each `index.html` in the output must belong to a section without `draft: true`, to a root file the site opted into (`includeChangelog`, `includeRoadmap`), or to the API reference. A page from anywhere else fails the check, whatever put it there.
+1. **Every page comes from a public section.** Each `index.html` in the output must belong to a section without `draft: true`, to a root file the site opted into (`includeChangelog`, `includeRoadmap`), or to the API reference; the build's own `404.html` is allowed too. A page from anywhere else fails the check, whatever put it there.
 2. **No blocked term appears anywhere in the output** (with `--deny-file`). Every emitted file is scanned: pages, scripts, the search index, `sitemap.xml`, `llms.txt` and `llms-full.txt`, and the file names themselves. Use it for names that must never reach a public site: client and partner names, people's names and addresses, internal hostnames.
 
 The deny file holds one entry per line, with a category from `client`, `partner`, `operator`, `person`, `host` and `term`. A line without one of those prefixes is a plain term as a whole (category `term`), so a colon inside a name is fine. Lines starting with `#` are comments. A plain term also matches when it is wrapped onto the next line, or written with HTML entities or JSON escapes (`&amp;`, `\u00e9`).
@@ -170,6 +170,10 @@ Or add a `netlify.toml`:
 [build.environment]
   NODE_VERSION = "22"
 ```
+
+## Unknown addresses answer 404
+
+The build writes `404.html`: a "page not found" page with the site header, a search button, the pages whose addresses come closest, and a link home. It is kept out of search engines (`noindex`, no canonical address). Cloudflare Pages, Netlify, Vercel and GitHub Pages serve it with status 404 for any address that is not a page, so a mistyped or retired link no longer shows the home page. On your own server, point the not-found response at it, for example `error_page 404 /404.html;` in Nginx.
 
 ## Any Static Host
 

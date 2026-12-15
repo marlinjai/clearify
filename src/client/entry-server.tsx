@@ -7,6 +7,7 @@ import config from 'virtual:clearify/config';
 import sections from 'virtual:clearify/navigation';
 import { Layout } from '../theme/Layout.js';
 import { Head } from '../theme/Head.js';
+import { NotFound } from '../theme/NotFound.js';
 import { mdxComponents } from '../theme/MDXComponents.js';
 import { HeadProvider, type HeadData } from '../theme/HeadContext.js';
 import '../theme/styles/globals.css';
@@ -59,10 +60,16 @@ export async function render(url: string): Promise<{ html: string; head: HeadDat
               <Route
                 path={matchedRoute?.path ?? url}
                 element={
-                  <article>
-                    <Head title={fm.title} description={fm.description} url={url} />
-                    <Component />
-                  </article>
+                  matchedRoute ? (
+                    <article>
+                      <Head title={fm.title} description={fm.description} url={url} />
+                      <Component />
+                    </article>
+                  ) : (
+                    // No page at this address: the same not-found page the
+                    // browser shows, pre-rendered by the build as 404.html.
+                    <NotFound />
+                  )
                 }
               />
             </Routes>

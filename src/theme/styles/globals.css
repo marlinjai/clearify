@@ -380,3 +380,21 @@ a:hover {
   padding-left: 1.5rem !important;
   padding-right: 1.5rem !important;
 }
+
+/* Narrow screens: the header keeps every control in view. Search becomes an
+   icon that opens the same dialog, and the site name ends in an ellipsis. */
+@media (max-width: 640px) {
+  .clearify-header {
+    padding: 0 0.75rem !important;
+  }
+  .clearify-search-btn {
+    min-width: 0 !important;
+    width: 36px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  .clearify-search-label,
+  .clearify-search-kbd {
+    display: none !important;
+  }
+}

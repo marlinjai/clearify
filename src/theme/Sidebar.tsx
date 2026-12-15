@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import type { NavigationItem, SectionNavigation, HubProjectPartial } from '../types/index.js';
+import { usePageLocation } from './page-path.js';
+import routes from 'virtual:clearify/routes';
+import { matchPageRoute } from './route-match.js';
 
 interface SidebarProps {
   sections: SectionNavigation[];
@@ -110,14 +113,20 @@ function SectionSwitcher({
 }
 
 export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
-  const location = useLocation();
+  const location = usePageLocation();
   const navigate = useNavigate();
 
   const isSectionData = sections.length > 0 && sections[0]?.id != null && Array.isArray(sections[0]?.navigation);
   const legacyNavigation = !isSectionData ? (sections as unknown as NavigationItem[]) : null;
 
+  // On an address that is no page (404.html, pre-rendered once for every
+  // unknown address) the first render uses the default section, as the
+  // pre-rendered markup does; the effect below then picks the section the
+  // address lies in.
   const [selectedSectionId, setSelectedSectionId] = useState(() =>
-    isSectionData ? findActiveSection(location.pathname, sections) : ''
+    isSectionData
+      ? findActiveSection(matchPageRoute(routes, location.pathname) ? location.pathname : '', sections)
+      : ''
   );
 
   useEffect(() => {
@@ -439,7 +448,7 @@ interface NavItemProps {
 }
 
 function NavItem({ item, depth, onNavigate, expandedGroups, onToggleGroup, groupKeyPrefix }: NavItemProps) {
-  const location = useLocation();
+  const location = usePageLocation();
   const isActive = item.path === location.pathname;
 
   if (item.children) {

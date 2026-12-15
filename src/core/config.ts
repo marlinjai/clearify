@@ -174,6 +174,7 @@ const ClearifyConfigSchema = z.object({
       dark: z.string().optional(),
     })
     .optional(),
+  favicon: z.string().optional(),
   sections: z.array(SectionConfigSchema).optional(),
   navigation: z.array(NavigationItemSchema).nullable().default(null),
   exclude: z.array(z.string()).default([]),
@@ -208,6 +209,7 @@ export const ClearifyDataSchema = z.object({
       dark: z.string().optional(),
     })
     .optional(),
+  favicon: z.string().optional(),
   links: z.record(z.string(), z.string()).optional(),
   sections: z.array(SectionConfigSchema).optional(),
   hub: HubConfigSchema,
@@ -764,7 +766,9 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
           description: hp.description,
           repo: hp.repo,
           status: hp.status,
+          // An icon file is relative to the project and shipped from its folder.
           icon: hp.icon,
+          iconRoot: dirname(configPath),
           tags: hp.tags,
           group: hp.group,
           source: { kind: 'none' },

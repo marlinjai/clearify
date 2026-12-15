@@ -202,7 +202,8 @@ export function publicRoutes(
   userRoot: string,
 ): { routes: Set<string> } {
   const rootFiles = resolveRootFiles(config, userRoot);
-  const routes = new Set<string>(['/']);
+  // The build writes 404.html, the page a static host shows for an unknown address.
+  const routes = new Set<string>(['/', '/404.html']);
   for (const section of sections.filter((s) => !s.draft)) {
     for (const route of buildSectionData(section, rootFiles, config.navigation).routes) {
       routes.add(normalizeRoute(route.path));

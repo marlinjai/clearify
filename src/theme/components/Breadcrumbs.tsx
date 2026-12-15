@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import routes from 'virtual:clearify/routes';
 import sections from 'virtual:clearify/navigation';
 import { breadcrumbsFor } from '../breadcrumbs.js';
+import { matchPageRoute } from '../route-match.js';
 
 const titleByPath = new Map<string, string>(
   routes.filter((r) => r.frontmatter?.title).map((r) => [r.path, r.frontmatter.title as string]),
@@ -13,8 +14,10 @@ export function Breadcrumbs() {
   const location = useLocation();
   const pathname = location.pathname;
 
-  // Don't show breadcrumbs on the root page
+  // Don't show breadcrumbs on the root page, or on an address that is no
+  // page (the not-found page, also pre-rendered as 404.html)
   if (pathname === '/') return null;
+  if (!matchPageRoute(routes, pathname)) return null;
 
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length === 0) return null;

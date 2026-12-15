@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import routes from 'virtual:clearify/routes';
 
@@ -54,7 +54,13 @@ function formatTitle(route: { path: string; frontmatter?: { title?: string } }):
 
 export function NotFound() {
   const location = useLocation();
-  const suggestions = useMemo(() => findSimilarRoutes(location.pathname), [location.pathname]);
+  // The build pre-renders this page once as 404.html, served for every
+  // unknown address; the address and the suggestions appear after the page
+  // loads, so the pre-rendered markup matches the first render in the browser.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const pathname = mounted ? location.pathname : '';
+  const suggestions = useMemo(() => (pathname ? findSimilarRoutes(pathname) : []), [pathname]);
 
   return (
     <div
@@ -98,7 +104,7 @@ export function NotFound() {
           opacity: 0.7,
         }}
       >
-        {location.pathname}
+        {pathname || '\u00a0'}
       </p>
 
       {suggestions.length > 0 && (
@@ -203,8 +209,34 @@ export function NotFound() {
           marginBottom: '1.5rem',
         }}
       >
-        Try using the search to find what you are looking for.
+        Try the search to find what you are looking for.
       </p>
+
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event('clearify:open-search'))}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          padding: '0.625rem 1.25rem',
+          marginRight: '0.75rem',
+          marginBottom: '0.75rem',
+          borderRadius: 'var(--clearify-radius)',
+          border: '1px solid var(--clearify-border-strong)',
+          background: 'var(--clearify-bg-secondary)',
+          color: 'var(--clearify-text)',
+          fontWeight: 600,
+          fontSize: '0.875rem',
+          cursor: 'pointer',
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        Search the docs
+      </button>
 
       <Link
         to="/"

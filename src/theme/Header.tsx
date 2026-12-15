@@ -9,14 +9,17 @@ interface HeaderProps {
   name: string;
   links?: { github?: string; [key: string]: string | undefined };
   logo?: { light?: string; dark?: string };
+  /** The light and dark switch, shown only when the mode is `auto`. */
+  themeToggle?: boolean;
   onMenuToggle: () => void;
 }
 
-export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
+export function Header({ name, links, logo, themeToggle = true, onMenuToggle }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
 
   return (
     <header
+      className="clearify-header"
       style={{
         height: 'var(--clearify-header-height)',
         borderBottom: '1px solid var(--clearify-border)',
@@ -68,14 +71,18 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
           alignItems: 'center',
           gap: '0.5rem',
           whiteSpace: 'nowrap',
-          flexShrink: 0,
+          // The name gives way first on a narrow screen (an ellipsis), the
+          // controls on the right never do.
+          flexShrink: 1,
+          minWidth: 0,
         }}
+        className="clearify-brand"
       >
         {logo && (logo.light || logo.dark) ? (
           <img
             src={theme === 'dark' && logo.dark ? logo.dark : logo.light || logo.dark}
             alt={name}
-            style={{ maxHeight: 28, width: 'auto', display: 'block' }}
+            style={{ maxHeight: 28, width: 'auto', display: 'block', flexShrink: 0 }}
           />
         ) : (
           <span
@@ -90,15 +97,18 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
               color: 'var(--clearify-on-primary)',
               fontSize: '0.6875rem',
               fontWeight: 800,
+              flexShrink: 0,
             }}
           >
             {name.charAt(0).toUpperCase()}
           </span>
         )}
-        {name}
+        <span className="clearify-brand-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+          {name}
+        </span>
       </Link>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0, marginLeft: '0.75rem' }}>
         <Search />
 
         {links?.app && (
@@ -192,6 +202,7 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
           </Link>
         )}
 
+        {themeToggle && (
         <button
           onClick={toggleTheme}
           style={{
@@ -235,6 +246,7 @@ export function Header({ name, links, logo, onMenuToggle }: HeaderProps) {
             </svg>
           )}
         </button>
+        )}
       </div>
     </header>
   );

@@ -48,6 +48,10 @@ function getExcerpt(content: string, query: string): string {
 
 export function Search() {
   const [open, setOpen] = useState(false);
+  // The shortcut label depends on the platform, which the pre-rendered page
+  // cannot know; it switches after the first render so hydration matches.
+  const [isMac, setIsMac] = useState(false);
+  useEffect(() => setIsMac(/Mac|iPhone|iPad/.test(navigator.platform ?? '')), []);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -69,8 +73,14 @@ export function Search() {
         setOpen(false);
       }
     };
+    // Other parts of the page (the not-found page) open the dialog with this event.
+    const openSearch = () => setOpen(true);
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener('clearify:open-search', openSearch);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.removeEventListener('clearify:open-search', openSearch);
+    };
   }, []);
 
   useEffect(() => {
@@ -121,13 +131,15 @@ export function Search() {
           height: 36,
         }}
         className="clearify-search-btn"
+        aria-label="Search docs"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        Search docs...
+        <span className="clearify-search-label">Search docs...</span>
         <kbd
+          className="clearify-search-kbd"
           style={{
             marginLeft: 'auto',
             padding: '0.1rem 0.375rem',
@@ -140,7 +152,7 @@ export function Search() {
             lineHeight: 1.6,
           }}
         >
-          {navigator.platform?.includes('Mac') ? '\u2318K' : 'Ctrl+K'}
+          {isMac ? '\u2318K' : 'Ctrl+K'}
         </kbd>
 
         <style>{`

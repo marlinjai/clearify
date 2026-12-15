@@ -26,6 +26,7 @@ export function Layout({ config, sections, children }: LayoutProps) {
           name={config.name}
           links={config.links}
           logo={config.logo}
+          themeToggle={config.theme.mode === 'auto'}
           onMenuToggle={() => setSidebarOpen(!sidebarOpen)}
         />
         <div style={{ display: 'flex', flex: 1 }}>

@@ -88,7 +88,7 @@ try {
   };
 
   // The site options of the hub UI fixes ride along on the passing build.
-  const ledger = { name: 'Ledger', description: 'An invented app', group: 'Apps', source: { kind: 'none' }, placement: { kind: 'card', href: '#' } };
+  const ledger = { name: 'Ledger', description: 'An invented app', group: 'Apps', icon: 'assets/icons/ledger.svg', source: { kind: 'none' }, placement: { kind: 'card', href: '#' } };
   const shopInGroup = { ...shop, group: 'Libraries and tools' };
   const ok = hub(
     'ok',
@@ -100,6 +100,7 @@ try {
     },
     {
       'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
+      'assets/icons/ledger.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="ledger-icon"/>',
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n<ProjectGrid />\n',
       'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain.\n',
     },
@@ -124,6 +125,17 @@ try {
   const logoSrc = home.match(/<img src="(\/_clearify\/logo-[0-9a-f]{8}\.svg)"/)?.[1];
   expect('the logo is referenced at its shipped path', !!logoSrc, home.match(/<img[^>]*>/)?.[0]);
   expect('the logo file is in the output', !!logoSrc && readFileSync(join(out, logoSrc), 'utf-8').includes('example-mark'));
+  // Site chrome: favicon from the logo, no theme toggle in a fixed mode, SVG project icons, 404.html.
+  const favicon = home.match(/<link rel="icon"[^>]*>/g) ?? [];
+  expect('React resource hints sit in the head, not inside the page root', !/<div id="root"[^>]*><link/.test(home) && home.includes(`<link rel="preload" as="image" href="${logoSrc}"/>`));
+  expect('the favicon defaults to the logo', favicon.length === 1 && favicon[0] === `<link rel="icon" type="image/svg+xml" href="${logoSrc}" />`, favicon.join(' '));
+  expect('a dark-only site shows no theme toggle', !home.includes('Switch to light mode') && !home.includes('Switch to dark mode'));
+  const iconSrc = home.match(/mask-image:\s*url\(&quot;(\/_clearify\/icon-[0-9a-f]{8}\.svg)&quot;\)/)?.[1];
+  expect('an SVG project icon is drawn as a mask at its shipped path', !!iconSrc, home.match(/data-clearify-icon[^>]*>/)?.[0]);
+  expect('the project icon file is in the output', !!iconSrc && readFileSync(join(out, iconSrc), 'utf-8').includes('ledger-icon'));
+  const notFound = existsSync(join(out, '404.html')) ? readFileSync(join(out, '404.html'), 'utf-8') : '';
+  expect('the build writes 404.html with the site chrome', notFound.includes('This page could not be found.') && notFound.includes('Search the docs') && notFound.includes('clearify-header'));
+  expect('404.html is titled, kept out of search engines and has no canonical address', notFound.includes('<title>Page not found | Example Hub</title>') && notFound.includes('<meta name="robots" content="noindex" />') && !notFound.includes('rel="canonical"') && !notFound.includes('og:url'));
   expect('project groups follow hub.groups', home.indexOf('>Apps<') > -1 && home.indexOf('>Apps<') < home.indexOf('>Libraries and tools<'));
   const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
   expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));

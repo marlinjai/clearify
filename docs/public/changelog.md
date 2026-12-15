@@ -12,11 +12,24 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.10 (2026-12-15)
+
+- **Unknown addresses answer 404.** The build writes `404.html`, a not-found page with search and a link home, which static hosts serve with status 404 instead of showing the home page. See [Deployment](./deployment.md#unknown-addresses-answer-404).
+- **Project icons can be SVG files.** A hub project's `icon` (and `hubProject.icon`) accepts a path to an image file. It is shipped with the build and drawn in the text colour, so it follows light and dark mode.
+- **The favicon is your logo.** New option `favicon`; without it the browser tab shows `logo.dark`, else `logo.light`, instead of a book emoji.
+- **No theme switch on a fixed theme.** A site with `theme.mode` set to `light` or `dark` no longer shows the light and dark switch.
+- **The header fits narrow screens.** Below 640 pixels the search box becomes an icon that opens the same search dialog, and a long site name ends in an ellipsis; nothing overflows on a phone.
+- **Pre-rendered pages hydrate as they are.** The browser loaded each page's content only after its first render, so React found the page different from the pre-rendered markup and redrew all of it. The page content now loads first, and the sidebar marks the current page also at an address ending in a slash.
+
+## 2.9 (2026-12-15)
+
+- **A module config without a docs folder no longer fails a hub.** 2.7.1 read a config that sets neither `docsDir` nor `sections` as `./docs` and refused it beside `source.path`. Such a config now gets `source.path`, as a repository without a config does.
+- **New: `CLEARIFY_HUB_CACHE_DIR`** overrides `hub.cacheDir`, so a build can clone hub sources into a folder of its own. See [Configuration](./configuration.md).
+
 ## 2.8 (2026-12-15)
 
 - **2.8.1: fixes 2.8.0, which could not build any site.** Two files the theme imports were left out of the npm package, so every build failed with `Could not resolve "../../core/theme-css.js"`. Upgrade from 2.8.0 directly; nothing else changes.
-- **2.8.2: a module config without a docs folder no longer fails a hub.** 2.7.1 read a config that sets neither `docsDir` nor `sections` as `./docs` and refused it beside `source.path`. Such a config now gets `source.path`, as a repository without a config does.
-- **API references with recursive schemas build.** A schema that refers to itself, directly or through others, failed the whole build with "Converting circular structure to JSON". The reference now shows it once and names it where it repeats.
+- **2.8.2: API references with recursive schemas build.** A schema that refers to itself, directly or through others, failed the whole build with "Converting circular structure to JSON". The reference now shows it once and names it where it repeats.
 - **`theme.primaryColor` now colours the site.** Before, it was accepted and never applied: every site was indigo. Links, the active section, gradients, highlights, info callouts and badges now follow it in light and dark mode, and text on a filled accent turns dark when white would be hard to read. See [Configuration](./configuration.md#options).
 - **Logo files are shipped with the build.** `logo.light` and `logo.dark` files are copied into the output, so the header no longer points at a file the deploy does not have.
 - **Heading anchors work everywhere.** Headings get their ids at build time (GitHub's rule), so `#anchor` links work in pre-rendered pages and after navigating between pages. See [Heading anchors](./configuration.md#heading-anchors).
