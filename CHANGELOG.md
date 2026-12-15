@@ -1,3 +1,10 @@
+## [2.8.1](https://github.com/marlinjai/clearify/compare/v2.8.0...v2.8.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **package:** ship the core files the theme imports (2.8.0 cannot build sites) ([#29](https://github.com/marlinjai/clearify/issues/29)) ([4767922](https://github.com/marlinjai/clearify/commit/4767922af18c218c0d3fe06403eb50a13948b36f))
+
 # [2.8.0](https://github.com/marlinjai/clearify/compare/v2.7.1...v2.8.0) (2026-12-15)
 
 
