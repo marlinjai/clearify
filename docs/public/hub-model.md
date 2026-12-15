@@ -32,7 +32,7 @@ They are orthogonal: you can clone a repo for its docs (source: git) but present
 | `source.kind` | Behavior |
 |---------------|----------|
 | `none` | No content pulled. Use with `placement: card` for pure external links. |
-| `git` | Sparse-clone a repo subdirectory. Fields: `repo` (required), `ref` (default `main`), `path` (default `docs/public`), `sparse` (default `true` when `path` is set). |
+| `git` | Sparse-clone a repo subdirectory. Fields: `repo` (required), `ref` (default `main`), `path` (the folder to check out, usually `docs/public`; without it the whole repository is cloned), `sparse` (default `true` when `path` is set). Required by default for `tab` and `nested` placements: see [Required sources](./configuration.md#required-sources). |
 | `url` | Reserved for future remote-docs fetch. Typed but rejected at runtime. |
 | `inline` | Reserved for future inline markdown. Typed but rejected at runtime. |
 
@@ -41,7 +41,7 @@ They are orthogonal: you can clone a repo for its docs (source: git) but present
 | `placement.kind` | Behavior |
 |------------------|----------|
 | `card` | Grid entry only, clicking the card links to `placement.href` (external URL). No new tab. |
-| `tab` | Full tab in the hub nav, rendering the cloned sections. Optional `placement.sections` narrows which sections to import (`all`, `public`, or an explicit list). |
+| `tab` | Full tab in the hub nav, rendering the cloned sections. Optional `placement.sections` narrows which sections to import (`all`, `public`, or an explicit list); optional `placement.basePath` fixes its URL ([Choosing a tab's URL](./configuration.md#choosing-a-tabs-url)); the project's `openapi` adds an API reference ([An API reference per project](./configuration.md#an-api-reference-per-project)). |
 | `nested` | Folded into an existing hub section as a subfolder. Requires `placement.into` (the target section's label). Optional `placement.docsPath` (subdir in the cloned repo) and `placement.group` (subfolder name). |
 
 ### Common combinations
@@ -51,11 +51,11 @@ They are orthogonal: you can clone a repo for its docs (source: git) but present
 | External docs site, just a card link | `none` | `card` |
 | First-party project, full structure preserved as a tab | `git` | `tab` |
 | Many small projects aggregated into one section | `git` | `nested` |
-| Standalone product: cloned for search, card links out | `git` | `card` |
+| Standalone product: card links out (the `git` source is not cloned today) | `git` | `card` |
 
 ### Examples
 
-Standalone product cloned for search, card linking to external docs:
+Card linking to external docs (the build does not clone a card's `git` source today):
 
 ```typescript
 {
@@ -88,9 +88,12 @@ First-party project rendered as a hub tab:
     ref: 'main',
     path: 'docs/public',
   },
-  placement: { kind: 'tab', sections: 'public' },
+  placement: { kind: 'tab', sections: 'public', basePath: '/storage' },
+  openapi: { spec: 'openapi.json' },
 }
 ```
+
+Its pages are served under `/storage` and the spec at `docs/public/openapi.json` in its repository becomes the reference at `/storage/api`.
 
 Nested under an existing section:
 
@@ -370,23 +373,24 @@ Walk the pipeline from the bottom up:
 
 2. **Did the hub receive it?** Open the hub repo's Actions tab. Look for a `Deploy Docs` run triggered by `repository_dispatch` right after your sub-repo's dispatch. If nothing shows up, the token is probably invalid (the dispatch API returned 401 silently as far as the sub-repo's curl is concerned, but the run shows green unless you add `--fail-with-body` to the curl).
 
-3. **Did the hub build succeed?** If the `Deploy Docs` run failed, check the step logs. Clone failures for a specific embed are caught in `scanHubProjects` and logged as warnings, so the build won't abort: instead, that project's docs silently go missing from the output.
+3. **Did the hub build succeed?** If the `Deploy Docs` run failed, check the step logs: a tab or nested project that cannot be cloned, or whose docs folder is missing or empty, fails the build with `Hub tab "<name>": <cause>`. Only a project marked `required: false` is left out with a warning instead.
 
 4. **Check secret existence.** Go to the sub-repo's Settings: Secrets and variables: Actions. `HUB_DISPATCH_TOKEN` should be listed. If not, you forgot step 3 in the onboarding checklist (add the repo to `local.hub_repos` and apply).
 
-### "Hub build fails silently for one project"
+### "Hub build fails for one project"
 
-When `scanHubProjects` hits an error cloning a git-source entry, it logs a warning and continues. Look for lines like:
+A tab or nested project with a `git` source is required by default, so a problem with it stops the build with a line like:
 
 ```
-Hub tab "storage-brain" failed: Failed to clone remote repo ...
+Build failed: Hub tab "Storage Brain": Failed to clone remote repo ... Fix the source, or set "required": false on this hub project to build without it.
 ```
 
 Common causes:
 
 - **Ref doesn't exist.** Test with `git ls-remote <repo> <ref>` locally. If that returns empty, the branch, tag, or SHA in the registry is stale.
 - **Private repo, no auth.** The build environment needs credentials. For public repos, this doesn't apply. For private ones, the hub workflow needs a deploy key or GitHub App token.
-- **Path doesn't exist in the repo.** Sparse checkout silently produces an empty directory if `path` points nowhere. Check that the sub-repo actually has `docs/public/` (or whatever path is set).
+- **Path doesn't exist in the repo.** The message says `docs folder "..." is not in the clone`. Check that the sub-repo actually has `docs/public/` (or whatever `path` is set), and that every public section of its config lies inside that path.
+- **No pages.** `has no .md or .mdx pages`: the folder exists but is empty, or holds only other files.
 
 ### "Stale docs after push"
 

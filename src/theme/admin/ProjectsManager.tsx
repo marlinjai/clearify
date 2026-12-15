@@ -40,6 +40,12 @@ interface DraftProject {
   placementKind: HubProjectPlacement['kind'];
   cardHref: string;
   tabSections: 'all' | 'public';
+  /** A list of section labels from the config file, kept as is (the form offers only all or public). */
+  tabSectionList?: string[];
+  tabBasePath: string;
+  openapiSpec: string;
+  openapiBasePath: string;
+  required: boolean;
   nestedInto: string;
   nestedDocsPath: string;
   nestedGroup: string;
@@ -63,6 +69,10 @@ function emptyDraft(): DraftProject {
     placementKind: 'card',
     cardHref: '',
     tabSections: 'public',
+    tabBasePath: '',
+    openapiSpec: '',
+    openapiBasePath: '',
+    required: true,
     nestedInto: '',
     nestedDocsPath: 'docs',
     nestedGroup: '',
@@ -96,11 +106,16 @@ function projectToDraft(p: HubProject): DraftProject {
   } else if (p.placement.kind === 'tab') {
     const s = p.placement.sections;
     d.tabSections = s === 'all' ? 'all' : 'public';
+    if (Array.isArray(s)) d.tabSectionList = [...s];
+    d.tabBasePath = p.placement.basePath ?? '';
   } else if (p.placement.kind === 'nested') {
     d.nestedInto = p.placement.into;
     d.nestedDocsPath = p.placement.docsPath ?? 'docs';
     d.nestedGroup = p.placement.group ?? '';
   }
+  d.required = p.required !== false;
+  d.openapiSpec = p.openapi?.spec ?? '';
+  d.openapiBasePath = p.openapi?.basePath ?? '';
   return d;
 }
 
@@ -125,7 +140,9 @@ function draftToProject(d: DraftProject): HubProject {
   let placement: HubProjectPlacement;
   if (d.placementKind === 'tab') {
     const t: Extract<HubProjectPlacement, { kind: 'tab' }> = { kind: 'tab' };
-    if (d.tabSections && d.tabSections !== 'public') t.sections = d.tabSections;
+    if (d.tabSectionList) t.sections = d.tabSectionList;
+    else if (d.tabSections && d.tabSections !== 'public') t.sections = d.tabSections;
+    if (d.tabBasePath.trim()) t.basePath = d.tabBasePath.trim();
     placement = t;
   } else if (d.placementKind === 'nested') {
     const n: Extract<HubProjectPlacement, { kind: 'nested' }> = {
@@ -150,6 +167,11 @@ function draftToProject(d: DraftProject): HubProject {
   if (d.group) project.group = d.group;
   if (d.tags && d.tags.length > 0) project.tags = d.tags;
   if (d.repo) project.repo = d.repo;
+  if (d.sourceKind === 'git' && !d.required) project.required = false;
+  if (d.sourceKind === 'git' && d.placementKind === 'tab' && d.openapiSpec.trim()) {
+    project.openapi = { spec: d.openapiSpec.trim() };
+    if (d.openapiBasePath.trim()) project.openapi.basePath = d.openapiBasePath.trim();
+  }
   return project;
 }
 
@@ -285,6 +307,10 @@ function ProjectForm({
               <input style={inputStyle} value={draft.gitPath} onChange={(e) => set('gitPath', e.target.value)} placeholder="docs/public" />
             </div>
           </div>
+          <label style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 400 }}>
+            <input type="checkbox" checked={draft.required} onChange={(e) => set('required', e.target.checked)} />
+            Required: fail the build when this source cannot be cloned or has no pages
+          </label>
         </>
       )}
 
@@ -296,13 +322,37 @@ function ProjectForm({
       )}
 
       {draft.placementKind === 'tab' && (
-        <div>
-          <label style={labelStyle}>Tab sections</label>
-          <select style={inputStyle} value={draft.tabSections} onChange={(e) => set('tabSections', e.target.value as 'all' | 'public')}>
-            <option value="public">public (non-draft)</option>
-            <option value="all">all</option>
-          </select>
-        </div>
+        <>
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>Tab sections</label>
+              {draft.tabSectionList ? (
+                <input style={inputStyle} value={draft.tabSectionList.join(', ')} readOnly title="Set in the config file" />
+              ) : (
+                <select style={inputStyle} value={draft.tabSections} onChange={(e) => set('tabSections', e.target.value as 'all' | 'public')}>
+                  <option value="public">public (non-draft)</option>
+                  <option value="all">all</option>
+                </select>
+              )}
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>Base path (optional)</label>
+              <input style={inputStyle} value={draft.tabBasePath} onChange={(e) => set('tabBasePath', e.target.value)} placeholder="/storage" />
+            </div>
+          </div>
+          {draft.sourceKind === 'git' && (
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <div style={{ flex: 1 }}>
+                <label style={labelStyle}>OpenAPI spec (in docs folder, optional)</label>
+                <input style={inputStyle} value={draft.openapiSpec} onChange={(e) => set('openapiSpec', e.target.value)} placeholder="openapi.json" />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={labelStyle}>API base path (optional)</label>
+                <input style={inputStyle} value={draft.openapiBasePath} onChange={(e) => set('openapiBasePath', e.target.value)} placeholder="tab base path + /api" />
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {draft.placementKind === 'nested' && (

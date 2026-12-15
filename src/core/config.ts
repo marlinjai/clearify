@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { resolve, basename, dirname } from 'path';
+import { resolve, basename, dirname, sep } from 'path';
 import { pathToFileURL } from 'url';
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, symlinkSync, readdirSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
-import type { ClearifyConfig, ClearifyDataConfig, HubProject, ResolvedSection, SectionConfig } from '../types/index.js';
+import type { ClearifyConfig, ClearifyDataConfig, HubProject, ResolvedApiSpec, ResolvedSection, SectionConfig } from '../types/index.js';
 import { resolveRemoteSections } from './remote.js';
 
 const NavigationItemSchema: z.ZodType<any> = z.lazy(() =>
@@ -76,6 +76,17 @@ const HubProjectSourceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('inline'), markdown: z.string() }),
 ]);
 
+/**
+ * A URL prefix a hub chooses for a project: "/" followed by one or more
+ * segments of letters, digits, ".", "_" or "-", without a trailing slash.
+ */
+export const HubBasePathSchema = z
+  .string()
+  .regex(
+    /^(\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/,
+    'a hub base path must start with "/" and hold one or more segments of letters, digits, ".", "_" or "-", without a trailing "/" (for example "/storage")',
+  );
+
 const HubProjectPlacementSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('card'), href: z.string() }),
   z.object({
@@ -83,6 +94,7 @@ const HubProjectPlacementSchema = z.discriminatedUnion('kind', [
     sections: z
       .union([z.literal('all'), z.literal('public'), z.array(z.string())])
       .optional(),
+    basePath: HubBasePathSchema.optional(),
   }),
   z.object({
     kind: z.literal('nested'),
@@ -102,6 +114,13 @@ const HubProjectSchema = z.object({
   group: z.string().optional(),
   source: HubProjectSourceSchema,
   placement: HubProjectPlacementSchema,
+  required: z.boolean().optional(),
+  openapi: z
+    .object({
+      spec: z.string().min(1),
+      basePath: HubBasePathSchema.optional(),
+    })
+    .optional(),
 });
 
 const HubProjectPartialSchema = z.object({
@@ -314,16 +333,19 @@ async function loadTsConfig(configPath: string): Promise<Partial<ClearifyConfig>
   }
 }
 
-export async function loadUserConfig(root: string): Promise<Partial<ClearifyConfig>> {
-  const configFiles = [
-    'clearify.config.ts',
-    'clearify.config.js',
-    'clearify.config.mjs',
-  ];
+const CONFIG_FILES = ['clearify.config.ts', 'clearify.config.js', 'clearify.config.mjs'];
 
+/**
+ * Load `clearify.config.*` merged with `clearify.data.json`. A config file
+ * that fails to load is skipped (defaults apply) unless `throwOnError` is set.
+ */
+export async function loadUserConfig(
+  root: string,
+  options: { throwOnError?: boolean } = {},
+): Promise<Partial<ClearifyConfig>> {
   let tsConfig: Partial<ClearifyConfig> = {};
 
-  for (const file of configFiles) {
+  for (const file of CONFIG_FILES) {
     const configPath = resolve(root, file);
     if (existsSync(configPath)) {
       try {
@@ -334,8 +356,9 @@ export async function loadUserConfig(root: string): Promise<Partial<ClearifyConf
           tsConfig = mod.default ?? mod;
         }
         break;
-      } catch {
-        // Config file exists but failed to load — will use defaults
+      } catch (err) {
+        if (options.throwOnError) throw err;
+        // Config file exists but failed to load: defaults apply
       }
     }
   }
@@ -495,6 +518,124 @@ function isReservedSource(source: HubProject['source']): boolean {
   return source.kind === 'url' || source.kind === 'inline';
 }
 
+/** Number of `.md` and `.mdx` files under a folder (node_modules and dot folders skipped). */
+function countPages(dir: string): number {
+  let count = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) count += countPages(full);
+    else if (/\.mdx?$/i.test(entry.name)) count++;
+  }
+  return count;
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A hub project's source could not be used. Thrown for a required project
+ * (the default); for `required: false` the scan prints it and goes on.
+ */
+export class HubSourceError extends Error {}
+
+function reportHubFailure(project: HubProject, what: string, message: string): void {
+  if (project.required === false) {
+    console.warn(`  ⚠ Hub ${what} "${project.name}" left out (required: false): ${message}`);
+    return;
+  }
+  throw new HubSourceError(
+    `Hub ${what} "${project.name}": ${message}. ` +
+      `Fix the source, or set "required": false on this hub project to build without it.`,
+  );
+}
+
+/** Base path of host section `i`, computed the way `resolveSections` does. */
+function sectionBasePath(s: SectionConfig, i: number): string {
+  return s.basePath ?? (i === 0 ? '/' : '/' + slugify(s.label));
+}
+
+/**
+ * Every section and API reference must have its own base path, and no API
+ * reference may sit inside another one (its catch-all route would hide it).
+ */
+function assertUniqueBasePaths(
+  sections: { basePath: string; owner: string }[],
+  apiSpecs: { basePath: string; owner: string }[],
+): void {
+  const seen = new Map<string, string>();
+  for (const entry of [...sections, ...apiSpecs]) {
+    const other = seen.get(entry.basePath);
+    if (other) {
+      throw new Error(
+        `Base path "${entry.basePath}" is used twice: by ${other} and by ${entry.owner}. ` +
+          'Give one of them another base path (for a hub tab: placement.basePath; for an API reference: openapi.basePath).',
+      );
+    }
+    seen.set(entry.basePath, entry.owner);
+  }
+  for (const api of apiSpecs) {
+    for (const other of apiSpecs) {
+      if (other !== api && other.basePath.startsWith(api.basePath + '/')) {
+        throw new Error(
+          `The API reference of ${other.owner} at "${other.basePath}" lies inside the one of ${api.owner} at "${api.basePath}", which would hide it. Move one of them.`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Every API reference the site renders: the site's own `openapi` (when it
+ * generates pages) followed by those of hub projects (after `scanHubProjects`).
+ */
+export function resolveApiSpecs(config: ClearifyConfig, root: string): ResolvedApiSpec[] {
+  const specs: ResolvedApiSpec[] = [];
+  if (config.openapi?.spec && config.openapi.generatePages !== false) {
+    specs.push({
+      id: 'api',
+      label: 'API Reference',
+      specPath: resolve(root, config.openapi.spec),
+      basePath: config.openapi.basePath ?? '/api',
+      owner: 'openapi.spec',
+    });
+  }
+  return [...specs, ...(config.hubApiSpecs ?? [])];
+}
+
+/**
+ * Read a declared OpenAPI spec (JSON) and dereference its `$ref`s. Throws with
+ * the owner named when the file is missing, is YAML, or is not a valid spec:
+ * a declared reference never disappears silently.
+ */
+export async function loadApiSpec(spec: Pick<ResolvedApiSpec, 'specPath' | 'owner'>): Promise<Record<string, any>> {
+  const where = `OpenAPI spec of ${spec.owner} (${spec.specPath})`;
+  if (!existsSync(spec.specPath)) throw new Error(`${where} not found.`);
+  const content = readFileSync(spec.specPath, 'utf-8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch (err) {
+    const hint = /\.ya?ml$/i.test(spec.specPath) ? ' Clearify reads JSON specs only: convert the YAML file to JSON.' : '';
+    throw new Error(`${where} is not valid JSON: ${err instanceof Error ? err.message : err}.${hint}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || typeof (parsed as any).paths !== 'object' || (parsed as any).paths === null) {
+    throw new Error(`${where} has no "paths" object, so it is not an OpenAPI document.`);
+  }
+  const { dereference } = await import('@scalar/openapi-parser');
+  const { schema, errors } = await dereference(parsed as Record<string, any>);
+  if (!schema || (errors && errors.length > 0)) {
+    const first = errors?.[0]?.message ?? 'unknown error';
+    throw new Error(`${where} could not be dereferenced: ${first}.`);
+  }
+  return schema as Record<string, any>;
+}
+
 export async function scanHubProjects(config: ClearifyConfig, root: string): Promise<ClearifyConfig> {
   const hasGitTabOrNested =
     config.hub?.projects?.some(
@@ -546,133 +687,192 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     ...(config.hub?.projects ?? []),
   ];
 
-  // Reject reserved source kinds at build time with a clear error.
   for (const project of merged) {
+    // Reject reserved source kinds at build time with a clear error.
     if (isReservedSource(project.source)) {
       throw new Error(
         `Hub project "${project.name}": source.kind "${project.source.kind}" is reserved and not implemented. ` +
           `Use source.kind "none" or "git".`,
       );
     }
+    if (project.openapi && (project.source.kind !== 'git' || project.placement.kind !== 'tab')) {
+      throw new Error(
+        `Hub project "${project.name}": openapi needs source.kind "git" and placement.kind "tab", ` +
+          `because the spec is read from the cloned docs folder and served under the tab.`,
+      );
+    }
   }
 
-  // Process tab-placement projects with git source: clone their repos, read
-  // their configs, and inject their sections into the host config's sections
-  // array.
-  const embedSections: SectionConfig[] = [];
+  const cacheDir = config.hub?.cacheDir
+    ? resolve(root, config.hub.cacheDir)
+    : resolve(root, 'node_modules/.cache/clearify-remote');
+  const { resolveRemoteSource } = await import('./remote.js');
+
+  // Tab placements with a git source: clone the repo, read its config, and add
+  // its sections to the host's sections.
+  const embedSections: { section: SectionConfig; owner: string }[] = [];
+  const hubApiSpecs: ResolvedApiSpec[] = [];
   for (const project of merged) {
     if (project.source.kind !== 'git' || project.placement.kind !== 'tab') continue;
+    const placement = project.placement;
+    const { kind: _kind, ...gitSource } = project.source;
 
-    const cacheDir = config.hub?.cacheDir
-      ? resolve(root, config.hub.cacheDir)
-      : resolve(root, 'node_modules/.cache/clearify-remote');
-
+    let localPath: string;
     try {
-      const { resolveRemoteSource } = await import('./remote.js');
-      const { kind: _kind, ...gitSource } = project.source;
-      const { localPath } = await resolveRemoteSource(gitSource, cacheDir);
+      ({ localPath } = await resolveRemoteSource(gitSource, cacheDir));
+    } catch (err) {
+      reportHubFailure(project, 'tab', err instanceof Error ? err.message : String(err));
+      continue;
+    }
 
-      // Read the remote project's clearify config to discover its sections
-      const remoteConfig = await loadUserConfig(localPath);
-      const remoteSections = remoteConfig.sections ?? [
-        { label: remoteConfig.name ?? project.name, docsDir: remoteConfig.docsDir ?? './docs' },
+    // Read the project's own clearify config to discover its sections. A sparse
+    // clone holds only the root files and the docs folder, so a config that
+    // imports from elsewhere in its repo cannot load: then the docs folder is
+    // the one section, and the scan says so.
+    let remoteConfig: Partial<ClearifyConfig> = {};
+    const hasConfigFile = CONFIG_FILES.some((f) => existsSync(resolve(localPath, f)));
+    let remoteSections: SectionConfig[];
+    try {
+      remoteConfig = hasConfigFile ? await loadUserConfig(localPath, { throwOnError: true }) : {};
+      remoteSections = remoteConfig.sections ?? [
+        { label: remoteConfig.name ?? project.name, docsDir: remoteConfig.docsDir ?? (hasConfigFile ? './docs' : gitSource.path ?? './docs') },
       ];
+    } catch (err) {
+      const fallback = gitSource.path ?? './docs';
+      console.warn(
+        `  ⚠ Hub tab "${project.name}": its clearify config could not be loaded (${err instanceof Error ? err.message.split('\n')[0] : err}); ` +
+          `using "${fallback}" as its only section.`,
+      );
+      remoteSections = [{ label: project.name, docsDir: fallback }];
+    }
 
-      // Filter sections based on placement.sections
-      const filter = project.placement.sections ?? 'public';
-      const filtered = remoteSections.filter((s) => {
+    // Filter sections based on placement.sections, keeping each one's index
+    // in the project's own list (its first section is its home page).
+    const filter = placement.sections ?? 'public';
+    const filtered = remoteSections
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => {
         if (filter === 'all') return true;
         if (filter === 'public') return !s.draft;
         if (Array.isArray(filter)) return filter.includes(s.label);
         return true;
       });
 
-      for (const s of filtered) {
-        const docsDir = s.docsDir.startsWith('/') ? s.docsDir : resolve(localPath, s.docsDir);
-        const label = s.label === 'Documentation' ? project.name : s.label;
-        const id = slugify(label);
-        embedSections.push({
-          label,
-          docsDir,
-          basePath: s.basePath ?? '/' + id,
-          draft: s.draft,
-          sitemap: s.sitemap,
-          exclude: s.exclude,
-        });
-      }
-
-      console.log(`  Hub tab "${project.name}": ${filtered.length} sections pulled`);
-    } catch (err) {
-      console.warn(
-        `  Hub tab "${project.name}" failed:`,
-        err instanceof Error ? err.message : err,
+    if (filtered.length === 0) {
+      reportHubFailure(
+        project,
+        'tab',
+        `no section to show (placement.sections is ${JSON.stringify(filter)}; the project has ${remoteSections.map((s) => `"${s.label}"${s.draft ? ' (draft)' : ''}`).join(', ') || 'none'})`,
       );
+      continue;
     }
+
+    const pulled: SectionConfig[] = [];
+    let problem: string | undefined;
+    for (const { s, i } of filtered) {
+      const docsDir = s.docsDir.startsWith('/') ? s.docsDir : resolve(localPath, s.docsDir);
+      if (!isDirectory(docsDir)) {
+        problem = `docs folder "${s.docsDir}" of section "${s.label}" is not in the clone of ${gitSource.repo} (ref ${gitSource.ref ?? 'main'}, path ${gitSource.path ?? 'whole repository'})`;
+        break;
+      }
+      if (countPages(docsDir) === 0) {
+        problem = `docs folder "${s.docsDir}" of section "${s.label}" has no .md or .mdx pages`;
+        break;
+      }
+      const label = s.label === 'Documentation' ? project.name : s.label;
+      let basePath: string;
+      if (placement.basePath) {
+        const own = s.basePath ?? (i === 0 ? '/' : '/' + slugify(label));
+        basePath = own === '/' ? placement.basePath : placement.basePath + own;
+      } else {
+        basePath = s.basePath ?? '/' + slugify(label);
+      }
+      pulled.push({ label, docsDir, basePath, draft: s.draft, sitemap: s.sitemap, exclude: s.exclude });
+    }
+    if (problem) {
+      reportHubFailure(project, 'tab', problem);
+      continue;
+    }
+
+    if (project.openapi) {
+      const docsRoot = resolve(localPath, gitSource.path ?? '.');
+      const specPath = resolve(docsRoot, project.openapi.spec);
+      if (specPath !== localPath && !specPath.startsWith(localPath + sep)) {
+        reportHubFailure(project, 'tab', `openapi.spec "${project.openapi.spec}" points outside the cloned repository`);
+        continue;
+      }
+      if (!existsSync(specPath)) {
+        reportHubFailure(project, 'tab', `openapi.spec "${project.openapi.spec}" is not in the cloned docs folder "${gitSource.path ?? '.'}"`);
+        continue;
+      }
+      const tabBase = pulled[0].basePath!;
+      hubApiSpecs.push({
+        id: `${slugify(project.name)}-api`,
+        label: `${project.name} API`,
+        specPath,
+        basePath: project.openapi.basePath ?? (tabBase === '/' ? '/api' : `${tabBase}/api`),
+        owner: `hub project "${project.name}"`,
+      });
+    }
+
+    for (const section of pulled) embedSections.push({ section, owner: `hub project "${project.name}"` });
+    console.log(`  Hub tab "${project.name}": ${pulled.length} section(s) pulled at ${pulled.map((s) => s.basePath).join(', ')}`);
   }
 
   // Process nested-placement projects with git source: clone their repos,
   // then overlay their docs into the target section's docsDir via a staging
   // directory. Group injections by target section label.
   const injectionsBySection = new Map<string, Map<string, string>>();
+  const hostLabels = new Set((config.sections ?? []).map((s) => s.label));
 
   for (const project of merged) {
     if (project.source.kind !== 'git' || project.placement.kind !== 'nested') continue;
+    const placement = project.placement;
+    const { kind: _kind, ...gitSource } = project.source;
 
-    const cacheDir = config.hub?.cacheDir
-      ? resolve(root, config.hub.cacheDir)
-      : resolve(root, 'node_modules/.cache/clearify-remote');
-
-    try {
-      const { resolveRemoteSource } = await import('./remote.js');
-      const { kind: _kind, ...gitSource } = project.source;
-      const { localPath, cached } = await resolveRemoteSource(gitSource, cacheDir);
-
-      const docsPath = project.placement.docsPath ?? 'docs';
-      const absoluteDocsPath = resolve(localPath, docsPath);
-
-      if (!existsSync(absoluteDocsPath)) {
-        console.warn(
-          `  Hub nested "${project.name}": docs path "${docsPath}" not found in cloned repo.`,
-        );
-        continue;
-      }
-
-      const targetLabel = project.placement.into;
-
-      if (!injectionsBySection.has(targetLabel)) {
-        injectionsBySection.set(targetLabel, new Map());
-      }
-
-      const slugifiedName = slugify(project.name);
-      const groupSeg = project.placement.group;
-      const relPath = groupSeg
-        ? `projects/${groupSeg}/${slugifiedName}`
-        : `projects/${slugifiedName}`;
-
-      injectionsBySection.get(targetLabel)!.set(relPath, absoluteDocsPath);
-
-      console.log(
-        `  Hub nested "${project.name}": ${cached ? 'cached' : 'cloned'} to ${relPath}`,
-      );
-    } catch (err) {
-      console.warn(
-        `  Hub nested "${project.name}" failed:`,
-        err instanceof Error ? err.message : err,
-      );
+    if (!hostLabels.has(placement.into)) {
+      reportHubFailure(project, 'nested', `target section "${placement.into}" is not one of this site's sections`);
+      continue;
     }
+
+    let localPath: string;
+    let cached: boolean;
+    try {
+      ({ localPath, cached } = await resolveRemoteSource(gitSource, cacheDir));
+    } catch (err) {
+      reportHubFailure(project, 'nested', err instanceof Error ? err.message : String(err));
+      continue;
+    }
+
+    const docsPath = placement.docsPath ?? 'docs';
+    const absoluteDocsPath = resolve(localPath, docsPath);
+    if (!isDirectory(absoluteDocsPath)) {
+      reportHubFailure(project, 'nested', `docs path "${docsPath}" is not in the clone of ${gitSource.repo}`);
+      continue;
+    }
+    if (countPages(absoluteDocsPath) === 0) {
+      reportHubFailure(project, 'nested', `docs path "${docsPath}" has no .md or .mdx pages`);
+      continue;
+    }
+
+    if (!injectionsBySection.has(placement.into)) {
+      injectionsBySection.set(placement.into, new Map());
+    }
+    const slugifiedName = slugify(project.name);
+    const relPath = placement.group
+      ? `projects/${placement.group}/${slugifiedName}`
+      : `projects/${slugifiedName}`;
+    injectionsBySection.get(placement.into)!.set(relPath, absoluteDocsPath);
+
+    console.log(`  Hub nested "${project.name}": ${cached ? 'cached' : 'cloned'} to ${relPath}`);
   }
 
   // For each affected section, build a staging overlay and rewrite its docsDir
-  let modifiedSections = config.sections ? [...config.sections] : undefined;
+  const modifiedSections = config.sections ? [...config.sections] : undefined;
 
   if (injectionsBySection.size > 0 && modifiedSections) {
     for (const [sectionLabel, injections] of injectionsBySection) {
       const sectionIdx = modifiedSections.findIndex((s) => s.label === sectionLabel);
-      if (sectionIdx === -1) {
-        console.warn(`  ⚠ Hub inject: target section "${sectionLabel}" not found.`);
-        continue;
-      }
-
       const section = modifiedSections[sectionIdx];
       const sectionId = slugify(section.label);
       const originalDocsDir = section.docsDir.startsWith('/')
@@ -693,13 +893,27 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     }
   }
 
+  // The host's own sections (or its single default one) and the API
+  // references, checked for clashing base paths with their owners named.
+  const hostSections = (config.sections && config.sections.length > 0)
+    ? config.sections.map((s, i) => ({ basePath: sectionBasePath(s, i), owner: `section "${s.label}"` }))
+    : embedSections.length > 0 ? [] : [{ basePath: '/', owner: 'the site' }];
+  assertUniqueBasePaths(
+    [...hostSections, ...embedSections.map(({ section, owner }) => ({ basePath: section.basePath!, owner: `${owner} (section "${section.label}")` }))],
+    [
+      ...resolveApiSpecs({ ...config, hubApiSpecs: [] }, root).map((s) => ({ basePath: s.basePath, owner: s.owner })),
+      ...hubApiSpecs.map((s) => ({ basePath: s.basePath, owner: `the API reference of ${s.owner}` })),
+    ],
+  );
+
   // Merge embed sections into host config
-  const finalSections = [...(modifiedSections ?? config.sections ?? []), ...embedSections];
+  const finalSections = [...(modifiedSections ?? config.sections ?? []), ...embedSections.map((e) => e.section)];
   const sectionsChanged = embedSections.length > 0 || injectionsBySection.size > 0;
 
   return {
     ...config,
     ...(sectionsChanged ? { sections: finalSections } : {}),
+    ...(hubApiSpecs.length > 0 ? { hubApiSpecs } : {}),
     hub: {
       ...config.hub,
       projects: merged,

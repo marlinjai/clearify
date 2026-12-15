@@ -3,12 +3,11 @@ import type { IncomingMessage } from 'http';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
-import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema } from '../core/config.js';
+import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs, loadApiSpec, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema } from '../core/config.js';
 import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
-import type { ClearifyConfig, ResolvedSection, RouteEntry, SectionNavigation, NavigationItem } from '../types/index.js';
+import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, SectionNavigation, NavigationItem } from '../types/index.js';
 import type { SearchEntry } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
-import { dereference } from '@scalar/openapi-parser';
 
 const VIRTUAL_CONFIG = 'virtual:clearify/config';
 const RESOLVED_VIRTUAL_CONFIG = '\0' + VIRTUAL_CONFIG;
@@ -25,8 +24,9 @@ const RESOLVED_VIRTUAL_SEARCH_INDEX = '\0' + VIRTUAL_SEARCH_INDEX;
 const VIRTUAL_MERMAID_SVGS = 'virtual:clearify/mermaid-svgs';
 const RESOLVED_VIRTUAL_MERMAID_SVGS = '\0' + VIRTUAL_MERMAID_SVGS;
 
-const VIRTUAL_OPENAPI_SPEC = 'virtual:clearify/openapi-spec';
-const RESOLVED_VIRTUAL_OPENAPI_SPEC = '\0' + VIRTUAL_OPENAPI_SPEC;
+/** One module per API reference (`virtual:clearify/openapi-page/<n>`), so each spec is its own chunk. */
+const VIRTUAL_OPENAPI_PAGE = 'virtual:clearify/openapi-page/';
+const RESOLVED_VIRTUAL_OPENAPI_PAGE = '\0' + VIRTUAL_OPENAPI_PAGE;
 
 const VIRTUAL_HUB = 'virtual:clearify/hub';
 const RESOLVED_VIRTUAL_HUB = '\0' + VIRTUAL_HUB;
@@ -46,7 +46,20 @@ function findFirstNavPath(items: NavigationItem[]): string | undefined {
   return undefined;
 }
 
+const METHOD_COLORS: Record<string, string> = {
+  GET: '#22c55e',
+  POST: '#3b82f6',
+  PUT: '#f59e0b',
+  DELETE: '#ef4444',
+  PATCH: '#8b5cf6',
+};
+
 interface ClearifyPluginOptions {
+  /**
+   * A config already resolved and hub-scanned by the caller (`clearify build`
+   * scans once for its own pre-rendering), so the plugin does not clone again.
+   */
+  config?: ClearifyConfig;
   /**
    * The internal build: draft sections included, and the client config carries
    * `internal.siteUrl` as its `siteUrl`. Dev always shows drafts.
@@ -62,8 +75,9 @@ interface ClearifyPluginOptions {
  * the build (a public page must not name the internal host), and the internal
  * build's pages use the internal address as their site address.
  */
-export function browserConfig(config: ClearifyConfig, internal = false): Omit<ClearifyConfig, 'internal'> {
-  const { internal: internalOptions, ...rest } = config;
+export function browserConfig(config: ClearifyConfig, internal = false): Omit<ClearifyConfig, 'internal' | 'hubApiSpecs'> {
+  // hubApiSpecs holds absolute paths of the build machine: never sent either.
+  const { internal: internalOptions, hubApiSpecs: _hubApiSpecs, ...rest } = config;
   return internal ? { ...rest, siteUrl: internalOptions?.siteUrl } : rest;
 }
 
@@ -101,71 +115,58 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       sd.searchEntries.map((entry) => ({ ...entry, id: idCounter++ }))
     );
 
-    // Generate OpenAPI routes + navigation if configured
-    if (config.openapi?.spec && config.openapi.generatePages !== false) {
-      const basePath = config.openapi.basePath ?? '/api';
-      const specData = await loadOpenAPISpecData();
+    // API references: the site's own spec and one per hub project
+    apiSpecs = resolveApiSpecs(config, userRoot);
+    const pageRoutes = [...allRoutes];
+    for (const [index, apiSpec] of apiSpecs.entries()) {
+      const basePath = apiSpec.basePath;
+      const clash = pageRoutes.find((r) => r.path === basePath || r.path.startsWith(basePath + '/'));
+      if (clash) {
+        throw new Error(
+          `The page ${clash.path} (${clash.filePath}) lies inside the API reference of ${apiSpec.owner} at "${basePath}", which would hide it. Move the page or set another openapi basePath.`,
+        );
+      }
+      const specData = await getSpecData(apiSpec);
+      const tagGroups = parseOpenAPISpec(specData);
+      const sectionId = allSectionNavigations.some((n) => n.id === apiSpec.id) ? `${apiSpec.id}-${index}` : apiSpec.id;
 
-      if (specData) {
-        const tagGroups = parseOpenAPISpec(specData);
+      // Scalar-compatible hash fragment for an operation: /basePath#tag/{tag}/{method}{path}
+      const opAnchor = (tag: string, method: string, opPath: string): string => {
+        const slug = `${method.toLowerCase()}${opPath.replace(/[{}]/g, '')}`;
+        return `${basePath}#tag/${encodeURIComponent(tag)}/${slug}`;
+      };
 
-        const METHOD_COLORS: Record<string, string> = {
-          GET: '#22c55e',
-          POST: '#3b82f6',
-          PUT: '#f59e0b',
-          DELETE: '#ef4444',
-          PATCH: '#8b5cf6',
-        };
+      const navItems: NavigationItem[] = tagGroups.map((group) => ({
+        label: group.tag,
+        children: group.operations.map((op) => ({
+          label: `${op.summary}`,
+          path: opAnchor(group.tag, op.method, op.path),
+          badge: op.method,
+          badgeColor: METHOD_COLORS[op.method] ?? 'var(--clearify-primary)',
+        })),
+      }));
 
-        // Helper to build a Scalar-compatible hash fragment for an operation
-        function opAnchor(tag: string, method: string, opPath: string): string {
-          // Scalar's pathRouting uses: /basePath#tag/{tag}/{method}{path}
-          const slug = `${method.toLowerCase()}${opPath.replace(/[{}]/g, '')}`;
-          return `${basePath}#tag/${encodeURIComponent(tag)}/${slug}`;
-        }
+      allSectionNavigations.push({ id: sectionId, label: apiSpec.label, basePath, navigation: navItems });
 
-        // Build navigation items from tag groups
-        const navItems: NavigationItem[] = tagGroups.map((group) => ({
-          label: group.tag,
-          children: group.operations.map((op) => ({
-            label: `${op.summary}`,
+      allRoutes.push({
+        path: `${basePath}/*`,
+        filePath: '',
+        componentPath: VIRTUAL_OPENAPI_PAGE + index,
+        frontmatter: { title: apiSpec.label, description: specData.info?.description ?? 'API documentation' },
+        sectionId,
+      });
+
+      for (const group of tagGroups) {
+        for (const op of group.operations) {
+          allSearchEntries.push({
+            id: idCounter++,
             path: opAnchor(group.tag, op.method, op.path),
-            badge: op.method,
-            badgeColor: METHOD_COLORS[op.method] ?? 'var(--clearify-primary)',
-          })),
-        }));
-
-        // Add API section navigation
-        const apiNavSection: SectionNavigation = {
-          id: 'api',
-          label: 'API Reference',
-          basePath,
-          navigation: navItems,
-        };
-        allSectionNavigations.push(apiNavSection);
-
-        // Add catch-all route with componentPath
-        allRoutes.push({
-          path: `${basePath}/*`,
-          filePath: '',
-          componentPath: '@clearify/theme/components/OpenAPIPage',
-          frontmatter: { title: 'API Reference', description: 'API documentation' },
-          sectionId: 'api',
-        });
-
-        // Add search entries for operations
-        for (const group of tagGroups) {
-          for (const op of group.operations) {
-            allSearchEntries.push({
-              id: idCounter++,
-              path: opAnchor(group.tag, op.method, op.path),
-              title: `${op.method} ${op.path}`,
-              description: op.summary,
-              content: `${op.method} ${op.path} - ${op.summary}`,
-              sectionId: 'api',
-              sectionLabel: 'API Reference',
-            });
-          }
+            title: `${op.method} ${op.path}`,
+            description: op.summary,
+            content: `${op.method} ${op.path} - ${op.summary}`,
+            sectionId,
+            sectionLabel: apiSpec.label,
+          });
         }
       }
     }
@@ -227,52 +228,29 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     return files;
   }
 
-  let cachedSpecData: Record<string, any> | null = null;
-  let specDataInitialized = false;
+  let apiSpecs: ResolvedApiSpec[] = [];
+  const specCache = new Map<string, Record<string, any>>();
 
-  async function loadOpenAPISpecData(): Promise<Record<string, any> | null> {
-    if (specDataInitialized) return cachedSpecData;
-    specDataInitialized = true;
-
-    const specPath = config.openapi?.spec;
-    if (!specPath) { cachedSpecData = null; return null; }
-
-    const resolvedPath = resolve(userRoot, specPath);
-    if (!existsSync(resolvedPath)) { cachedSpecData = null; return null; }
-
-    try {
-      const content = readFileSync(resolvedPath, 'utf-8');
-      const isYaml = /\.ya?ml$/i.test(resolvedPath);
-
-      let parsed: Record<string, any>;
-      if (isYaml) {
-        try {
-          parsed = JSON.parse(content);
-        } catch {
-          console.warn('  YAML OpenAPI specs require js-yaml for page generation. Install it or use a JSON spec.');
-          cachedSpecData = null;
-          return null;
-        }
-      } else {
-        parsed = JSON.parse(content);
-      }
-
-      // Dereference all $ref pointers so components get a flat spec
-      const { schema } = await dereference(parsed);
-      cachedSpecData = schema as Record<string, any>;
-      return cachedSpecData;
-    } catch {
-      cachedSpecData = null;
-      return null;
-    }
+  /** A declared spec that is missing or invalid fails the build (see loadApiSpec). */
+  async function getSpecData(apiSpec: ResolvedApiSpec): Promise<Record<string, any>> {
+    const cached = specCache.get(apiSpec.specPath);
+    if (cached) return cached;
+    const data = await loadApiSpec(apiSpec);
+    specCache.set(apiSpec.specPath, data);
+    return data;
   }
 
-  async function loadOpenAPISpec(): Promise<string> {
-    const specData = await loadOpenAPISpecData();
-    if (!specData) {
-      return 'export default null;';
-    }
-    return `export default ${JSON.stringify(specData)};`;
+  async function openApiPageModule(index: number): Promise<string> {
+    const apiSpec = apiSpecs[index];
+    if (!apiSpec) return 'export default function Missing() { return null; }';
+    const specData = await getSpecData(apiSpec);
+    return [
+      `import React from 'react';`,
+      `import OpenAPIPage from '@clearify/theme/components/OpenAPIPage';`,
+      `const spec = ${JSON.stringify(specData)};`,
+      `export default function ApiReferencePage() { return React.createElement(OpenAPIPage, { spec }); }`,
+      `export const frontmatter = ${JSON.stringify({ title: apiSpec.label, description: specData.info?.description ?? 'API documentation' })};`,
+    ].join('\n');
   }
 
   const mainPlugin: Plugin = {
@@ -282,9 +260,13 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     async configResolved(viteConfig) {
       resolvedViteConfig = viteConfig;
       userRoot = options.root ?? process.cwd();
-      const userConfig = await loadUserConfig(userRoot);
-      config = resolveConfig(userConfig, userRoot);
-      config = await scanHubProjects(config, userRoot);
+      if (options.config) {
+        config = options.config;
+      } else {
+        const userConfig = await loadUserConfig(userRoot);
+        config = resolveConfig(userConfig, userRoot);
+        config = await scanHubProjects(config, userRoot);
+      }
 
       const allSections = await resolveSections(config, userRoot);
       const isDev = resolvedViteConfig.command === 'serve';
@@ -304,7 +286,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       if (id === VIRTUAL_NAVIGATION) return RESOLVED_VIRTUAL_NAVIGATION;
       if (id === VIRTUAL_SEARCH_INDEX) return RESOLVED_VIRTUAL_SEARCH_INDEX;
       if (id === VIRTUAL_MERMAID_SVGS) return RESOLVED_VIRTUAL_MERMAID_SVGS;
-      if (id === VIRTUAL_OPENAPI_SPEC) return RESOLVED_VIRTUAL_OPENAPI_SPEC;
+      if (id.startsWith(VIRTUAL_OPENAPI_PAGE)) return '\0' + id;
       if (id === VIRTUAL_HUB) return RESOLVED_VIRTUAL_HUB;
       if (id === VIRTUAL_ADMIN_ENABLED) return RESOLVED_VIRTUAL_ADMIN_ENABLED;
       return null;
@@ -329,8 +311,8 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       if (id === RESOLVED_VIRTUAL_MERMAID_SVGS) {
         return `export default ${JSON.stringify(mermaidSvgData)};`;
       }
-      if (id === RESOLVED_VIRTUAL_OPENAPI_SPEC) {
-        return await loadOpenAPISpec();
+      if (id.startsWith(RESOLVED_VIRTUAL_OPENAPI_PAGE)) {
+        return await openApiPageModule(Number(id.slice(RESOLVED_VIRTUAL_OPENAPI_PAGE.length)));
       }
       if (id === RESOLVED_VIRTUAL_HUB) {
         const hubData = config.hub ?? null;
@@ -357,31 +339,25 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         }
       }
 
-      // Watch OpenAPI spec file for live reload
-      if (config.openapi?.spec) {
-        const openapiPath = resolve(userRoot, config.openapi.spec);
-        if (existsSync(openapiPath)) {
-          server.watcher.add(openapiPath);
-        }
-        server.watcher.on('change', (changedPath: string) => {
-          if (changedPath === openapiPath) {
-            // Clear cached spec data so navigation is rebuilt
-            specDataInitialized = false;
-            cachedSpecData = null;
-            refreshDocs().then(() => {
-              const specMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_OPENAPI_SPEC);
-              if (specMod) server.moduleGraph.invalidateModule(specMod);
-              const routesMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_ROUTES);
-              if (routesMod) server.moduleGraph.invalidateModule(routesMod);
-              const navMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_NAVIGATION);
-              if (navMod) server.moduleGraph.invalidateModule(navMod);
-              const searchMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_SEARCH_INDEX);
-              if (searchMod) server.moduleGraph.invalidateModule(searchMod);
-              server.ws.send({ type: 'full-reload' });
-            });
+      // Watch every OpenAPI spec for live reload
+      const specPaths = new Set(apiSpecs.map((spec) => spec.specPath));
+      for (const specPath of specPaths) server.watcher.add(specPath);
+      server.watcher.on('change', (changedPath: string) => {
+        if (!specPaths.has(changedPath)) return;
+        specCache.delete(changedPath);
+        refreshDocs().then(() => {
+          for (const mod of server.moduleGraph.idToModuleMap.values()) {
+            if (mod.id?.startsWith(RESOLVED_VIRTUAL_OPENAPI_PAGE)) server.moduleGraph.invalidateModule(mod);
           }
+          for (const id of [RESOLVED_VIRTUAL_ROUTES, RESOLVED_VIRTUAL_NAVIGATION, RESOLVED_VIRTUAL_SEARCH_INDEX]) {
+            const mod = server.moduleGraph.getModuleById(id);
+            if (mod) server.moduleGraph.invalidateModule(mod);
+          }
+          server.ws.send({ type: 'full-reload' });
+        }, (err) => {
+          console.error(`  ${err instanceof Error ? err.message : err}`);
         });
-      }
+      });
 
       const mermaidStrategy = options.mermaidStrategy ?? config.mermaid?.strategy ?? 'client';
 
@@ -683,9 +659,10 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
             (s) => s.basePath !== '/' && url.startsWith(s.basePath)
           );
 
-          // Check OpenAPI basePath
-          const apiBasePath = config.openapi?.basePath ?? '/api';
-          const apiMatch = config.openapi?.spec && url.startsWith(apiBasePath);
+          // Check the API references' base paths
+          const apiMatch = apiSpecs.some(
+            (spec) => url === spec.basePath || url.startsWith(spec.basePath + '/'),
+          );
 
           if (sectionMatch || apiMatch) {
             req.url = '/index.html';

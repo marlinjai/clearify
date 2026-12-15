@@ -16,4 +16,10 @@ describe('browserConfig', () => {
     expect(c.siteUrl).toBe('https://internal.example.com');
     expect(c).not.toHaveProperty('internal');
   });
+
+  it('never carries the absolute spec paths of hub API references', () => {
+    const withSpecs = { ...config, hubApiSpecs: [{ id: 'shop-api', label: 'Shop API', specPath: '/build/machine/openapi.json', basePath: '/shop/api', owner: 'hub project "Shop"' }] };
+    expect(browserConfig(withSpecs)).not.toHaveProperty('hubApiSpecs');
+    expect(JSON.stringify(browserConfig(withSpecs, true))).not.toContain('/build/machine');
+  });
 });

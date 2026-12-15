@@ -102,6 +102,11 @@ export interface ClearifyConfig {
    * sign-in; Clearify itself adds none.
    */
   internal?: InternalBuildConfig;
+  /**
+   * Set by the hub scan: the API references of hub projects, with absolute
+   * spec paths. Not a user option, and never sent to the browser.
+   */
+  hubApiSpecs?: ResolvedApiSpec[];
 }
 
 export interface InternalBuildConfig {
@@ -217,7 +222,18 @@ export type HubProjectSource =
  */
 export type HubProjectPlacement =
   | { kind: 'card'; href: string }
-  | { kind: 'tab'; sections?: 'all' | 'public' | string[] }
+  | {
+      kind: 'tab';
+      sections?: 'all' | 'public' | string[];
+      /**
+       * URL prefix the hub gives this project, for example "/storage". A single
+       * pulled section is served at it; with several, each section's own base
+       * path is appended to it ("/storage" plus "/internal"). Without it the
+       * path comes from the project's own section base path or its label, so
+       * renaming the hub entry would move its URLs.
+       */
+      basePath?: string;
+    }
   | { kind: 'nested'; into: string; docsPath?: string; group?: string };
 
 export interface HubProject {
@@ -232,6 +248,36 @@ export interface HubProject {
   hubName?: string;
   source: HubProjectSource;
   placement: HubProjectPlacement;
+  /**
+   * A `git` source that fails to clone, or whose docs folder is missing or has
+   * no pages, fails the build. Default `true`. Set `false` to build without the
+   * project instead (a warning is printed).
+   */
+  required?: boolean;
+  /**
+   * An OpenAPI spec shipped in the project's cloned docs folder, rendered as
+   * an API reference. Only for `tab` placements.
+   */
+  openapi?: HubProjectOpenAPI;
+}
+
+export interface HubProjectOpenAPI {
+  /** JSON spec path, relative to the cloned docs folder (`source.path`). */
+  spec: string;
+  /** Where the reference is served. Default: the tab's base path plus `/api`. */
+  basePath?: string;
+}
+
+/** One API reference the site renders: the site's own `openapi` or a hub project's. */
+export interface ResolvedApiSpec {
+  /** Section id of the reference's navigation (`api` for the site's own spec). */
+  id: string;
+  label: string;
+  /** Absolute path of the JSON spec. */
+  specPath: string;
+  basePath: string;
+  /** Who declared it, for error messages: `openapi.spec` or `hub project "<name>"`. */
+  owner: string;
 }
 
 /**

@@ -41,7 +41,14 @@ cli
   .option('--internal', 'Internal build: include draft sections, write to internal.outDir, noindex, no sitemap. Serve it behind a sign-in')
   .action(async (options: { internal?: boolean }) => {
     const { build } = await import('../node/index.js');
-    await build({ internal: options.internal });
+    try {
+      await build({ internal: options.internal });
+    } catch (err) {
+      // A failed build (a required hub source that cannot be used, a missing
+      // OpenAPI spec, ...) exits non-zero with the reason, so CI stops.
+      console.error(`\n  Build failed: ${err instanceof Error ? err.message : err}\n`);
+      process.exitCode = 1;
+    }
   });
 
 cli
