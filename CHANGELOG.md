@@ -1,3 +1,10 @@
+## [2.4.2](https://github.com/marlinjai/clearify/compare/v2.4.1...v2.4.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **check:** resolve ./ links; curated user-facing release notes ([#17](https://github.com/marlinjai/clearify/issues/17)) ([5fa96ff](https://github.com/marlinjai/clearify/commit/5fa96ff1f3eeda6faa3c105bccd8cca5b92b8371))
+
 ## [2.4.1](https://github.com/marlinjai/clearify/compare/v2.4.0...v2.4.1) (2026-12-15)
 
 
