@@ -26,7 +26,8 @@
     "src/client",
     "src/theme",
     "src/core/theme-css.ts",
-    "src/core/heading-ids.ts"
+    "src/core/heading-ids.ts",
+    "!src/**/*.test.*"
   ],
   "scripts": {
     "build": "tsup",
