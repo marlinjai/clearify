@@ -409,7 +409,6 @@ export default defineConfig({
     { label: 'Docs', docsDir: './docs/public' },
   ],
   theme: {
-    primaryColor: '#3B82F6',
     mode: 'auto',
   },
   hubProject: {

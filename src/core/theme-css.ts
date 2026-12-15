@@ -57,12 +57,15 @@ export function primaryPalette(primaryColor: string): PrimaryPalette {
   }
   const base = parseHex(primaryColor);
   const primary = toHex(base);
+  const second = toHex(mix(base, WHITE, 0.35));
   const ink = toHex(mix(base, BLACK, 0.92));
-  const onPrimary = contrastRatio('#ffffff', primary) >= contrastRatio(ink, primary) ? '#ffffff' : ink;
+  // Text on a fill sits on the whole gradient, so it must read on both ends.
+  const worst = (text: string) => Math.min(contrastRatio(text, primary), contrastRatio(text, second));
+  const onPrimary = worst('#ffffff') >= worst(ink) ? '#ffffff' : ink;
   return {
     primary,
     hover: toHex(mix(base, WHITE, 0.2)),
-    second: toHex(mix(base, WHITE, 0.35)),
+    second,
     onPrimary,
   };
 }
@@ -70,13 +73,17 @@ export function primaryPalette(primaryColor: string): PrimaryPalette {
 /**
  * A `<style>` body overriding the accent variables, or `null` without a
  * configured colour (the built-in palette stays). The selectors outrank the
- * stylesheet's `:root` and `.dark` whatever the order of the two in the page.
+ * stylesheet's `:root` and `.dark` whatever the order of the two in the page;
+ * a site's own CSS overrides them with `html:root` or `html.dark`.
+ * One colour serves both modes, so it should read on light and dark
+ * backgrounds.
  */
 export function themeOverrideCss(primaryColor: string | undefined): string | null {
   if (!primaryColor) return null;
   const p = primaryPalette(primaryColor);
   return (
     `html:root, html.dark { --clearify-primary: ${p.primary}; --clearify-primary-hover: ${p.hover}; ` +
-    `--clearify-primary-2: ${p.second}; --clearify-on-primary: ${p.onPrimary}; }`
+    `--clearify-primary-2: ${p.second}; --clearify-on-primary: ${p.onPrimary}; ` +
+    `--clearify-gradient: linear-gradient(135deg, ${p.primary} 0%, ${p.second} 100%); }`
   );
 }

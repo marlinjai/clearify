@@ -33,3 +33,26 @@ describe('rehypeHeadingIds', () => {
     expect(ids).toEqual(['install-pnpm', 'custom', 'install-pnpm-1', undefined]);
   });
 });
+
+describe('heading id edge cases', () => {
+  const ids = (headings: { text: string; id?: string }[]) => {
+    const tree = {
+      type: 'root',
+      children: headings.map((h) => ({ type: 'element', tagName: 'h2', properties: h.id ? { id: h.id } : {}, children: [{ type: 'text', value: h.text }] })),
+    };
+    rehypeHeadingIds()(tree as any);
+    return tree.children.map((c: any) => c.properties.id);
+  };
+
+  it('keeps an explicit id that comes after a generated one of the same text', () => {
+    expect(ids([{ text: 'Setup' }, { text: 'Other', id: 'setup' }])).toEqual(['setup-1', 'setup']);
+  });
+
+  it('gives a heading without letters or digits a target', () => {
+    expect(ids([{ text: '???' }, { text: '!!!' }])).toEqual(['section', 'section-1']);
+  });
+
+  it('keeps combining marks, as GitHub does', () => {
+    expect(headingSlug('Cafe\u0301 menu')).toBe('cafe\u0301-menu');
+  });
+});

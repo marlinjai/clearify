@@ -263,7 +263,7 @@ export default defineConfig({
   name: 'My Documentation',
   docsDir: './docs/public',
   theme: {
-    primaryColor: '#3B82F6',
+    // primaryColor: '#52FFA5', // hex accent; the built-in indigo without it
     mode: 'auto',
   },
   // The root CHANGELOG.md and ROADMAP.md are not published unless you opt in:
@@ -284,7 +284,7 @@ export default defineConfig({
     { label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true },
   ],
   theme: {
-    primaryColor: '#3B82F6',
+    // primaryColor: '#52FFA5', // hex accent; the built-in indigo without it
     mode: 'auto',
   },
   // The root CHANGELOG.md and ROADMAP.md are not published unless you opt in:

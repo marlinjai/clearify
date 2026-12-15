@@ -24,8 +24,9 @@ When you upgrade:
 
 - If you set `theme.primaryColor`, your site now uses it. Without it nothing changes. A value that is not a hex colour (`red`, `rgb(...)`) now fails the build: write it as `#rrggbb`.
 - A `clearify.data.json` that does not match the config schema now fails the build with the field named, instead of being ignored silently.
-- A `logo.light` or `logo.dark` that is a relative path to a missing file now fails the build.
-- Heading ids follow GitHub's rule. A link written against the old rule (a heading's punctuation turned into `-`, as in `#node-js-setup` for "Node.js setup") now needs the GitHub form (`#nodejs-setup`). Headings made of letters, digits and spaces keep their ids.
+- A `logo.light` or `logo.dark` that is a relative path to a missing file, or a path outside the project root, now fails the build.
+- `clearify init`, `clearify hub register` and the admin panel no longer write a `primaryColor` you did not choose. A config that `clearify init` created with `primaryColor: '#3B82F6'` now turns blue: delete that line to keep the built-in indigo.
+- Heading ids follow GitHub's rule. A link written against the old rule (a heading's punctuation turned into `-`, as in `#node-js-setup` for "Node.js setup") now needs the GitHub form (`#nodejs-setup`). Underscores are now kept (`snake_case` was `snake-case`). Headings made only of letters, digits and single spaces keep their ids.
 
 ## 2.7 (2026-12-15)
 

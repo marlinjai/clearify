@@ -20,7 +20,7 @@ export function groupProjects(
     byName.get(project.group)!.push(project);
   }
   const names = [
-    ...order.filter((name) => byName.has(name)),
+    ...new Set(order.filter((name) => byName.has(name))),
     ...[...byName.keys()].filter((name) => !order.includes(name)),
   ];
   return { groups: names.map((name) => ({ name, projects: byName.get(name)! })), ungrouped };

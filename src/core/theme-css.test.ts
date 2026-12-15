@@ -36,3 +36,18 @@ describe('theme.primaryColor', () => {
     }
   });
 });
+
+describe('text on the gradient', () => {
+  it('reads on both ends of the gradient, not only on the primary', () => {
+    // White passes on #2563eb itself but not on its lighter gradient partner.
+    const p = primaryPalette('#2563eb');
+    const worst = Math.min(contrastRatio(p.onPrimary, p.primary), contrastRatio(p.onPrimary, p.second));
+    const other = p.onPrimary === '#ffffff' ? '#000000' : '#ffffff';
+    const otherWorst = Math.min(contrastRatio(other, p.primary), contrastRatio(other, p.second));
+    expect(worst).toBeGreaterThanOrEqual(Math.min(otherWorst, 4.5));
+  });
+
+  it('replaces the built-in three-stop gradient', () => {
+    expect(themeOverrideCss('#52FFA5')).toMatch(/--clearify-gradient: linear-gradient\(135deg, #52ffa5 0%, #[0-9a-f]{6} 100%\);/);
+  });
+});

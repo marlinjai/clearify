@@ -25,3 +25,10 @@ describe('groupProjects', () => {
     expect(groups.map((g) => g.name)).toEqual(['Apps', 'Platform', 'Libraries and tools']);
   });
 });
+
+describe('groupProjects with a repeated group in the order', () => {
+  it('renders the group once', () => {
+    const p = { name: 'A1', description: '', group: 'A' } as any;
+    expect(groupProjects([p], ['A', 'A']).groups.map((g) => g.name)).toEqual(['A']);
+  });
+});

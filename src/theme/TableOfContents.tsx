@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { headingSlug } from '../core/heading-ids.js';
+import { HeadingSlugger } from '../core/heading-ids.js';
 
 interface Heading {
   id: string;
@@ -19,8 +19,12 @@ export function TableOfContents() {
   useEffect(() => {
     const collect = () => {
       const items: Heading[] = [];
-      document.querySelectorAll('.clearify-prose h2, .clearify-prose h3').forEach((el) => {
-        if (!el.id) el.id = headingSlug(el.textContent ?? '');
+      const elements = [...document.querySelectorAll('.clearify-prose h2, .clearify-prose h3')];
+      // Pages not compiled from MDX (the API reference) have no ids yet.
+      const slugger = new HeadingSlugger();
+      for (const el of elements) if (el.id) slugger.add(el.id);
+      elements.forEach((el) => {
+        if (!el.id) el.id = slugger.slug(el.textContent ?? '') || slugger.add('section');
         items.push({ id: el.id, text: el.textContent ?? '', level: el.tagName === 'H2' ? 2 : 3 });
       });
       setHeadings((prev) =>
@@ -28,7 +32,17 @@ export function TableOfContents() {
       );
     };
     collect();
-    const observer = new MutationObserver(collect);
+    const touchesContent = (records: MutationRecord[]) =>
+      records.some(
+        (r) =>
+          (r.target instanceof Element && r.target.closest('.clearify-prose')) ||
+          [...r.addedNodes, ...r.removedNodes].some(
+            (n) => n instanceof Element && (n.matches('.clearify-prose') || n.querySelector('.clearify-prose')),
+          ),
+      );
+    const observer = new MutationObserver((records) => {
+      if (touchesContent(records)) collect();
+    });
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [pathname]);

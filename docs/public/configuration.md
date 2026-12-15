@@ -33,13 +33,13 @@ export default defineConfig({
 | `outDir` | `string` | `'./docs-dist'` | Build output directory |
 | `port` | `number` | `4747` | Dev server port |
 | `siteUrl` | `string` | - | Production URL for canonical links, sitemap, and OG tags |
-| `theme.primaryColor` | `string` (hex) | built-in indigo | Accent colour, for example `'#52FFA5'`. Links, the active section, gradients, highlights and focus rings follow it in light and dark mode. Text on a filled accent (buttons, the active section, step numbers) turns to a dark ink tinted with the colour when white would be hard to read. Only hex values are accepted (`#rgb` or `#rrggbb`). Status colours (Active, Beta, Planned, Deprecated) and HTTP method badges keep their own colours. |
+| `theme.primaryColor` | `string` (hex) | built-in indigo | Accent colour, for example `'#52FFA5'`. Links, the active section, gradients, highlights and focus rings follow it in light and dark mode. Text on a filled accent (buttons, the active section, step numbers) turns to a dark ink tinted with the colour when white would be hard to read. Only hex values are accepted (`#rgb` or `#rrggbb`). One colour serves both modes, so pick one that reads on a light and on a dark background. To set the variables yourself, target `html:root` and `html.dark` in your own CSS. Status colours (Active, Beta, Planned, Deprecated) and HTTP method badges keep their own colours. |
 | `theme.mode` | `'light' \| 'dark' \| 'auto'` | `'auto'` | Color scheme |
 | `navigation` | `NavigationItem[]` | `null` | Override auto-generated sidebar navigation |
 | `exclude` | `string[]` | `[]` | Glob patterns to exclude files from navigation and routing |
 | `mermaid.strategy` | `'client' \| 'build'` | `'client'` | Mermaid rendering strategy (see below) |
 | `links` | `Record<string, string>` | - | Links shown in header/footer (e.g. `{ github: 'https://...' }`) |
-| `logo` | `{ light?: string; dark?: string }` | - | Logo images for light and dark mode, as paths relative to the project root (`./assets/logo.svg`). The build copies each file into the output as `/_clearify/logo-<hash>.<ext>`, and a relative path to a missing file fails the build. An `https:` or `data:` URL is used as it is; a path starting with `/` that is not a file in the project is left for your host to serve. |
+| `logo` | `{ light?: string; dark?: string }` | - | Logo images for light and dark mode, as paths relative to the project root (`./assets/logo.svg`). The build copies each file into the output as `/_clearify/logo-<hash>.<ext>`, and a relative path to a missing file, or a path outside the project root, fails the build. An `https:` or `data:` URL is used as it is; a path starting with `/` that is not a file in the project is left for your host to serve. |
 | `customCss` | `string` | - | Path to a custom CSS file to load after built-in styles |
 | `headTags` | `string[]` | `[]` | Raw HTML strings injected into the `<head>` of every page (e.g. analytics scripts) |
 | `openapi` | `{ spec, basePath?, generatePages? }` | - | OpenAPI spec (JSON) and options for the generated API reference, served at `basePath` (default `/api`). A spec that is missing or invalid fails the build. Hub projects can add more references, see [An API reference per project](#an-api-reference-per-project). |
@@ -191,7 +191,7 @@ When `git` is present, Clearify clones the repository at build/dev time and uses
 
 ## Heading anchors
 
-Every heading gets an `id` at build time, so a link like `[Install](./setup.md#install-pnpm)` lands on the heading in the pre-rendered page too. The id follows GitHub's rule, the one you see when you link to a heading on GitHub: lower case, punctuation removed, spaces turned into `-` (`Choosing a tab's URL` becomes `choosing-a-tabs-url`). A heading that repeats on the same page gets `-1`, `-2` and so on. A heading with an explicit id keeps it.
+Every heading gets an `id` at build time, so a link like `[Install](./setup.md#install-pnpm)` lands on the heading in the pre-rendered page too. The id follows GitHub's rule, the one you see when you link to a heading on GitHub: lower case, punctuation removed, spaces turned into `-` (`Choosing a tab's URL` becomes `choosing-a-tabs-url`). A heading that repeats on the same page gets `-1`, `-2` and so on. A heading with an explicit id keeps it, and no generated id ever takes it. A heading with no letter or digit (`???`) gets `section`.
 
 ## SEO
 

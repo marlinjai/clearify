@@ -46,3 +46,19 @@ describe('resolveLogoAssets', () => {
     expect(logoContentType('a.png')).toBe('image/png');
   });
 });
+
+describe('resolveLogoAssets boundaries', () => {
+  it('refuses a path that leaves the project root', () => {
+    const outer = mkdtempSync(join(tmpdir(), 'clearify-logo-outer-'));
+    const root = join(outer, 'site');
+    mkdirSync(root);
+    writeFileSync(join(outer, 'secret.svg'), '<svg/>');
+    expect(() => resolveLogoAssets({ light: '../secret.svg' }, root)).toThrow(/lies outside the project root/);
+    expect(() => resolveLogoAssets({ light: '/../secret.svg' }, root)).toThrow(/lies outside the project root/);
+    rmSync(outer, { recursive: true, force: true });
+  });
+
+  it('treats a Windows drive path as a path, not a URL', () => {
+    expect(() => resolveLogoAssets({ light: 'C:\\nowhere\\logo.svg' }, tmpdir())).toThrow(/not found|outside/);
+  });
+});

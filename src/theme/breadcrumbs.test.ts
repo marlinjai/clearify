@@ -17,3 +17,9 @@ describe('breadcrumbsFor', () => {
     expect(crumbs.map((c) => c.isLast)).toEqual([false, false, true]);
   });
 });
+
+describe('breadcrumbsFor with a malformed escape', () => {
+  it('falls back to the raw segment instead of throwing', () => {
+    expect(breadcrumbsFor('/100%', new Map()).map((c) => c.label)).toEqual(['100%']);
+  });
+});

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'fs';
 import { createHash } from 'crypto';
-import { extname, resolve } from 'path';
+import { extname, isAbsolute, relative, resolve } from 'path';
 
 export interface LogoAsset {
   /** Path the file is served at, for example `/_clearify/logo-1a2b3c4d.svg`. */
@@ -11,7 +11,8 @@ export interface LogoAsset {
 
 type Logo = { light?: string; dark?: string } | undefined;
 
-const REMOTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+// A URL scheme has two letters or more, so a Windows drive ("C:") is a path.
+const REMOTE = /^(?:[a-z][a-z0-9+.-]+:|\/\/)/i;
 
 /**
  * Local logo files (`logo.light`, `logo.dark`, relative to the project root)
@@ -28,6 +29,10 @@ export function resolveLogoAssets(logo: Logo, root: string): { logo: Logo; asset
     const value = logo[key];
     if (!value || REMOTE.test(value)) continue;
     const path = resolve(root, value.startsWith('/') ? '.' + value : value);
+    const rel = relative(resolve(root), path);
+    if (rel.startsWith('..') || isAbsolute(rel)) {
+      throw new Error(`logo.${key} "${value}" lies outside the project root (${root}); copy the file into the project.`);
+    }
     const isFile = existsSync(path) && statSync(path).isFile();
     if (!isFile) {
       if (value.startsWith('/')) continue;

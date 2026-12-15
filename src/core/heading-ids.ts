@@ -9,7 +9,7 @@ export function headingSlug(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
     .replace(/\s/g, '-');
 }
 
@@ -18,7 +18,8 @@ export class HeadingSlugger {
   private seen = new Map<string, number>();
 
   slug(text: string): string {
-    return this.add(headingSlug(text));
+    const base = headingSlug(text);
+    return base ? this.add(base) : '';
   }
 
   /** Register an id that is already set, so later headings do not reuse it. */
@@ -47,24 +48,36 @@ function textOf(node: HastNode): string {
   return (node.children ?? []).map(textOf).join('');
 }
 
+/** A heading with no letter or digit ("???") still needs a target. */
+const FALLBACK = 'section';
+
 /** rehype plugin: give every h1 to h6 without an id one from its text. */
 export function rehypeHeadingIds() {
   return (tree: HastNode) => {
-    const slugger = new HeadingSlugger();
+    const headings: HastNode[] = [];
     const visit = (node: HastNode) => {
       if (node.type === 'element' && /^h[1-6]$/.test(node.tagName ?? '')) {
-        node.properties ??= {};
-        const existing = node.properties.id;
-        if (typeof existing === 'string' && existing) {
-          slugger.add(existing);
-        } else {
-          const id = slugger.slug(textOf(node));
-          if (id) node.properties.id = id;
-        }
+        headings.push(node);
         return;
       }
       for (const child of node.children ?? []) visit(child);
     };
     visit(tree);
+    // Explicit ids are reserved first, so a generated id never takes one,
+    // wherever on the page the explicit heading stands.
+    const slugger = new HeadingSlugger();
+    const explicit = (h: HastNode) => {
+      const id = h.properties?.id;
+      return typeof id === 'string' && id ? id : undefined;
+    };
+    for (const h of headings) {
+      const id = explicit(h);
+      if (id) slugger.add(id);
+    }
+    for (const h of headings) {
+      if (explicit(h)) continue;
+      h.properties ??= {};
+      h.properties.id = slugger.slug(textOf(h)) || slugger.add(FALLBACK);
+    }
   };
 }

@@ -709,7 +709,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         tags.push(`<link rel="stylesheet" href="${href}" />`);
       }
 
-      // theme.primaryColor, before the site's own head tags so those can still override it
+      // theme.primaryColor; a site's own CSS overrides it with html:root / html.dark
       const themeCss = themeOverrideCss(config.theme?.primaryColor);
       if (themeCss) tags.push(`<style data-clearify-theme>${themeCss}</style>`);
 

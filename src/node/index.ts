@@ -70,7 +70,7 @@ function createDevConfig(overrides: { userRoot?: string; mermaidStrategy?: 'clie
         providerImportSource: '@mdx-js/react',
         remarkPlugins: [remarkMermaidToComponent, remarkGfm, remarkFrontmatter, [remarkMdxFrontmatter, { name: 'frontmatter' }]],
         rehypePlugins: [
-        rehypeHeadingIds,
+          rehypeHeadingIds,
           [rehypeShiki, {
             themes: { light: 'github-light', dark: 'github-dark' },
             defaultColor: false,

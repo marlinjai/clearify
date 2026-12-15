@@ -24,10 +24,11 @@
 :root {
   --clearify-primary: #6366f1;
   --clearify-primary-hover: #818cf8;
-  --clearify-primary-2: #a78bfa;
+  --clearify-primary-2: #8b5cf6;
   --clearify-on-primary: #ffffff;
   --clearify-primary-soft: color-mix(in srgb, var(--clearify-primary) 8%, transparent);
-  --clearify-gradient: linear-gradient(135deg, var(--clearify-primary) 0%, var(--clearify-primary-2) 100%);
+  /* The built-in gradient has three stops; theme.primaryColor replaces it. */
+  --clearify-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
   --clearify-gradient-subtle: linear-gradient(135deg, color-mix(in srgb, var(--clearify-primary) 5%, transparent) 0%, color-mix(in srgb, var(--clearify-primary-2) 5%, transparent) 100%);
 
   --clearify-bg: #fafafa;
@@ -65,8 +66,9 @@
 .dark {
   --clearify-primary: #818cf8;
   --clearify-primary-hover: #a5b4fc;
-  --clearify-primary-2: #c4b5fd;
+  --clearify-primary-2: #a78bfa;
   --clearify-primary-soft: color-mix(in srgb, var(--clearify-primary) 10%, transparent);
+  --clearify-gradient: linear-gradient(135deg, #818cf8 0%, #a78bfa 50%, #c4b5fd 100%);
   --clearify-gradient-subtle: linear-gradient(135deg, color-mix(in srgb, var(--clearify-primary) 6%, transparent) 0%, color-mix(in srgb, var(--clearify-primary-2) 6%, transparent) 100%);
 
   --clearify-bg: #09090b;
@@ -122,8 +124,12 @@ a:hover {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--clearify-primary) 22%, transparent);
+  background: color-mix(in srgb, var(--clearify-primary) 20%, transparent);
   color: inherit;
+}
+
+.dark ::selection {
+  background: color-mix(in srgb, var(--clearify-primary) 25%, transparent);
 }
 
 /* ─── Scrollbar ─── */
