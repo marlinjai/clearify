@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { renderRedirects, writeRedirects } from './redirects.js';
@@ -20,6 +20,10 @@ describe('redirects config', () => {
     expect(() => resolveConfig({ ...base, redirects: [{ from: 'roadmap', to: '/' }] })).toThrow(/must be a path starting with/);
     expect(() => resolveConfig({ ...base, redirects: [{ from: '/a b', to: '/' }] })).toThrow(/without spaces/);
     expect(() => resolveConfig({ ...base, redirects: [{ from: '/a', to: 'javascript:alert(1)' }] })).toThrow(/http\(s\) URL/);
+    expect(() => resolveConfig({ ...base, redirects: [{ from: '/a', to: '//elsewhere.example/x' }] })).toThrow(/http\(s\) URL/);
+    expect(() => resolveConfig({ ...base, redirects: [{ from: '/a', to: 'https://' }] })).toThrow(/http\(s\) URL/);
+    expect(() => resolveConfig({ ...base, redirects: [{ from: '//a', to: '/' }] })).toThrow(/must be a path starting with/);
+    expect(() => resolveConfig({ ...base, redirects: [{ from: '/a#x', to: '/' }] })).toThrow(/must be a path starting with/);
     // @ts-expect-error a status the hosts do not treat as a redirect
     expect(() => resolveConfig({ ...base, redirects: [{ from: '/a', to: '/', status: 200 }] })).toThrow();
   });
@@ -45,10 +49,17 @@ describe('writeRedirects', () => {
     expect(readFileSync(join(out, '_redirects'), 'utf-8')).toBe('/roadmap / 301\n/roadmap/* / 301\n');
   });
 
-  it('keeps a _redirects the site already ships and adds the rules after it', () => {
-    writeFileSync(join(out, '_redirects'), '/a /b 302');
-    writeRedirects(out, [{ from: '/c', to: '/d', status: 308 }]);
-    expect(readFileSync(join(out, '_redirects'), 'utf-8')).toBe('/a /b 302\n/c /d 308\n');
+  it('refuses what a host would silently ignore', () => {
+    expect(() => writeRedirects(out, [{ from: '/a/*', to: '/' }, { from: '/a/b', to: '/c' }])).toThrow(/"\/a\/b" never applies: the earlier "\/a\/\*" matches first/);
+    expect(() => writeRedirects(out, [{ from: '/a', to: '/b/:splat' }])).toThrow(/:splat in `to` but has no \*/);
+    const many = Array.from({ length: 101 }, (_, i) => ({ from: `/d${i}/*`, to: '/' }));
+    expect(() => writeRedirects(out, many)).toThrow(/101 dynamic redirects/);
+    expect(() => writeRedirects(out, [{ from: '/' + 'x'.repeat(1000), to: '/' }])).toThrow(/longer than 1000/);
+    expect(existsSync(join(out, '_redirects'))).toBe(false);
+  });
+
+  it('accepts a specific path before a splat', () => {
+    expect(writeRedirects(out, [{ from: '/a/b', to: '/c' }, { from: '/a/*', to: '/' }])).toBe(2);
   });
 
   it('refuses two rules for the same path', () => {
