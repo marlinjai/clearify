@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, renameSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, renameSync, readdirSync, existsSync, realpathSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { execFileSync } from 'child_process';
@@ -138,7 +138,7 @@ describe('hub tab sources are required by default', () => {
 
   it('uses a stale cache with a warning when the update fails', async () => {
     const repo = makeRepo('goes-away', { 'docs/public/index.md': '# Home\n' });
-    const cache = join(work, 'shared-cache');
+    const cache = join(work, 'cache-per-shape');
     await scan('stale-1', [tab('Shop', repo)], { hub: { projects: [tab('Shop', repo)], cacheDir: cache } });
     renameSync(repo, repo + '-moved');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -168,7 +168,7 @@ describe('hub tab sources are required by default', () => {
   it('fails when a section lies outside the cloned path', async () => {
     const project = tab('Shop', configRepo);
     (project.source as any).path = 'docs/public';
-    await expect(scan('outside-path', [project])).rejects.toThrow(/docs folder "\.\/docs\/guides" of section "Guides" is not in the clone/);
+    await expect(scan('outside-path', [project])).rejects.toThrow(/docs folder "\.\/docs\/guides" of section "Guides" lies outside source\.path "docs\/public"/);
   });
 
   it('fails when placement.sections names a section the project does not have, even beside a valid one', async () => {
@@ -210,6 +210,102 @@ describe('hub tab sources are required by default', () => {
       placement: { kind: 'nested', into: 'Home', docsPath: 'nowhere' },
     };
     await expect(scan('nested-path', [project])).rejects.toThrow(/docs path "nowhere" is not in the clone/);
+  });
+});
+
+describe('only source.path is published', () => {
+  let wideRepo: string;
+  beforeAll(() => {
+    // A module whose own config publishes ./docs, holding plans beside docs/public.
+    wideRepo = makeRepo('wide-config', {
+      'clearify.config.mjs': "export default { name: 'Wide', docsDir: './docs' };",
+      'docs/plan-for-a-client.md': '# A plan that must stay private\n',
+      'docs/public/index.md': '# Public home\n',
+    });
+  });
+
+  it('fails a required tab whose config section lies outside source.path', async () => {
+    await expect(scan('wide', [tab('Wide', wideRepo)])).rejects.toThrow(/docs folder "\.\/docs" of section "Wide" lies outside source\.path "docs\/public"/);
+  });
+
+  it('leaves out a required: false tab with that problem, with a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { scanned } = await scan('wide-optional', [tab('Wide', wideRepo, { required: false })]);
+    expect(scanned.sections!.map((s) => s.label)).toEqual(['Home']);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/left out \(required: false\).*lies outside source\.path/);
+    warn.mockRestore();
+  });
+
+  it('checks out nothing beside the docs folder but the root config files', async () => {
+    const cache = join(work, 'scope-cache');
+    await expect(scan('wide-cache', [], { hub: { projects: [tab('Wide', wideRepo)], cacheDir: cache } })).rejects.toThrow();
+    const clone = readdirSync(cache).map((d) => join(cache, d))[0];
+    expect(existsSync(join(clone, 'docs/public/index.md'))).toBe(true);
+    expect(existsSync(join(clone, 'clearify.config.mjs'))).toBe(true);
+    expect(existsSync(join(clone, 'docs/plan-for-a-client.md'))).toBe(false);
+  });
+
+  it('nests source.path when a nested project names no docsPath, and refuses one outside it', async () => {
+    const nested = (docsPath?: string): HubProject => ({
+      name: 'Wide',
+      description: 'd',
+      source: { kind: 'git', repo: wideRepo, path: 'docs/public' },
+      placement: { kind: 'nested', into: 'Home', ...(docsPath ? { docsPath } : {}) },
+    });
+    const { scanned } = await scan('nested-default', [nested()]);
+    const staged = join(scanned.sections![0].docsDir, 'projects', 'wide');
+    expect(realpathSync(staged)).toMatch(/docs\/public$/);
+    await expect(scan('nested-outside', [nested('docs')])).rejects.toThrow(/docs path "docs" lies outside source\.path "docs\/public"/);
+  });
+});
+
+describe('links and caches cannot widen what is published', () => {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd, stdio: 'pipe' });
+  function linkedRepo(name: string, link: string, target: string): string {
+    const repo = makeRepo(name, { 'docs/plan.md': '# Private plan\n', 'docs/public/index.md': '# Home\n' });
+    mkdirSync(join(repo, link, '..'), { recursive: true });
+    symlinkSync(target, join(repo, link));
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'link');
+    return repo;
+  }
+
+  it('fails a full clone whose docs folder holds a link to a file beside it', async () => {
+    const repo = linkedRepo('file-link', 'docs/public/plan.md', '../plan.md');
+    const project = tab('Linked', repo, { source: { kind: 'git', repo, path: 'docs/public', sparse: false } });
+    await expect(scan('file-link', [project])).rejects.toThrow(/holds a link \(plan\.md\) to files outside source\.path "docs\/public"/);
+  });
+
+  it('fails a nested project whose docs path is a link out of source.path', async () => {
+    const repo = linkedRepo('dir-link', 'docs/public/p', '..');
+    const project: HubProject = {
+      name: 'Linked',
+      description: 'd',
+      source: { kind: 'git', repo, path: 'docs/public', sparse: false },
+      placement: { kind: 'nested', into: 'Home', docsPath: 'docs/public/p' },
+    };
+    await expect(scan('dir-link', [project])).rejects.toThrow(/docs path "docs\/public\/p" is a link to files outside source\.path/);
+  });
+
+  it('never reuses a full clone for a sparse one', async () => {
+    const repo = makeRepo('shared-cache', { 'docs/plan.md': '# Private plan\n', 'docs/public/index.md': '# Home\n' });
+    const cache = join(work, 'shared-cache');
+    const full = tab('Shared', repo, { source: { kind: 'git', repo, path: 'docs', sparse: false } });
+    await scan('shared-full', [], { hub: { projects: [full], cacheDir: cache } });
+    await scan('shared-sparse', [], { hub: { projects: [tab('Shared', repo)], cacheDir: cache } });
+    const clones = readdirSync(cache);
+    expect(clones).toHaveLength(2);
+    const sparseClone = clones.map((d) => join(cache, d)).find((d) => !existsSync(join(d, 'docs/plan.md')));
+    expect(sparseClone).toBeDefined();
+  });
+
+  it('rejects a source.path that leaves the repository or is git pattern syntax', () => {
+    for (const path of ['..', 'docs/../..', '/etc', 'docs/*', 'docs\\public', '!docs']) {
+      const config = { siteUrl: 'https://docs.example.org', hub: { projects: [tab('Bad', plainRepo, { source: { kind: 'git', repo: plainRepo, path } })] } };
+      expect(() => resolveConfig(config as any), path).toThrow(/source\.path must be a folder inside the repository/);
+    }
+    expect(() => resolveConfig({ siteUrl: 'https://docs.example.org', hub: { projects: [tab('Good', plainRepo)] } } as any)).not.toThrow();
   });
 });
 
@@ -345,7 +441,7 @@ describe('per-project OpenAPI', () => {
     symlinkSync(outside, join(repo, 'docs/public/openapi.json'));
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'add', '-A'], { cwd: repo });
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'link'], { cwd: repo });
-    await expect(scan('api-link', [tab('Shop', repo, { openapi: { spec: 'openapi.json' } })])).rejects.toThrow(/link to a file outside/);
+    await expect(scan('api-link', [tab('Shop', repo, { openapi: { spec: 'openapi.json' } })])).rejects.toThrow(/holds a link \(openapi\.json\) to files outside source\.path/);
   });
 
   it('gives each reference a navigation id no section has', async () => {

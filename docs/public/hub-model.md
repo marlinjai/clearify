@@ -146,12 +146,13 @@ The clone command Clearify runs is equivalent to:
 
 ```bash
 git clone --no-checkout --depth 1 --branch main <repo> <cache>
-git -C <cache> sparse-checkout init --cone
-git -C <cache> sparse-checkout set docs/public
+git -C <cache> sparse-checkout set --no-cone /docs/public/ /clearify.config.ts /clearify.config.js /clearify.config.mjs /clearify.data.json /package.json
 git -C <cache> checkout
 ```
 
-Result: one directory per repo in the cache, containing only `docs/public/`. Fast clone, small disk footprint, no ambiguity about which subtree is the docs source.
+Since 2.7.1 the checkout uses non-cone patterns (`/docs/public/` plus the root `clearify.config.*`, `clearify.data.json` and `package.json`), so files beside the docs folder, such as `docs/*.md`, are not checked out at all. Each checkout shape gets its own cache folder, so a sparse build never reuses a full clone or an older cone-mode clone. A section of the project's config that lies outside `source.path`, or a link inside the docs folder that points outside it, fails the build. `source.path` itself must be a folder inside the repository (no `..`, no leading `/`).
+
+Result: one directory per repo in the cache, containing only `docs/public/` and the root config files. Fast clone, small disk footprint, no ambiguity about which subtree is the docs source.
 
 Clones live in `node_modules/.cache/clearify-remote/<slug>/` by default. Override with `hub.cacheDir` in config.
 

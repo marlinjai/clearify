@@ -328,7 +328,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 |--------|-------------------|
 | `'card'` | `href` (required). Card click opens this URL. |
 | `'tab'` | `sections?: 'all' \| 'public' \| string[]` (default `'public'`): which sections from the cloned config to import as tabs. `basePath?`: the URL prefix the hub gives the project, see [Choosing a tab's URL](#choosing-a-tabs-url). |
-| `'nested'` | `into` (required, target section label), `docsPath?` (default `'docs'`), `group?` (optional subfolder name). |
+| `'nested'` | `into` (required, target section label), `docsPath?` (default: `source.path`, else `'docs'`; must lie inside `source.path`), `group?` (optional subfolder name). |
 
 ### Hub backlink
 
@@ -371,14 +371,16 @@ The `placement.sections` field controls which sections from the remote project a
 - `'all'`: import every section defined in the remote config
 - `string[]`: import specific sections by label (e.g. `['Docs', 'API']`)
 
-Each imported section appears as a new tab in the hub site's section switcher. Clearify reads the sections from the project's own `clearify.config.*`. A sparse clone holds only the repository's root files and `source.path`, so a config that imports a file from elsewhere in its repository cannot load there: the build then prints a warning and uses `source.path` as the project's only section. Without `source.path` that config failure fails the build, because the project's draft sections could not be told apart from its public ones. A repository without a config file uses `source.path` (or `./docs` without one) as its only section, and the build log says so.
+Each imported section appears as a new tab in the hub site's section switcher. Clearify reads the sections from the project's own `clearify.config.*`. A sparse clone holds only `source.path` and the root files `clearify.config.*`, `clearify.data.json` and `package.json`, so a config that imports any other file of its repository cannot load there: the build then prints a warning and uses `source.path` as the project's only section. Without `source.path` that config failure fails the build, because the project's draft sections could not be told apart from its public ones. A repository without a config file uses `source.path` (or `./docs` without one) as its only section, and the build log says so.
 
 #### Required sources
 
 A tab or nested project with a `git` source is required by default. The build fails, naming the project and the cause, when:
 
 - the repository cannot be cloned (wrong URL or ref, a private repository without credentials);
-- a section's docs folder is not in the clone (for example `source.path` points to a folder the repository does not have, or a section lies outside `source.path`);
+- a section's docs folder is not in the clone (for example `source.path` points to a folder the repository does not have);
+- a section of the project's own config lies outside `source.path` (its config says `./docs`, the hub clones `docs/public`): only `source.path` is ever published, so files beside it, such as plans in `docs/`, never reach the hub;
+- the docs folder is, or holds, a link to files outside `source.path` (with `sparse: false` those files are on disk, and a link would publish them);
 - a docs folder has no `.md` or `.mdx` pages;
 - `placement.sections` names a section the project does not have, or matches no section at all;
 - its config cannot be loaded and `source.path` is not set (see above);
