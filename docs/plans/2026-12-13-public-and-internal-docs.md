@@ -92,7 +92,11 @@ Not built, on purpose: per-page `public: true` flags (one more thing to forget; 
 4. **Internal surface** per decision D1 and section 7: one branch in Clearify (the generic internal build and the "behind a sign-in" docs page), one in auth-brain (the gate in the SDK, the host on the sign-in allow list, the app grant), then one in the hub (the internal build and its Pages project). Not started until this plan update is merged.
 5. **Curated public changelogs** per decision D3.
 
-Progress (2026-12-15): phase 2 done (Clearify 2.4.x `check --public`; the email editor, receipts and hub docs workflows run it with the Infisical list and gitleaks, also on pull requests); phase 3 done (Clearify 2.5 `redirects`); phase 5 done (release notes for Clearify and the Storage Brain SDK, enforced at release); phase 4 in progress (Clearify `build --internal` first, then the auth-brain gate, then the hub's internal build).
+Progress (2026-12-15): phase 2 done (Clearify 2.4.x `check --public`; the email editor, receipts and hub docs workflows run it with the Infisical list and gitleaks, also on pull requests); phase 3 done (Clearify 2.5 `redirects`); phase 5 done (release notes for Clearify and the Storage Brain SDK, enforced at release); phase 4 in progress: Clearify 2.6 `build --internal` released; the gate released as `createStaticSiteGate` in `@marlinjai/auth-brain-sdk` 2.1.0 (auth-brain#282); the hub's internal build job in review.
+
+**Marlin's yes of 2026-12-15 to the production steps of the internal site**, carried out the same day: the app `internal-docs` granted to Lumitra's company and its workspace "Internal docs" created in production auth-brain; the Cloudflare Pages project `internal-docs` created with `fail_open = false` for production and preview, its custom domain internal-docs.lumitra.co and the CNAME in the lumitra.co zone (Terraform, marlinjai/infra `deployments/internal-docs`). The pinned company id is kept in Infisical (infrastructure project, `/ci-cd/docs-deploy`, `INTERNAL_DOCS_COMPANY_ID`), never in a repository. Rollback: `tfrun.sh destroy` in that Terraform directory, and revoking the grant.
+
+Deviations from the visitor table below, decided while building (say so if you disagree): a request on `*.pages.dev` or a hash address gets a `302`, not a `301`, so no browser caches the redirect for good; the gate checks workspace membership before the second factor, so a person without access is refused at once instead of being sent through a step-up first.
 
 ## 6. Decisions for Marlin
 
