@@ -100,7 +100,7 @@ export function withDescriptionHtml<T>(spec: T): T {
         const responses: Record<string, unknown> = {};
         for (const [code, response] of Object.entries(child)) responses[code] = walk(response, true);
         out[key] = responses;
-      } else out[key] = walk(child, false, NAME_MAPS.has(key));
+      } else out[key] = walk(child, false, !inNameMap && NAME_MAPS.has(key));
     }
     const description = (value as Record<string, unknown>).description;
     if (typeof description === 'string' && description.trim()) {

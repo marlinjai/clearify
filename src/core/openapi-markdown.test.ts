@@ -146,4 +146,11 @@ describe('markup injection', () => {
     } });
     expect(out.properties.responses[DESCRIPTION_HTML_KEY]).toBe('<p>The <code>responses</code></p>');
   });
+
+  it('a schema named like a name map keeps its example as data', () => {
+    const out: any = withDescriptionHtml({ type: 'object', properties: {
+      properties: { type: 'object', example: { description: '**raw**' } },
+    } });
+    expect(out.properties.properties.example).toEqual({ description: '**raw**' });
+  });
 });
