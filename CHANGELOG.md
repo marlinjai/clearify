@@ -1,3 +1,10 @@
+## [2.13.2](https://github.com/marlinjai/clearify/compare/v2.13.1...v2.13.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **theme:** break long words in headings and inline code on a phone ([#37](https://github.com/marlinjai/clearify/issues/37)) ([39fa6cc](https://github.com/marlinjai/clearify/commit/39fa6ccf5cfa5dcdaff29bb9eeaebc4956bf0170))
+
 ## [2.13.1](https://github.com/marlinjai/clearify/compare/v2.13.0...v2.13.1) (2026-12-16)
 
 
