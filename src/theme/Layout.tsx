@@ -35,6 +35,7 @@ export function Layout({ config, sections, children }: LayoutProps) {
             open={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
             hubProject={config.hubProject}
+            siteName={config.name}
           />
           <Content>{children}</Content>
           <TableOfContents />

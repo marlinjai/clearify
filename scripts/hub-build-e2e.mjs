@@ -157,7 +157,32 @@ try {
   const notFound = existsSync(join(out, '404.html')) ? readFileSync(join(out, '404.html'), 'utf-8') : '';
   expect('the build writes 404.html with the site chrome', notFound.includes('This page could not be found.') && notFound.includes('Search the docs') && notFound.includes('clearify-header'));
   expect('404.html is titled, kept out of search engines and has no canonical address', notFound.includes('<title>Page not found | Example Hub</title>') && notFound.includes('<meta name="robots" content="noindex" />') && !notFound.includes('rel="canonical"') && !notFound.includes('og:url'));
-  expect('project groups follow hub.groups', home.indexOf('>Apps<') > -1 && home.indexOf('>Apps<') < home.indexOf('>Libraries and tools<'));
+  const grid = home.slice(home.indexOf('</aside>'));
+  expect('project groups follow hub.groups', grid.indexOf('>Apps<') > -1 && grid.indexOf('>Apps<') < grid.indexOf('>Libraries and tools<'));
+  // Product switcher: a closed disclosure in the header and in the sidebar,
+  // its links in the pre-rendered page; only built tabs are products.
+  const switcherPanel = (html, variant) => {
+    const at = html.indexOf(`clearify-product-switcher--${variant}`);
+    return at === -1 ? '' : html.slice(at, html.indexOf('</nav>', at));
+  };
+  const homeSwitcher = switcherPanel(home, 'header');
+  expect('the header has a closed product switcher', homeSwitcher.includes('aria-expanded="false"') && /<nav id="[^"]+" aria-label="Products" hidden=""/.test(homeSwitcher), homeSwitcher.slice(0, 400));
+  expect('the switcher links each built tab under its group, not a card', homeSwitcher.includes('>Libraries and tools<') && homeSwitcher.includes('href="/shop"') && !homeSwitcher.includes('Ledger'));
+  expect('the sidebar carries the same switcher for narrow screens', switcherPanel(home, 'sidebar').includes('href="/shop"'));
+  expect('on the hub home only the hub itself is current', (homeSwitcher.match(/aria-current=/g) ?? []).length === 1 && /aria-current="page" href="\/"/.test(homeSwitcher));
+  const shopHome = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
+  const shopSwitcher = switcherPanel(shopHome, 'header');
+  expect('on a product page the switcher names and marks it', shopSwitcher.includes('clearify-product-switcher-name">Example Shop<') && /aria-current="page" href="\/shop"/.test(shopSwitcher), shopSwitcher.slice(0, 600));
+  const sidebarOf = (html) => html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
+  const shopSidebar = sidebarOf(shopHome);
+  expect('a product sidebar ends in an API reference link, not an API pill', shopSidebar.includes('href="/shop/api"') && shopSidebar.includes('>API reference<') && !shopSidebar.includes('>Example Shop API<'), shopSidebar.slice(-1200));
+  expect('a product sidebar leaves out the hub pages', !shopSidebar.includes('href="/get-started"'));
+  expect('a product guide page does not list every operation', !shopSidebar.includes('List orders'));
+  const apiSidebar = sidebarOf(api);
+  expect('the API page opens its entry with the overview and tags', apiSidebar.includes('>API reference<') && apiSidebar.includes('>Overview<') && apiSidebar.includes('>Orders<'), apiSidebar.slice(-1500));
+  expect('the API page keeps its product in the switcher', switcherPanel(api, 'header').includes('clearify-product-switcher-name">Example Shop<'));
+  const homeSidebar = sidebarOf(home);
+  expect('the hub home sidebar shows the hub pages, not a product', homeSidebar.includes('href="/get-started"') && !homeSidebar.includes('href="/shop/api"'));
   const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
   expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
   expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
@@ -224,7 +249,8 @@ try {
   expect('the same tab with required: false is left out and the build passes', optional.code === 0 && /left out \(required: false\)/.test(optional.out), optional.out.slice(-800));
   expect('the left-out tab has no pages', !existsSync(join(optional.root, 'docs-dist', 'missing')));
 } finally {
-  rmSync(work, { recursive: true, force: true });
+  // KEEP_E2E=1 keeps the built hubs, to serve one for a browser check.
+  if (!process.env.KEEP_E2E) rmSync(work, { recursive: true, force: true });
 }
 
 if (failed) process.exit(1);

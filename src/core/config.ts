@@ -447,6 +447,7 @@ export async function resolveSections(config: ClearifyConfig, root: string): Pro
         draft,
         sitemap,
         exclude,
+        ...(s.product ? { product: s.product } : {}),
       };
     });
 
@@ -820,12 +821,18 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
   // Tab placements with a git source: clone the repo, read its config, and add
   // its sections to the host's sections.
   const embedSections: { section: SectionConfig; owner: string }[] = [];
+  const productKeys = new Set<string>();
   const hubApiSpecs: ResolvedApiSpec[] = [];
   for (const project of merged) {
     // Set again below only when the tab is pulled.
     delete project.homePath;
+    delete project.productKey;
     if (project.source.kind !== 'git' || project.placement.kind !== 'tab') continue;
     const placement = project.placement;
+    // Ties the tab's sections and API reference to its switcher entry.
+    let productKey = slugify(project.name) || 'product';
+    for (let n = 2; productKeys.has(productKey); n++) productKey = `${slugify(project.name) || 'product'}-${n}`;
+    productKeys.add(productKey);
     const { kind: _kind, ...gitSource } = project.source;
 
     let localPath: string;
@@ -935,7 +942,7 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
       } else {
         basePath = s.basePath ?? '/' + slugify(label);
       }
-      pulled.push({ label, docsDir, basePath, draft: s.draft, sitemap: s.sitemap, exclude: s.exclude });
+      pulled.push({ label, docsDir, basePath, draft: s.draft, sitemap: s.sitemap, exclude: s.exclude, product: productKey });
     }
     if (problem) {
       reportHubFailure(project, 'tab', problem);
@@ -965,6 +972,7 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
         specPath,
         basePath: project.openapi.basePath ?? (tabBase === '/' ? '/api' : `${tabBase}/api`),
         owner: `hub project "${project.name}"`,
+        product: productKey,
       };
       // Read and check the spec now, so `required: false` covers a bad spec too.
       try {
@@ -982,8 +990,9 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     }
 
     for (const section of pulled) embedSections.push({ section, owner: `hub project "${project.name}"` });
-    // The hub home's card for this project links here.
+    // The hub home's card and the product switcher link here.
     project.homePath = pulled[0].basePath;
+    project.productKey = productKey;
     console.log(`  Hub tab "${project.name}": ${pulled.length} section(s) pulled at ${pulled.map((s) => s.basePath).join(', ')}`);
   }
 

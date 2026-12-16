@@ -484,3 +484,34 @@ describe('resolveSections after a scan', () => {
     expect(shop?.docsDir).toMatch(/docs\/public$/);
   });
 });
+
+describe('products', () => {
+  it('ties every pulled section to its project, which records its key and home', async () => {
+    const project = tab('Shop', configRepo, {}, { basePath: '/shop', sections: 'all' });
+    const { scanned } = await scan('product-keys', [project]);
+    const pulled = scanned.sections!.filter((s) => s.basePath?.startsWith('/shop'));
+    expect(pulled.length).toBeGreaterThan(1);
+    expect(new Set(pulled.map((s) => s.product))).toEqual(new Set(['shop']));
+    expect(scanned.sections!.find((s) => s.label === 'Home')?.product).toBeUndefined();
+    const recorded = scanned.hub!.projects!.find((p) => p.name === 'Shop')!;
+    expect(recorded).toMatchObject({ productKey: 'shop', homePath: '/shop' });
+  });
+
+  it('gives two projects whose names slug alike distinct keys', async () => {
+    const { scanned } = await scan('product-dup', [
+      tab('Example Shop', plainRepo, {}, { basePath: '/a' }),
+      tab('Example-Shop', plainRepo, {}, { basePath: '/b' }),
+    ]);
+    const keys = scanned.hub!.projects!.map((p) => p.productKey);
+    expect(keys).toEqual(['example-shop', 'example-shop-2']);
+    expect(scanned.sections!.find((s) => s.basePath === '/b')?.product).toBe('example-shop-2');
+  });
+
+  it('records no product for a tab that was left out', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { scanned } = await scan('product-failed', [tab('Gone', join(work, 'repos', 'does-not-exist'), { required: false })]);
+    expect(scanned.hub!.projects![0].productKey).toBeUndefined();
+    expect(scanned.hub!.projects![0].homePath).toBeUndefined();
+    warn.mockRestore();
+  });
+});
