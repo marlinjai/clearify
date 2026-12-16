@@ -10,6 +10,8 @@
 //     [--baseline installed | <npm version or tag> | none]  (default installed:
 //      the Clearify the hub's lockfile pins at --ref, the one its deploy runs)
 //     [--allow-removed '<why the missing pages are intended>'] [--keep]
+//     [--prebuild '<shell command>']  (run in each snapshot before its build,
+//      as the hub's CI does, e.g. a script that generates pages)
 //
 // The hub is read with `git archive`, so only committed files of --ref count
 // (default HEAD; use origin/main after a fetch for what the hub deploys; files
@@ -46,6 +48,7 @@ function parseArgs(argv) {
     else if (a === '--baseline-cli') opts.baselineCli = resolve(value());
     else if (a === '--allow-removed') opts.allowRemoved = value();
     else if (a === '--keep') opts.keep = true;
+    else if (a === '--prebuild') opts.prebuild = value();
     else throw new Error(`unknown argument ${a}`);
   }
   opts.hub ??= process.env.CLEARIFY_HUB_CANARY;
@@ -71,13 +74,16 @@ export function routesOf(outDir) {
 }
 
 function run(label, command, args, cwd, env = {}) {
-  const r = spawnSync(command, args, { cwd, encoding: 'utf-8', env: { ...process.env, CI: '1', ...env } });
-  const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+  // spawnSync's default output limit (1 MiB) kills a verbose install, prebuild
+  // or build before it finishes.
+  const r = spawnSync(command, args, { cwd, encoding: 'utf-8', maxBuffer: 1 << 28, env: { ...process.env, CI: '1', ...env } });
+  // r.error says why a command did not run to its end (not found, too much output).
+  const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}`;
   return { ok: r.status === 0, out, label };
 }
 
 /** A copy of the hub at `ref`, with its own node_modules folder. */
-function snapshot(hub, ref, work, name) {
+function snapshot(hub, ref, work, name, prebuild) {
   const dir = join(work, name);
   mkdirSync(dir, { recursive: true });
   const archive = execFileSync('git', ['-C', hub, 'archive', '--format=tar', ref], { maxBuffer: 1 << 30 });
@@ -88,6 +94,11 @@ function snapshot(hub, ref, work, name) {
     const frozen = existsSync(join(dir, 'pnpm-lock.yaml')) ? ['--frozen-lockfile'] : [];
     const install = run('install', 'pnpm', ['install', '--ignore-scripts', ...frozen], dir);
     if (!install.ok) throw new Error(`pnpm install failed in the hub snapshot:\n${install.out.slice(-2000)}`);
+  }
+  if (prebuild) {
+    // What the hub's CI runs before `clearify build` (pages it generates).
+    const pre = run('prebuild', 'sh', ['-c', prebuild], dir);
+    if (!pre.ok) throw new Error(`the prebuild command failed in the ${name} snapshot:\n${pre.out.slice(-2000)}`);
   }
   return { dir, env: { CLEARIFY_HUB_CACHE_DIR: join(work, `${name}-clones`) } };
 }
@@ -130,7 +141,7 @@ async function main() {
   try {
     console.log(`hub canary: ${hub} at ${opts.ref}`);
 
-    const candidate = snapshot(hub, opts.ref, work, 'candidate');
+    const candidate = snapshot(hub, opts.ref, work, 'candidate', opts.prebuild);
     const candidateDir = candidate.dir;
     const build = run('candidate build', process.execPath, [cli, 'build'], candidateDir, candidate.env);
     if (!build.ok) {
@@ -172,7 +183,7 @@ async function main() {
     for (const w of candidateWarnings) console.log(`      ${w}`);
 
     if (opts.baseline !== 'none' || opts.baselineCli) {
-      const baseline = snapshot(hub, opts.ref, work, 'baseline');
+      const baseline = snapshot(hub, opts.ref, work, 'baseline', opts.prebuild);
       const baselineDir = baseline.dir;
       let baselineCli = opts.baselineCli;
       let pkg = baselineCli;
