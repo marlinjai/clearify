@@ -1,3 +1,10 @@
+# [2.12.0](https://github.com/marlinjai/clearify/compare/v2.11.1...v2.12.0) (2026-12-16)
+
+
+### Features
+
+* **[secure]:** relative links and images resolve against the source file ([#34](https://github.com/marlinjai/clearify/issues/34)) ([6a0fe00](https://github.com/marlinjai/clearify/commit/6a0fe00919df2fdf4aa2467dbbeabf0c2026a19c)), closes [../guide/README.md#a](https://github.com/../guide/README.md/issues/a)
+
 ## [2.11.1](https://github.com/marlinjai/clearify/compare/v2.11.0...v2.11.1) (2026-12-16)
 
 
