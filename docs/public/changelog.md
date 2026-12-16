@@ -14,6 +14,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 
 ## 2.13 (2026-12-16)
 
+- **2.13.2: long words no longer widen a page on a phone.** A heading that is one long word (a generated reference title such as a function or constant name) and inline code without a break (an address, a hash) made the whole page scroll sideways on a narrow screen. They now break where they have to; code blocks and tables still scroll in their own frame.
 - **2.13.1: the API version badge no longer doubles the prefix.** A spec whose `info.version` already reads `v1` showed "vv1". The badge adds "v" only to a version that starts with a digit (`1.0.0` reads "v1.0.0").
 - **2.13.1: the package's homepage is the docs site.** npm and the GitHub repository now link https://docs.lumitra.co/clearify instead of the repository itself.
 - **Product switcher.** A hub's header names the product of the page and opens a list of every product, grouped by `group` in the order of `hub.groups`. Each product's sidebar holds only its own pages, so the hub no longer shows one pill per project. At 768 pixels and narrower the switcher sits at the top of the sidebar. See [Products](./configuration.md#products).
