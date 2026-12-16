@@ -71,6 +71,25 @@ try {
   const broken = run(['check']);
   expect('a link to a missing page is reported', broken.code === 1 && broken.out.includes('./missing.md'), broken.out);
   writeFileSync(join(root, 'docs', 'public', 'guide.md'), '---\ntitle: Guide\n---\n# Guide\n\nNothing to see.\n');
+  // A folder page links from its folder; a code block and a module: link are
+  // not checked in the sources (module links are checked in the built site).
+  mkdirSync(join(root, 'docs', 'public', 'sub'), { recursive: true });
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'index.md'), '---\ntitle: Sub\n---\n# Sub\n\nSee [the page](./page.md) and [storage](module:storage/quickstart).\n\n```md\n[an example](./not-a-page.md)\n```\n');
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'page.md'), '---\ntitle: Page\n---\n# Page\n');
+  // README.md is a page of its own (/sub/README), so its links start in /sub
+  // like any page's. A ```` fence holds a ``` line; a ```js line inside a
+  // fence does not close it; a ~~~ fence holds ``` too.
+  writeFileSync(
+    join(root, 'docs', 'public', 'sub', 'README.md'),
+    '---\ntitle: Readme\n---\n# Readme\n\n[the page](./page.md)\n\n````md\n```\n[a](./gone-1.md)\n```\n[b](./gone-2.md)\n````\n\n```\n```js\n[c](./gone-3.md)\n```\n\n~~~\n```\n[d](./gone-4.md)\n~~~\n',
+  );
+  const folder = run(['check']);
+  expect('a folder page and a README link from their folder; code blocks and module: links are skipped', folder.code === 0 && folder.out.includes('No broken links found'), folder.out);
+  // After a fence that closes, links are checked again.
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'page.md'), '---\ntitle: Page\n---\n# Page\n\n```\nx\n```\n\n[after](./after-the-fence.md)\n');
+  const after = run(['check']);
+  expect('a link after a closed code block is checked', after.code === 1 && after.out.includes('./after-the-fence.md'), after.out);
+  rmSync(join(root, 'docs', 'public', 'sub'), { recursive: true });
 
   const build = run(['build']);
   expect('the site builds', build.code === 0, build.out.slice(-2000));
@@ -110,6 +129,17 @@ try {
     await browser.close();
     server.close();
   }
+
+  const built = run(['check', '--built']);
+  expect('check --built passes on a built site', built.code === 0 && built.out.includes('none broken'), built.out);
+  const guideHtml = join(root, 'docs-dist', 'guide', 'index.html');
+  const guideBefore = readFileSync(guideHtml, 'utf-8');
+  writeFileSync(guideHtml, guideBefore.replace('</body>', '<a href="/#no-such-anchor">x</a><a href="/nowhere">y</a></body>'));
+  const builtBroken = run(['check', '--built', 'docs-dist']);
+  expect('check --built fails on a missing anchor and page, naming both', builtBroken.code === 1 && builtBroken.out.includes('/#no-such-anchor  (no such anchor on the page)') && builtBroken.out.includes('/nowhere  (no such page or file)'), builtBroken.out);
+  writeFileSync(guideHtml, guideBefore);
+  const builtNone = run(['check', '--built', 'no-such-dir']);
+  expect('check --built without a build says to build first', builtNone.code === 1 && builtNone.out.includes('Run `clearify build` first'), builtNone.out);
 
   let redirects = '';
   try { redirects = readFileSync(join(root, 'docs-dist', '_redirects'), 'utf-8'); } catch {}

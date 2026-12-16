@@ -72,8 +72,21 @@ Write links and images relative to the Markdown file, the way GitHub and editors
 
 - A link to another page (`[Setup](./setup.md)`, `[Install](../guide/setup.md#install)`, `[Guide](./guide/)`) becomes that page's address, with the section's `basePath` and a hub tab's prefix, and keeps its `#anchor`. A link to a folder (`./guide/`) finds its `index.md`, `index.mdx` or `README.md`; a link to a `README.md` or `index.md` that is not a page itself falls back to its folder's page; a name without an extension (`./setup`) finds `setup.md` or `setup.mdx`, and when there is no such page or file it is read as an address beside the page, the way the file reads, if the site has a page or API reference there: `api.md` at `/shop/api` links `./api-reference` to `/shop/api-reference`, which also reaches pages without a Markdown file, such as an API reference. The browser alone would have resolved it from `/shop/api/`, one level too deep.
 - An image or another file beside the Markdown (`![Create a project](./images/create.png)`, `[Price list](./files/prices.pdf)`) is copied into the build output, with a content hash in its name, and the page points at the copy. In an `.mdx` page the same holds for `<img src="./images/create.png" />`, and a page link works in the `href` of any component, such as `<Card href="./setup.md">`.
-- A target that does not exist is left as written, and the build prints a warning that names the page. So is a file outside the docs folder: it is not published.
-- Addresses that start with `/`, `#` or a scheme (`https:`, `mailto:`) are left alone. Reference-style links and images (`![shot][a]` with `[a]: ./images/a.png`) work the same way.
+- A link to another product of a hub is written `module:<module>/<page>`, for example `[Quickstart](module:storage/quickstart#install)`. In a hub, `<module>` is the base path of a section a `tab` project pulled in, without its slash (`storage` for `/storage`, `tools/cli` for `/tools/cli`; the longest one that matches wins), and the link becomes `/storage/quickstart#install`. In a product's own site the link is read against [`hubProject.hubUrl`](./configuration.md#hub-backlink) and becomes `https://docs.example.com/storage/quickstart#install`. A module the hub does not have, or a site with neither a hub nor a `hubUrl`, leaves the link as written with a warning.
+- A target that does not exist is left as written, and the build prints a warning that names the page. So is a file outside the docs folder: it is not published. `clearify check --built` fails on both (see [Check links](#check-links)).
+- Addresses that start with `/`, `#` or another scheme (`https:`, `mailto:`) are left alone. Reference-style links and images (`![shot][a]` with `[a]: ./images/a.png`) work the same way.
+
+### Check links
+
+Two checks, before and after the build:
+
+- **`clearify check`** reads the Markdown sources: it validates the frontmatter and fails (exit code 1) on a relative or absolute page link that names no page of the site. It skips code blocks, anchors and `module:` links, because only the build knows the other products' pages and the headings' ids.
+- **`clearify check --built`** reads the built site (`outDir`, or the folder you name: `clearify check --built docs-dist`). It fails on every internal link or source that names no page or file of the output, on every `#anchor` that is no `id` on its page (`#` and `#top` always work), and on a `module:` link the build could not resolve. In a hub this covers every product and API reference. Run it in CI after `clearify build`.
+
+```bash
+pnpm exec clearify build
+pnpm exec clearify check --built
+```
 
 ## Frontmatter
 

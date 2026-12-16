@@ -66,7 +66,7 @@ A static host can keep a removed page online: Cloudflare Pages may serve a file 
 
 ## Cloudflare Pages (Recommended)
 
-Cloudflare Pages gives you global CDN, automatic HTTPS, and preview deployments on PRs — all on the free tier.
+Cloudflare Pages gives you global CDN, automatic HTTPS, and preview deployments on pull requests, all on the free tier.
 
 ### GitHub Actions Workflow
 
@@ -101,6 +101,9 @@ jobs:
 
       # Fail before upload if the output holds anything not declared public.
       - run: pnpm exec clearify check --public
+
+      # Fail on a link or #anchor that names nothing in the output.
+      - run: pnpm exec clearify check --built
 
       - name: Deploy to Cloudflare Pages
         run: pnpm exec wrangler pages deploy docs-dist/ --project-name=my-docs
@@ -189,4 +192,4 @@ npx serve docs-dist
 rsync -avz docs-dist/ user@server:/var/www/docs/
 ```
 
-Works with GitHub Pages, AWS S3 + CloudFront, Firebase Hosting, Fly.io, or a plain Nginx/Caddy server — anything that can serve static files.
+Works with GitHub Pages, AWS S3 + CloudFront, Firebase Hosting, Fly.io, or a plain Nginx or Caddy server: anything that can serve static files.

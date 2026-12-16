@@ -316,7 +316,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `icon` | `string` | - | An emoji, or a path to an image file relative to the hub root (`./assets/icons/shop.svg`) or a URL. A file is copied into the build like the logo and drawn at 20 pixels in the text colour, so a one-colour SVG follows light and dark mode. A missing file fails the build. In a scanned project's `hubProject.icon` the path is relative to that project. |
 | `tags` | `string[]` | - | Category tags shown on the card |
 | `group` | `string` | - | Group name for organizing projects in the hub grid and the product switcher |
-| `hubUrl` | `string` | - | URL of the parent hub site (enables sidebar backlink) |
+| `hubUrl` | `string` | - | URL of the parent hub site (enables sidebar backlink; `module:` links in the project's own site resolve against it, see [Links and images](./getting-started.md#links-and-images)) |
 | `hubName` | `string` | `'Hub'` | Display name for the hub backlink (e.g. `'ERP Suite'`) |
 
 #### `source` shape

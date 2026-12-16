@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import mdx from '@mdx-js/rollup';
 import remarkGfm from 'remark-gfm';
 import { remarkRelativeLinks } from '../core/remark-relative-links.js';
+import { remarkHtmlAnchors } from '../core/remark-html-anchors.js';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 import rehypeShiki from '@shikijs/rehype';
@@ -69,7 +70,7 @@ function createDevConfig(overrides: { userRoot?: string; mermaidStrategy?: 'clie
       }),
       {enforce: 'pre', ...mdx({
         providerImportSource: '@mdx-js/react',
-        remarkPlugins: [remarkMermaidToComponent, remarkRelativeLinks, remarkGfm, remarkFrontmatter, [remarkMdxFrontmatter, { name: 'frontmatter' }]],
+        remarkPlugins: [remarkMermaidToComponent, remarkRelativeLinks, remarkHtmlAnchors, remarkGfm, remarkFrontmatter, [remarkMdxFrontmatter, { name: 'frontmatter' }]],
         rehypePlugins: [
           rehypeHeadingIds,
           [rehypeShiki, {

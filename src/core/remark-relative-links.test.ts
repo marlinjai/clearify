@@ -77,6 +77,9 @@ describe('remarkRelativeLinks: page links', () => {
     expect(links(run('[ref](./api-reference#auth) [up](../pricing)', 'docs/guide/api.md'))).toEqual(['/studio/guide/api-reference#auth', '/studio/pricing']);
     // A folder page starts in its own folder.
     expect(links(run('[ref](./api-reference)', 'docs/guide/README.md'))).toEqual(['/studio/guide/api-reference']);
+    // A README.md served as a page of its own starts in its parent, like any page.
+    setPageRoutes([{ filePath: join(root, 'docs/guide/README.md'), path: '/studio/guide/README' }], ['/studio/guide/api-reference']);
+    expect(links(run('[ref](./api-reference)', 'docs/guide/README.md'))).toEqual(['/studio/guide/api-reference']);
     expect(warnings).toEqual([]);
   });
   it('warns when such a link climbs above the site', () => {
@@ -190,5 +193,69 @@ describe('remarkRelativeLinks: files', () => {
     const tree: any = fromMarkdown('![a](./x.png)');
     remarkRelativeLinks()(tree, {});
     expect(find(tree, (n) => n.type === 'image')[0].url).toBe('./x.png');
+  });
+});
+
+describe('remarkRelativeLinks: module links', () => {
+  const hub = (extra: Partial<Parameters<typeof setLinkTargets>[0]> = {}) =>
+    setLinkTargets({
+      routes: [
+        { filePath: join(root, 'docs/guide/setup.md'), path: '/studio/guide/setup' },
+        { filePath: join(root, 'docs/index.md'), path: '/storage/quickstart' },
+        { filePath: join(root, 'docs/guide/README.md'), path: '/storage' },
+        { filePath: join(root, 'docs/other.mdx'), path: '/tools/cli/install' },
+      ],
+      apiBasePaths: ['/storage/api'],
+      roots: [join(root, 'docs')],
+      modules: ['/studio', '/storage', '/tools', '/tools/cli/'],
+      ...extra,
+    });
+
+  it('resolves to the page in the hub, keeping the anchor and query', () => {
+    hub();
+    expect(links(run('[a](module:storage/quickstart#install) [b](module:storage) [c](module:storage/api/orders?x=1) [d](MODULE:storage/quickstart/)'))).toEqual([
+      '/storage/quickstart#install',
+      '/storage',
+      '/storage/api/orders?x=1',
+      '/storage/quickstart',
+    ]);
+    expect(warnings).toEqual([]);
+  });
+  it('matches the longest base path', () => {
+    hub();
+    expect(links(run('[a](module:tools/cli/install)'))).toEqual(['/tools/cli/install']);
+    expect(warnings).toEqual([]);
+  });
+  it('rewrites a missing page of a known module, with a warning', () => {
+    hub();
+    expect(links(run('[a](module:storage/nope)'))).toEqual(['/storage/nope']);
+    expect(warnings).toEqual([expect.stringContaining('names no page of the module "storage"')]);
+  });
+  it('leaves an unknown module as written, naming the modules', () => {
+    hub();
+    expect(links(run('[a](module:mail/quickstart) [b](module:)'))).toEqual(['module:mail/quickstart', 'module:']);
+    expect(warnings[0]).toContain('names no module of this hub (modules: storage, studio, tools, tools/cli)');
+    expect(warnings[1]).toContain('names no module');
+  });
+  it("reads a module's own site against its hub", () => {
+    setLinkTargets({ routes: [], roots: [join(root, 'docs')], hubUrl: 'https://docs.example.org/' });
+    expect(links(run('[a](module:storage/quickstart#install)'))).toEqual(['https://docs.example.org/storage/quickstart#install']);
+    expect(warnings).toEqual([]);
+  });
+  it('without a hub, leaves the link as written with a warning', () => {
+    setLinkTargets({ routes: [], roots: [join(root, 'docs')] });
+    expect(links(run('[a](module:storage/quickstart)'))).toEqual(['module:storage/quickstart']);
+    expect(warnings).toEqual([expect.stringContaining('needs a hub')]);
+  });
+  it('resolves reference definitions and JSX hrefs', () => {
+    hub();
+    const tree = run('[a][ref]\n\n[ref]: module:storage/quickstart#top');
+    expect(find(tree, (n) => n.type === 'definition')[0].url).toBe('/storage/quickstart#top');
+    const jsx: any = {
+      type: 'root',
+      children: [{ type: 'mdxJsxFlowElement', name: 'Card', attributes: [{ type: 'mdxJsxAttribute', name: 'href', value: 'module:storage' }], children: [] }],
+    };
+    remarkRelativeLinks()(jsx, { path: join(root, 'docs/guide/setup.md') });
+    expect(jsx.children[0].attributes[0].value).toBe('/storage');
   });
 });

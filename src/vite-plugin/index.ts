@@ -127,6 +127,11 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     setLinkTargets({
       routes: allRoutes,
       apiBasePaths: apiSpecs.map((spec) => spec.basePath),
+      // module:<name>/<page> links: the base paths of every section a hub
+      // tab pulled in (a tab without its own basePath keeps each section's),
+      // or the parent hub.
+      modules: visibleSections.filter((section) => section.product !== undefined).map((section) => section.basePath),
+      hubUrl: config.hubProject?.hubUrl,
       roots: [
         ...visibleSections.map((section) => section.docsDir),
         ...[rootFiles.readmePath, rootFiles.changelogPath, rootFiles.roadmapPath].filter((p): p is string => !!p).map((p) => dirname(p)),
