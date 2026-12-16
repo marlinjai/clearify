@@ -2,6 +2,7 @@ import React from 'react';
 import hub from 'virtual:clearify/hub';
 import { ProjectCard } from './ProjectCard.js';
 import { groupProjects } from './project-groups.js';
+import { headingSlug } from '../../core/heading-ids.js';
 import type { HubProject } from '../../types/index.js';
 
 interface ProjectGridProps {
@@ -87,7 +88,9 @@ export function ProjectGrid({ cols = 3, children }: ProjectGridProps) {
     <div style={{ marginBottom: '1.5rem' }}>
       {groupOrder.map((groupName) => (
         <div key={groupName} style={{ marginBottom: '1.5rem' }}>
+          {/* An id like a Markdown heading's, so "#libraries-and-tools" reaches the group. */}
           <h2
+            id={headingSlug(groupName)}
             style={{
               fontSize: '1.25rem',
               fontWeight: 600,
@@ -107,6 +110,7 @@ export function ProjectGrid({ cols = 3, children }: ProjectGridProps) {
         <div style={{ marginBottom: '1.5rem' }}>
           {groupOrder.length > 0 && (
             <h2
+              id="other-projects"
               style={{
                 fontSize: '1.25rem',
                 fontWeight: 600,

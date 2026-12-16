@@ -107,7 +107,9 @@ try {
     {
       'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
       'assets/icons/ledger.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="ledger-icon"/>',
-      'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n<ProjectGrid />\n',
+      'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n[Use a package](#libraries-and-tools)\n\n<ProjectGrid />\n',
+      // A generated reference marks its targets with empty HTML anchors.
+      'docs/reference.md': '---\ntitle: Reference\n---\n# Reference\n\n| Property | Type |\n|---|---|\n| <a id="property-actions"></a> `actions?` | [`Actions`](#property-actions) |\n',
       'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
     },
   );
@@ -188,6 +190,10 @@ try {
   expect('module: links resolve to the product pages, anchors kept', started.includes('href="/shop/quickstart"') && started.includes('href="/shop#orders"'), started.match(/<a href="[^"]*">(the shop quickstart|its orders)/g)?.join(' '));
   const builtCheck = spawnSync(process.execPath, [cli, 'check', '--built'], { cwd: ok.root, encoding: 'utf-8' });
   expect('clearify check --built passes on the hub build, anchors included', builtCheck.status === 0 && /none broken/.test(builtCheck.stdout), builtCheck.stdout + builtCheck.stderr);
+  const reference = readFileSync(join(out, 'reference', 'index.html'), 'utf-8');
+  expect('an empty HTML anchor in a Markdown table is kept', reference.includes('<a id="property-actions"></a>') && reference.includes('href="#property-actions"'), reference.match(/<td>.{0,120}/)?.[0]);
+  const hubHome = readFileSync(join(out, 'index.html'), 'utf-8');
+  expect('a project group heading has the id a Markdown heading would', hubHome.includes('id="libraries-and-tools"'));
   expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
   expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
