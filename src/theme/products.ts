@@ -34,6 +34,9 @@ export function productGroups(hub: { projects?: HubProject[]; groups?: string[] 
 
 /** The section whose base path holds the address, the longest match winning. */
 function matchSection(pathname: string, sections: SectionNavigation[]): SectionNavigation | undefined {
+  // An address that is no page (the 404 page) belongs to the site itself,
+  // even when a hub tab sits at "/".
+  if (pathname === '') return sections.find((s) => s.basePath === '/' && s.product === undefined);
   let best: SectionNavigation | undefined;
   for (const section of sections) {
     const bp = section.basePath;

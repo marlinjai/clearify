@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import hub from 'virtual:clearify/hub';
 import sections from 'virtual:clearify/navigation';
@@ -26,6 +26,23 @@ export function ProductSwitcher({ siteName, variant }: { siteName: string; varia
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  // Pixels the header panel moves left to stay inside the viewport.
+  const [shift, setShift] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!open || variant !== 'header' || !panelRef.current) return;
+    panelRef.current.style.transform = '';
+    const rect = panelRef.current.getBoundingClientRect();
+    const overflow = rect.right - (window.innerWidth - 16);
+    setShift(overflow > 0 ? Math.min(overflow, rect.left - 16) : 0);
+  }, [open, variant]);
+
+  /** Close from a link: focus goes back to the button, not to the page. */
+  const closeFromLink = () => {
+    setOpen(false);
+    if (variant === 'header') buttonRef.current?.focus();
+  };
 
   // A new page closes the panel.
   useEffect(() => setOpen(false), [location.pathname]);
@@ -79,12 +96,22 @@ export function ProductSwitcher({ siteName, variant }: { siteName: string; varia
           </span>
         )}
         <span className="clearify-product-switcher-name">{current?.name ?? 'All products'}</span>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" style={{ flexShrink: 0 }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </button>
-      <nav id={panelId} aria-label="Products" hidden={!open} className="clearify-product-switcher-panel">
-        <Link to="/" className="clearify-product-switcher-link" aria-current={activeKey === undefined && pagePath !== '' ? 'true' : undefined} onClick={() => setOpen(false)}>
+      <nav
+        ref={panelRef}
+        id={panelId}
+        aria-label="Products"
+        hidden={!open}
+        className="clearify-product-switcher-panel"
+        style={shift ? { transform: `translateX(-${shift}px)` } : undefined}
+        // A press inside the panel keeps focus where it is, so the blur
+        // handler does not close it before a click lands (Safari).
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <Link to="/" className="clearify-product-switcher-link" aria-current={pagePath === '/' ? 'page' : undefined} onClick={closeFromLink}>
           <span className="clearify-product-switcher-link-name">{siteName}</span>
           <span className="clearify-product-switcher-link-note">All products</span>
         </Link>
@@ -97,8 +124,8 @@ export function ProductSwitcher({ siteName, variant }: { siteName: string; varia
                   <Link
                     to={product.homePath}
                     className="clearify-product-switcher-link"
-                    aria-current={product.key === activeKey ? 'true' : undefined}
-                    onClick={() => setOpen(false)}
+                    aria-current={product.key === activeKey ? (pagePath === product.homePath ? 'page' : 'true') : undefined}
+                    onClick={closeFromLink}
                   >
                     {anyIcon && (
                       <span aria-hidden="true" className="clearify-product-switcher-icon">

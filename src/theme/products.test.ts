@@ -55,6 +55,17 @@ describe('activeProductKey', () => {
   });
 });
 
+describe('a page that does not exist', () => {
+  it('belongs to the site, even when a hub tab sits at "/"', () => {
+    const withRootTab: SectionNavigation[] = [
+      { id: 'tab', label: 'Tab', basePath: '/', navigation: nav('/a'), kind: 'docs', product: 'tab' },
+      { id: 'hub', label: 'Hub', basePath: '/', navigation: nav('/b'), kind: 'docs' },
+    ];
+    expect(activeProductKey('', withRootTab)).toBeUndefined();
+    expect(productSidebar('', withRootTab).docs.map((s) => s.id)).toEqual(['hub']);
+  });
+});
+
 describe('productSidebar', () => {
   it('shows only the product: its sections as pills, its API apart', () => {
     const side = productSidebar('/shop/quickstart', sections);

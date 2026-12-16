@@ -139,8 +139,13 @@ export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: 
 
   useEffect(() => {
     if (isSectionData) {
-      const active = findActiveSection(location.pathname, productSidebar(location.pathname, sections).docs);
-      setSelectedSectionId(active);
+      const path = matchPageRoute(routes, location.pathname) ? location.pathname : '';
+      const now = productSidebar(path, sections);
+      // On the API reference keep the section the reader was in, when it is
+      // one of this product's.
+      setSelectedSectionId((prev) =>
+        now.onApi && now.docs.some((d) => d.id === prev) ? prev : findActiveSection(path, now.docs),
+      );
     }
   }, [location.pathname, sections, isSectionData]);
 
@@ -215,7 +220,14 @@ export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: 
   // Re-expand all when section changes
   useEffect(() => {
     setExpandedGroups(new Set(collectGroupKeys(navigation)));
-  }, [selectedSectionId, scope?.onApi]);
+  }, [selectedSectionId]);
+
+  // Opening the API reference opens its entry, without resetting the
+  // reader's other groups.
+  useEffect(() => {
+    if (!scope?.onApi) return;
+    setExpandedGroups((prev) => new Set([...prev, ...collectGroupKeys([apiReferenceItem(scope.api!, true)])]));
+  }, [scope?.onApi]);
 
   const allGroupKeys = collectGroupKeys(navigation);
   const hasCollapsibleGroups = allGroupKeys.length >= 2;

@@ -169,10 +169,10 @@ try {
   expect('the header has a closed product switcher', homeSwitcher.includes('aria-expanded="false"') && /<nav id="[^"]+" aria-label="Products" hidden=""/.test(homeSwitcher), homeSwitcher.slice(0, 400));
   expect('the switcher links each built tab under its group, not a card', homeSwitcher.includes('>Libraries and tools<') && homeSwitcher.includes('href="/shop"') && !homeSwitcher.includes('Ledger'));
   expect('the sidebar carries the same switcher for narrow screens', switcherPanel(home, 'sidebar').includes('href="/shop"'));
-  expect('on the hub home only the hub itself is current', (homeSwitcher.match(/aria-current="true"/g) ?? []).length === 1 && /aria-current="true" href="\/"/.test(homeSwitcher));
+  expect('on the hub home only the hub itself is current', (homeSwitcher.match(/aria-current=/g) ?? []).length === 1 && /aria-current="page" href="\/"/.test(homeSwitcher));
   const shopHome = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
   const shopSwitcher = switcherPanel(shopHome, 'header');
-  expect('on a product page the switcher names and marks it', shopSwitcher.includes('clearify-product-switcher-name">Example Shop<') && /aria-current="true" href="\/shop"/.test(shopSwitcher), shopSwitcher.slice(0, 600));
+  expect('on a product page the switcher names and marks it', shopSwitcher.includes('clearify-product-switcher-name">Example Shop<') && /aria-current="page" href="\/shop"/.test(shopSwitcher), shopSwitcher.slice(0, 600));
   const sidebarOf = (html) => html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
   const shopSidebar = sidebarOf(shopHome);
   expect('a product sidebar ends in an API reference link, not an API pill', shopSidebar.includes('href="/shop/api"') && shopSidebar.includes('>API reference<') && !shopSidebar.includes('>Example Shop API<'), shopSidebar.slice(-1200));

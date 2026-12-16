@@ -340,11 +340,11 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 
 Every `tab` project that was built is a product of the hub:
 
-- **The header's product switcher** names the product of the page you are on and opens a list of every product, grouped by `group` in the order of `hub.groups`, with the hub's own home first. Projects placed as `card` or `nested`, and a tab left out of the build (`required: false`), are not listed. Its links are part of each page's HTML, so search engines and link checks see them; opening the list needs the page's script, and Escape or a click elsewhere closes it. Below 768 pixels the switcher moves to the top of the sidebar.
+- **The header's product switcher** names the product of the page you are on and opens a list of every product, grouped by `group` in the order of `hub.groups`, with the hub's own home first. Projects placed as `card` or `nested`, and a tab left out of the build (`required: false`), are not listed. Its links are part of each page's HTML, so search engines and link checks see them; opening the list needs the page's script, and Escape or a click elsewhere closes it. At 768 pixels and narrower the switcher moves to the top of the sidebar.
 - **A product's sidebar holds only its own pages.** A project with several sections shows them as pills there, and the hub's own pages keep their sidebar.
-- **Its API reference** (`openapi`) is the last sidebar entry, "API reference". Guide pages show it as one link, and the reference itself opens it to its overview and tags, so a large API does not fill every guide's sidebar.
+- **Its API reference** (`openapi`) is the last sidebar entry, "API reference", below the product's pages. Guide pages show it as one link, and the reference itself opens it to its overview and tags, so a large API does not fill every guide's sidebar.
 
-A site without a hub has no switcher. Its sections stay pills, and its own `openapi` reference is the "API reference" entry, as above.
+A site without built hub tabs (no hub, or only `card` and `nested` projects) has no switcher. Its sections stay pills, and its own `openapi` reference is the "API reference" entry, as above.
 
 ### Hub backlink
 
