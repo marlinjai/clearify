@@ -103,7 +103,7 @@ try {
       'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
       'assets/icons/ledger.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="ledger-icon"/>',
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n<ProjectGrid />\n',
-      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain.\n',
+      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain.\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
     },
   );
   const out = join(ok.root, 'docs-dist');
@@ -135,6 +135,8 @@ try {
   const favicon = home.match(/<link rel="icon"[^>]*>/g) ?? [];
   expect('React resource hints sit in the head, not inside the page root', !/<div id="root"[^>]*><link/.test(home) && home.includes(`<link rel="preload" as="image" href="${logoSrc}"/>`));
   expect('the favicon defaults to the logo', favicon.length === 1 && favicon[0] === `<link rel="icon" type="image/svg+xml" href="${logoSrc}" />`, favicon.join(' '));
+  expect('a dark-only site paints dark before any script', home.includes('<html lang="en" class="dark" style="color-scheme: dark">'));
+  expect('the logo has a fixed height, so a viewBox-only SVG cannot stretch', /<img src="\/_clearify\/logo-[0-9a-f]{8}\.svg" alt="Example Hub" style="height:28px;width:auto;max-width:160px/.test(home), home.match(/<img[^>]*>/)?.[0]);
   expect('a dark-only site shows no theme toggle', !home.includes('Switch to light mode') && !home.includes('Switch to dark mode'));
   const iconSrc = home.match(/mask-image:\s*url\(&quot;(\/_clearify\/icon-[0-9a-f]{8}\.svg)&quot;\)/)?.[1];
   expect('an SVG project icon is drawn as a mask at its shipped path', !!iconSrc, home.match(/data-clearify-icon[^>]*>/)?.[0]);
@@ -145,6 +147,7 @@ try {
   expect('project groups follow hub.groups', home.indexOf('>Apps<') > -1 && home.indexOf('>Apps<') < home.indexOf('>Libraries and tools<'));
   const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
   expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
+  expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
   expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
 

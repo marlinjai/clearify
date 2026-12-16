@@ -284,6 +284,26 @@ a:hover {
   border: 1px solid var(--clearify-border);
 }
 
+.clearify-prose .clearify-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--clearify-border);
+  border-radius: var(--clearify-radius);
+}
+
+.clearify-prose .clearify-table-wrap:focus-visible {
+  outline: 2px solid var(--clearify-primary);
+  outline-offset: 2px;
+}
+
+.clearify-prose .clearify-table-wrap > table {
+  margin-bottom: 0;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
 .clearify-prose th,
 .clearify-prose td {
   padding: 0.625rem 1rem;
@@ -412,3 +432,10 @@ a:hover {
 .clearify-api-md li { margin: 0.125rem 0; }
 .clearify-api-md a { color: var(--clearify-primary); }
 .clearify-api-md pre { font-size: 0.75rem; overflow-x: auto; }
+
+/* The header holds both logos and both toggle icons; the theme class picks
+   one, so the pre-rendered markup is the same in light and dark mode. */
+html.dark .clearify-only-light,
+html:not(.dark) .clearify-only-dark {
+  display: none !important;
+}
