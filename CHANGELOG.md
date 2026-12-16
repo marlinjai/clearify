@@ -1,3 +1,10 @@
+# [2.15.0](https://github.com/marlinjai/clearify/compare/v2.14.0...v2.15.0) (2026-12-16)
+
+
+### Features
+
+* **theme:** an overview page template for products, checked by clearify check ([#40](https://github.com/marlinjai/clearify/issues/40)) ([2c816e4](https://github.com/marlinjai/clearify/commit/2c816e43c84775a8bd4afc9045d610412a79f533))
+
 # [2.14.0](https://github.com/marlinjai/clearify/compare/v2.13.2...v2.14.0) (2026-12-16)
 
 
