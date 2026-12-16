@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=14ecfa04c87d15290b9cfd0bf376a2d73b777844a5d007d391cb68ea7faceb09: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=44364719991a64c55c06845716f0a8bfd29f0e76e6f4a766f3b114d631825889: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -283,6 +283,7 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 - [x] Favicon from the logo by default (logo.dark, else logo.light), with a favicon option, instead of an emoji (2026-12-15) <!-- aos:LUM-1663 -->
 - [x] API reference publishes its spec: copy the OpenAPI file to <basePath>/openapi.json and show a Download OpenAPI spec link on the reference page (2026-12-15) <!-- aos:LUM-1665 -->
 - [x] API reference renders descriptions as Markdown (CommonMark, as OpenAPI defines), for operations, parameters and schemas, without raw HTML (2026-12-15) <!-- aos:LUM-1666 -->
+- [ ] Mermaid build-time render loads mermaid@12 from cdn.jsdelivr.net at build time (src/core/mermaid-renderer.ts:30): builds need the network and the version floats outside the lockfile, and src/core/mermaid-renderer.test.ts failed once under load (2026-12-16). Load the installed mermaid package into the page instead (2026-12-16) <!-- aos:LUM-1687 -->
 
 ## Out of Scope
 
