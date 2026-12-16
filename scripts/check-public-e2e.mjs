@@ -7,11 +7,13 @@
 //      that name passes;
 //   3. the output never prints a term.
 // Every name here is invented.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
+import puppeteer from 'puppeteer';
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'clearify.js');
 const root = mkdtempSync(join(tmpdir(), 'clearify-check-public-e2e-'));
@@ -20,6 +22,10 @@ let failed = false;
 function run(args) {
   const r = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf-8' });
   return { code: r.status, out: `${r.stdout}\n${r.stderr}` };
+}
+
+function isDir(f) {
+  try { return statSync(f).isDirectory(); } catch { return false; }
 }
 
 function expect(label, ok, detail = '') {
@@ -33,6 +39,17 @@ try {
   writeFileSync(join(root, 'docs', 'public', 'index.md'), '---\ntitle: Home\n---\n# Home\n\nWe build for Zorblax Trading. Read the [guide](./guide.md).\n');
   writeFileSync(join(root, 'docs', 'public', 'guide.md'), '---\ntitle: Guide\n---\n# Guide\n\nNothing to see.\n');
   writeFileSync(join(root, 'docs', 'public', 'blorptech-story.md'), '---\ntitle: A story\n---\n# A story\n\nAn anonymous story.\n');
+  // A page of long unbreakable words, like a generated API reference has.
+  writeFileSync(
+    join(root, 'docs', 'public', 'long-words.md'),
+    '---\ntitle: Long words\n---\n# createExampleShopSessionMiddlewareWithRetries\n\n' +
+      '## TEMPLATE_LIST_ARCHIVE_OPERATIONS_FOR_EXAMPLE_SHOP\n\n' +
+      'Call `shop.example.org/<company>/<host>/<call>/<another-long-segment>` with `acr_values=http://schemas.example.org/ac/classes/very/long/value` ' +
+      'and the digest `sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`.\n\n' +
+      '- A list item with `averyveryveryverylongidentifierwithoutanybreakopportunityatall_inside_code`\n' +
+      '- A link [https://shop.example.org/a/very/long/address/without/any/break/opportunity](https://shop.example.org/)\n\n' +
+      '| Name | Value |\n|---|---|\n| `averyveryveryverylongidentifierwithoutanybreakopportunityinatable` | `another_long_unbreakable_value_in_a_table_cell` |\n',
+  );
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
@@ -65,6 +82,34 @@ try {
   expect('a site in auto mode keeps its theme toggle', homeHtml.includes('aria-label="Dark mode"'));
   expect('a site without a hub renders no product switcher', !homeHtml.includes('clearify-product-switcher'));
   expect('404.html is in the output and passes as a public page', existsSync(join(root, 'docs-dist', '404.html')));
+
+  // At a phone width a page of long words does not scroll sideways, while a
+  // table keeps scrolling inside its own frame.
+  const dist = join(root, 'docs-dist');
+  const server = createServer((req, res) => {
+    const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\.\.+/g, '');
+    const file = isDir(join(dist, clean)) ? join(dist, clean, 'index.html') : join(dist, clean);
+    if (!existsSync(file)) { res.statusCode = 404; res.end(); return; }
+    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream';
+    res.setHeader('content-type', type);
+    res.end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(`http://127.0.0.1:${server.address().port}/long-words/`, { waitUntil: 'networkidle0' });
+    const m = await page.evaluate(() => {
+      const wrap = document.querySelector('.clearify-prose table')?.parentElement;
+      return { page: document.documentElement.scrollWidth, h1: document.querySelector('.clearify-prose h1')?.textContent, tableScrolls: wrap ? wrap.scrollWidth > wrap.clientWidth : null };
+    });
+    expect('a page of long words fits a 390 pixel screen', m.page <= 390 && m.h1 === 'createExampleShopSessionMiddlewareWithRetries', JSON.stringify(m));
+    expect('a wide table still scrolls in its own frame', m.tableScrolls === true, JSON.stringify(m));
+  } finally {
+    await browser.close();
+    server.close();
+  }
 
   let redirects = '';
   try { redirects = readFileSync(join(root, 'docs-dist', '_redirects'), 'utf-8'); } catch {}

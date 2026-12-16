@@ -250,6 +250,15 @@ a:hover {
   color: var(--clearify-text-tertiary);
 }
 
+/* One long word (a generated reference title, a URL, a hash) must not widen
+   the page on a phone: it breaks where it has to. Code blocks and tables keep
+   scrolling in their own frame instead. */
+.clearify-prose :is(h1, h2, h3, h4, h5, h6),
+.clearify-prose a:not(table a),
+.clearify-prose code:not(pre code):not(table code) {
+  overflow-wrap: anywhere;
+}
+
 .clearify-prose code:not(pre code) {
   background-color: var(--clearify-primary-soft);
   padding: 0.15rem 0.45rem;
