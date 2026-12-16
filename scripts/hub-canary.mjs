@@ -74,8 +74,11 @@ export function routesOf(outDir) {
 }
 
 function run(label, command, args, cwd, env = {}) {
-  const r = spawnSync(command, args, { cwd, encoding: 'utf-8', env: { ...process.env, CI: '1', ...env } });
-  const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+  // spawnSync's default output limit (1 MiB) kills a verbose install, prebuild
+  // or build before it finishes.
+  const r = spawnSync(command, args, { cwd, encoding: 'utf-8', maxBuffer: 1 << 28, env: { ...process.env, CI: '1', ...env } });
+  // r.error says why a command did not run to its end (not found, too much output).
+  const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}`;
   return { ok: r.status === 0, out, label };
 }
 

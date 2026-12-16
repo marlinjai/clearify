@@ -219,6 +219,8 @@ try {
   expect('the canary runs --prebuild in its snapshot before the build', canaryPre.status === 0 && pagesOf(canaryPre.stdout) === pagesOf(canaryOk.stdout) + 1, `${canaryPre.stdout}\n${canaryPre.stderr}`.slice(-1500));
   const canaryPreFail = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', 'echo generator broke; exit 3'], { encoding: 'utf-8' });
   expect('a failing --prebuild fails the canary, with its output', canaryPreFail.status !== 0 && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('the prebuild command failed in the candidate snapshot') && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('generator broke'), `${canaryPreFail.stdout}\n${canaryPreFail.stderr}`.slice(-1500));
+  const canaryPreLoud = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "head -c 2000000 /dev/zero | tr '\\0' x"], { encoding: 'utf-8' });
+  expect('a --prebuild with more than 1 MiB of output runs to its end', canaryPreLoud.status === 0, `${canaryPreLoud.stdout}\n${canaryPreLoud.stderr}`.slice(-1500));
   expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
   // A baseline that builds one page more: the canary reports it as dropped.
   const fakeBaseline = join(work, 'baseline-cli.mjs');
