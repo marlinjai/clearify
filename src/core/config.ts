@@ -822,6 +822,8 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
   const embedSections: { section: SectionConfig; owner: string }[] = [];
   const hubApiSpecs: ResolvedApiSpec[] = [];
   for (const project of merged) {
+    // Set again below only when the tab is pulled.
+    delete project.homePath;
     if (project.source.kind !== 'git' || project.placement.kind !== 'tab') continue;
     const placement = project.placement;
     const { kind: _kind, ...gitSource } = project.source;
@@ -980,6 +982,8 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     }
 
     for (const section of pulled) embedSections.push({ section, owner: `hub project "${project.name}"` });
+    // The hub home's card for this project links here.
+    project.homePath = pulled[0].basePath;
     console.log(`  Hub tab "${project.name}": ${pulled.length} section(s) pulled at ${pulled.map((s) => s.basePath).join(', ')}`);
   }
 

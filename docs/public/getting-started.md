@@ -66,6 +66,15 @@ docs/
     └── index.md
 ```
 
+### Links and images
+
+Write links and images relative to the Markdown file, the way GitHub and editors read them. The build resolves them against the file, not against the page address:
+
+- A link to another page (`[Setup](./setup.md)`, `[Install](../guide/setup.md#install)`, `[Guide](./guide/)`) becomes that page's address, with the section's `basePath` and a hub tab's prefix, and keeps its `#anchor`. A link to a folder (`./guide/`) finds its `index.md`, `index.mdx` or `README.md`; a link to a `README.md` or `index.md` that is not a page itself falls back to its folder's page; a name without an extension (`./setup`) finds `setup.md` or `setup.mdx`, and when there is no such page or file it is read as an address beside the page, the way the file reads, if the site has a page or API reference there: `api.md` at `/shop/api` links `./api-reference` to `/shop/api-reference`, which also reaches pages without a Markdown file, such as an API reference. The browser alone would have resolved it from `/shop/api/`, one level too deep.
+- An image or another file beside the Markdown (`![Create a project](./images/create.png)`, `[Price list](./files/prices.pdf)`) is copied into the build output, with a content hash in its name, and the page points at the copy. In an `.mdx` page the same holds for `<img src="./images/create.png" />`, and a page link works in the `href` of any component, such as `<Card href="./setup.md">`.
+- A target that does not exist is left as written, and the build prints a warning that names the page. So is a file outside the docs folder: it is not published.
+- Addresses that start with `/`, `#` or a scheme (`https:`, `mailto:`) are left alone. Reference-style links and images (`![shot][a]` with `[a]: ./images/a.png`) work the same way.
+
 ## Frontmatter
 
 Control page metadata with YAML frontmatter:

@@ -11,14 +11,9 @@ interface ProjectGridProps {
 
 function projectHref(project: HubProject): string | undefined {
   if (project.placement.kind === 'card') return project.placement.href;
-  if (project.placement.kind === 'tab') {
-    // Default to the project's own tab path on the hub
-    const slug = project.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-    return `/${slug}`;
-  }
+  // A tab links to where the build put it (placement.basePath, the project's
+  // own base path or its label); a tab that was not built gets no link.
+  if (project.placement.kind === 'tab') return project.homePath;
   if (project.placement.kind === 'nested') {
     return `/${project.placement.into}`;
   }
