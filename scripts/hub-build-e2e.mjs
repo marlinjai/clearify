@@ -213,6 +213,12 @@ try {
   rmSync(join(ok.root, 'node_modules', '.cache'), { recursive: true, force: true });
   const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
   expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
+  // --prebuild runs what the hub's CI runs before the build (a generated page).
+  const pagesOf = (out) => Number(out.match(/info {2}(\d+) pages;/)?.[1] ?? NaN);
+  const canaryPre = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "printf -- '---\\ntitle: Generated\\n---\\n# Generated\\n' > docs/generated.md"], { encoding: 'utf-8' });
+  expect('the canary runs --prebuild in its snapshot before the build', canaryPre.status === 0 && pagesOf(canaryPre.stdout) === pagesOf(canaryOk.stdout) + 1, `${canaryPre.stdout}\n${canaryPre.stderr}`.slice(-1500));
+  const canaryPreFail = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', 'echo generator broke; exit 3'], { encoding: 'utf-8' });
+  expect('a failing --prebuild fails the canary, with its output', canaryPreFail.status !== 0 && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('the prebuild command failed in the candidate snapshot') && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('generator broke'), `${canaryPreFail.stdout}\n${canaryPreFail.stderr}`.slice(-1500));
   expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
   // A baseline that builds one page more: the canary reports it as dropped.
   const fakeBaseline = join(work, 'baseline-cli.mjs');

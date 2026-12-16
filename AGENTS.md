@@ -17,7 +17,9 @@
   their builds (2.7.1 refused a module config without `docsDir` and blocked a hub deploy). A pull
   request that changes a file listed in `HUB_PATHS` (`scripts/check-hub-canary-note.mjs`: the
   files that decide which pages a hub builds, refuses or renames) runs
-  `pnpm build && pnpm hub-canary --hub <a real hub checkout> --ref origin/main` first and pastes
+  `pnpm build && pnpm hub-canary --hub <a real hub checkout> --ref origin/main` first (with
+  `--prebuild '<command>'` when the hub's CI generates pages before its build; for the suite hub
+  `--prebuild 'python3 scripts/build-changelog.py clearify.data.json docs/public/changelog.md'`) and pastes
   the canary's last line into the description after `Hub canary:`. The canary builds that hub
   with the candidate and with the Clearify the hub pins (each snapshot installs from the hub's
   lockfile, with a fresh clone cache, nothing written into the checkout), fails on a build or `check --public` failure, and fails on a page
