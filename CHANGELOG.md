@@ -1,3 +1,10 @@
+## [2.13.1](https://github.com/marlinjai/clearify/compare/v2.13.0...v2.13.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **[secure]:** prefix the version badge only for a numeric version ([#36](https://github.com/marlinjai/clearify/issues/36)) ([e80a0c3](https://github.com/marlinjai/clearify/commit/e80a0c3663a3ff85d65a96465b228df4e149cbd5))
+
 # [2.13.0](https://github.com/marlinjai/clearify/compare/v2.12.0...v2.13.0) (2026-12-16)
 
 
