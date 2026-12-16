@@ -1,3 +1,10 @@
+## [2.11.1](https://github.com/marlinjai/clearify/compare/v2.11.0...v2.11.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **site:** theme before first paint, logo height, scrolling tables ([#33](https://github.com/marlinjai/clearify/issues/33)) ([5f22843](https://github.com/marlinjai/clearify/commit/5f22843e47a2d905bb2790e5b5eb82dc74a26a95))
+
 # [2.11.0](https://github.com/marlinjai/clearify/compare/v2.10.0...v2.11.0) (2026-12-15)
 
 
