@@ -1,5 +1,5 @@
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
-import { setPageRoutes } from '../core/remark-relative-links.js';
+import { setLinkTargets } from '../core/remark-relative-links.js';
 import type { IncomingMessage } from 'http';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -112,8 +112,6 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
     // Flatten all sections' data
     allRoutes = sectionDataList.flatMap((sd) => sd.routes);
-    // Relative Markdown links resolve to these routes (core/remark-relative-links.ts).
-    setPageRoutes(allRoutes);
     allSectionNavigations = sectionDataList.map((sd) => sd.navigation);
 
     // Merge search entries with re-indexed IDs
@@ -124,6 +122,16 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
     // API references: the site's own spec and one per hub project
     apiSpecs = resolveApiSpecs(config, userRoot);
+    // Relative Markdown links resolve to these pages and API references, and
+    // copy files only from these folders (core/remark-relative-links.ts).
+    setLinkTargets({
+      routes: allRoutes,
+      apiBasePaths: apiSpecs.map((spec) => spec.basePath),
+      roots: [
+        ...visibleSections.map((section) => section.docsDir),
+        ...[rootFiles.readmePath, rootFiles.changelogPath, rootFiles.roadmapPath].filter((p): p is string => !!p).map((p) => dirname(p)),
+      ],
+    });
     const pageRoutes = [...allRoutes];
     for (const [index, apiSpec] of apiSpecs.entries()) {
       const basePath = apiSpec.basePath;
@@ -553,6 +561,13 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
             if (routesMod) server.moduleGraph.invalidateModule(routesMod);
             if (navMod) server.moduleGraph.invalidateModule(navMod);
             if (searchMod) server.moduleGraph.invalidateModule(searchMod);
+            // A page added or removed changes where relative links lead, so
+            // every compiled page is compiled again.
+            if (event !== 'change') {
+              for (const mod of server.moduleGraph.idToModuleMap.values()) {
+                if (mod.id && /\.mdx?(\?|$)/.test(mod.id)) server.moduleGraph.invalidateModule(mod);
+              }
+            }
 
             server.ws.send({ type: 'full-reload' });
           });

@@ -24,7 +24,7 @@
 //   of an npm release (used by the tests).
 import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve, relative, sep } from 'node:path';
+import { join, dirname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -99,12 +99,26 @@ function snapshot(hub, ref, work, name) {
  * read against the page's folder, as a browser does at "/x/". Fragments and
  * queries are ignored; external, protocol-relative and data addresses skipped.
  */
+const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
+
+/** The entities React writes into attribute values. */
+function decodeEntities(value) {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name) => {
+    if (name[0] === '#') {
+      const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
+    }
+    return ENTITIES[name.toLowerCase()] ?? whole;
+  });
+}
+
 export function brokenLinksOf(outDir) {
   const broken = [];
   const exists = (urlPath) => {
     const rel = urlPath.replace(/^\/+/, '');
     const full = join(outDir, ...rel.split('/'));
-    if (!full.startsWith(outDir)) return false;
+    const inside = relative(outDir, full);
+    if (inside.startsWith('..') || isAbsolute(inside)) return false;
     try {
       const stat = statSync(full);
       return stat.isFile() || existsSync(join(full, 'index.html'));
@@ -124,15 +138,12 @@ export function brokenLinksOf(outDir) {
         const page = `/${rel}`;
         const html = readFileSync(full, 'utf-8').replace(/<script\b[\s\S]*?<\/script>/gi, '');
         for (const m of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
-          const raw = m[1].replace(/&amp;/g, '&');
+          const raw = decodeEntities(m[1]);
           if (!raw || raw.startsWith('#') || raw.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(raw)) continue;
-          let path = raw.split(/[?#]/)[0];
+          const path = raw.split(/[?#]/)[0];
           if (!path) continue;
-          try {
-            path = decodeURIComponent(path);
-          } catch {
-            // keep it as written
-          }
+          // Resolved still encoded, then decoded once (a file "c#.png" is
+          // linked as "c%23.png").
           const target = new URL(path, `http://site${pageDir}`).pathname;
           let resolved = target;
           try {
@@ -190,7 +201,8 @@ async function main() {
     // Links that name no built page or file (generated references once linked
     // "classes/X.md", which answered 404). Judged against the baseline below:
     // only a broken link the pinned release does not also have fails, so the
-    // hub's own content cannot block a Clearify release.
+    // hub's own content cannot block a Clearify release. Without a baseline
+    // that builds there is nothing to compare, so every broken link fails.
     const broken = brokenLinksOf(outDirOf(build.out, candidateDir));
     const listLinks = (links) => {
       for (const { page, link } of links.slice(0, 30)) console.log(`      ${page} -> ${link}`);

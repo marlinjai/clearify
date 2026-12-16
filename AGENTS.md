@@ -23,7 +23,8 @@
   lockfile, with a fresh clone cache, nothing written into the checkout), fails on a build or `check --public` failure, and fails on a page
   the pinned release builds but the candidate drops (unless `--allow-removed '<why>'`). It also
   fails on an internal link (`href` or `src`) that names no built page or file but works with the
-  pinned release; links broken with both are listed as content for the hub to fix. Its summary says
+  pinned release; links broken with both are listed as content for the hub to fix. When no
+  baseline builds, every broken link fails. Its summary says
   when no comparison was possible. CI fails such a pull request without the line. The canary
   stays a local pre-release aid on purpose: this public repository holds no credential for a
   private hub (decided 2026-12-15). The gate for a hub is its own pull request that bumps its

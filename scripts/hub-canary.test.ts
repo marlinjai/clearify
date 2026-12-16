@@ -52,11 +52,14 @@ describe('brokenLinksOf', () => {
       };
       mkdirSync(join(out, 'assets'), { recursive: true });
       writeFileSync(join(out, 'assets', 'a b.png'), '');
-      page('', '<a href="/mail/reference/sdk">sdk</a><img src="/assets/a%20b.png"><a href="https://example.com/x">x</a><a href="#top">t</a><a href="mailto:a@example.com">m</a>');
+      writeFileSync(join(out, 'assets', 'c#.png'), '');
+      writeFileSync(join(out, 'assets', "it's.png"), '');
+      page('', '<a href="/mail/reference/sdk">sdk</a><img src="/assets/a%20b.png"><img src="/assets/c%23.png"><img src="/assets/it&#x27;s.png"><a href="/assets/../../../etc/passwd">up</a><a href="https://example.com/x">x</a><a href="#top">t</a><a href="mailto:a@example.com">m</a>');
       page('mail/reference/sdk', '<a href="classes/MailApiError.md">generated</a><a href="classes/MailApiError/#members">ok</a><a href="../sdk?x=1&amp;y=2">self</a><a href="/missing">no</a><a href="//cdn.example.com/a.js">cdn</a>');
       page('mail/reference/sdk/classes/MailApiError', '<a href="../../">up</a>');
       writeFileSync(join(out, '404.html'), '<a href="/">home</a><a href="gone">gone</a>');
       expect(brokenLinksOf(out).sort((a: any, b: any) => a.link.localeCompare(b.link))).toEqual([
+        { page: '/index.html', link: '/assets/../../../etc/passwd' },
         { page: '/mail/reference/sdk/index.html', link: '/missing' },
         { page: '/mail/reference/sdk/index.html', link: 'classes/MailApiError.md' },
         { page: '/404.html', link: 'gone' },

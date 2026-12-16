@@ -1,5 +1,5 @@
 import { realpathSync, statSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { visit } from 'unist-util-visit';
 import type { Root } from 'mdast';
 
@@ -23,6 +23,13 @@ const FOLDER_PAGES = ['index.md', 'index.mdx', 'README.md', 'readme.md'];
 
 /** Source file (absolute) to page route, for every page of the site. */
 let pageRoutes = new Map<string, string>();
+/** Every page route, and the base paths of API references (pages below them). */
+let knownRoutes = new Set<string>();
+let apiBases: string[] = [];
+/** Folders a copied file must lie in: the docs folders (and the folder of a
+ * root README or changelog). Markdown pulled from another repository cannot
+ * publish a file of the machine that builds the hub. */
+let assetRoots: string[] = [];
 
 /** The real path, so a symlinked folder (macOS /var is /private/var) matches
  * the path the bundler reports. */
@@ -34,9 +41,31 @@ function canonical(path: string): string {
   }
 }
 
-export function setPageRoutes(routes: Iterable<{ filePath: string; path: string }>) {
+export function setLinkTargets(targets: {
+  routes: Iterable<{ filePath: string; path: string }>;
+  apiBasePaths?: string[];
+  roots?: string[];
+}) {
   pageRoutes = new Map();
-  for (const route of routes) pageRoutes.set(canonical(route.filePath), route.path);
+  knownRoutes = new Set();
+  for (const route of targets.routes) {
+    pageRoutes.set(canonical(route.filePath), route.path);
+    knownRoutes.add(route.path);
+  }
+  apiBases = targets.apiBasePaths ?? [];
+  assetRoots = (targets.roots ?? []).map((root) => canonical(root));
+}
+
+function isKnownAddress(address: string): boolean {
+  return knownRoutes.has(address) || apiBases.some((base) => address === base || address.startsWith(`${base}/`));
+}
+
+function isInsideRoots(file: string): boolean {
+  const real = canonical(file);
+  return assetRoots.some((root) => {
+    const rel = relative(root, real);
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  });
 }
 
 type Warn = (message: string) => void;
@@ -55,7 +84,8 @@ function isRelative(url: string): boolean {
 
 function splitUrl(url: string): { path: string; suffix: string } {
   const cut = url.search(/[?#]/);
-  const raw = cut === -1 ? url : url.slice(0, cut);
+  // A Windows-style separator (..\\img\\a.png) reads as a slash.
+  const raw = (cut === -1 ? url : url.slice(0, cut)).replace(/\\/g, '/');
   let path = raw;
   try {
     path = decodeURIComponent(raw);
@@ -83,7 +113,8 @@ function pageRoute(target: string, written: string): string | undefined {
     if (/^(readme|index)\.mdx?$/i.test(basename(target))) {
       for (const page of FOLDER_PAGES) candidates.push(join(dirname(target), page));
     }
-  } else if (!ext || written.endsWith('/')) {
+  } else {
+    // ./setup, ./guide/ and a dotted name such as ./release-1.0
     candidates.push(`${target}.md`, `${target}.mdx`);
     for (const page of FOLDER_PAGES) candidates.push(join(target, page));
   }
@@ -165,14 +196,15 @@ export function remarkRelativeLinks() {
       if (kind === 'link') {
         const route = pageRoute(target, path);
         if (route) return { route: route + suffix };
-        // No file, no extension: an address relative to this page as its file
-        // reads (api.md at /x/api links ./api-reference to /x/api-reference),
-        // not to the served URL, whose trailing slash adds a level. Pages
-        // without a Markdown file (an API reference) are reached this way.
-        const address = !extname(target) && sourceRoute ? routeRelative(sourceRoute, folderPage, path) : undefined;
-        if (address) return { route: address + suffix };
-        if (MARKDOWN.has(extname(target)) || !extname(target)) {
-          warn(`${page}: the link "${url}" names no page of this site; it is left as written.`);
+        if (!isFile(target)) {
+          // No page file and no file: an address beside this page, as its
+          // file reads (api.md at /x/api links ./api-reference to
+          // /x/api-reference), not from the served URL, whose trailing slash
+          // adds a level. This reaches pages without a Markdown file, such as
+          // an API reference; an address the site does not have is a typo.
+          const address = !MARKDOWN.has(extname(target)) && sourceRoute ? routeRelative(sourceRoute, folderPage, path) : undefined;
+          if (address && isKnownAddress(address)) return { route: address + suffix };
+          warn(`${page}: the link "${url}" names no page or file of this site; it is left as written.`);
           return undefined;
         }
       }
@@ -180,18 +212,34 @@ export function remarkRelativeLinks() {
         warn(`${page}: the ${kind === 'image' ? 'image' : 'link'} "${url}" names no file; it is left as written.`);
         return undefined;
       }
+      if (!isInsideRoots(target)) {
+        warn(`${page}: "${url}" lies outside the docs folder, so it is not published; it is left as written.`);
+        return undefined;
+      }
       return { asset: assetName(target), suffix };
     };
 
-    visit(tree, (node: any, index, parent: any) => {
-      if (node.type === 'definition') {
-        // Reference-style links: a page link rewrites in place. A file stays a
-        // string here, so it is copied only when written inline.
-        const resolved = resolveUrl(node.url, 'link');
-        if (resolved && 'route' in resolved) node.url = resolved.route;
-        return;
-      }
+    // Reference-style links and images read their address from a definition.
+    const definitions = new Map<string, any>();
+    visit(tree, 'definition', (node: any) => {
+      definitions.set(String(node.identifier).toLowerCase(), node);
+    });
+    const definitionUsedForFile = new Set<any>();
 
+    const toImage = (url: string, alt: string, title: string | null | undefined) => {
+      const resolved = resolveUrl(url, 'image');
+      if (!resolved || 'route' in resolved) return undefined;
+      const attributes: unknown[] = [attribute('src', urlExpression(resolved.asset!, resolved.suffix)), attribute('alt', alt ?? '')];
+      if (title) attributes.push(attribute('title', title));
+      return { type: 'mdxJsxTextElement', name: 'img', attributes, children: [] };
+    };
+    const toFileLink = (resolved: { asset?: string; suffix?: string }, title: string | null | undefined, children: unknown[]) => {
+      const attributes: unknown[] = [attribute('href', urlExpression(resolved.asset!, resolved.suffix ?? ''))];
+      if (title) attributes.push(attribute('title', title));
+      return { type: 'mdxJsxTextElement', name: 'a', attributes, children };
+    };
+
+    visit(tree, (node: any, index, parent: any) => {
       if (node.type === 'link') {
         const resolved = resolveUrl(node.url, 'link');
         if (!resolved) return;
@@ -199,23 +247,32 @@ export function remarkRelativeLinks() {
           node.url = resolved.route;
           return;
         }
-        if (!parent || index === undefined) return;
-        const attributes: unknown[] = [attribute('href', urlExpression(resolved.asset!, resolved.suffix))];
-        if (node.title) attributes.push(attribute('title', node.title));
-        parent.children[index] = { type: 'mdxJsxTextElement', name: 'a', attributes, children: node.children };
+        if (parent && index !== undefined) parent.children[index] = toFileLink(resolved, node.title, node.children);
         return;
       }
 
       if (node.type === 'image') {
-        const resolved = resolveUrl(node.url, 'image');
-        if (!resolved || !parent || index === undefined) return;
-        if ('route' in resolved) {
-          node.url = resolved.route;
+        const img = toImage(node.url, node.alt, node.title);
+        if (img && parent && index !== undefined) parent.children[index] = img;
+        return;
+      }
+
+      if (node.type === 'imageReference' || node.type === 'linkReference') {
+        const definition = definitions.get(String(node.identifier).toLowerCase());
+        if (!definition || !parent || index === undefined || !isRelative(definition.url)) return;
+        if (node.type === 'imageReference') {
+          const img = toImage(definition.url, node.alt, definition.title);
+          if (img) {
+            parent.children[index] = img;
+            definitionUsedForFile.add(definition);
+          }
           return;
         }
-        const attributes: unknown[] = [attribute('src', urlExpression(resolved.asset!, resolved.suffix)), attribute('alt', node.alt ?? '')];
-        if (node.title) attributes.push(attribute('title', node.title));
-        parent.children[index] = { type: 'mdxJsxTextElement', name: 'img', attributes, children: [] };
+        const resolved = resolveUrl(definition.url, 'link');
+        if (resolved && !('route' in resolved)) {
+          parent.children[index] = toFileLink(resolved, definition.title, node.children);
+          definitionUsedForFile.add(definition);
+        }
         return;
       }
 
@@ -230,6 +287,15 @@ export function remarkRelativeLinks() {
         attr.value = 'route' in resolved ? resolved.route : urlExpression(resolved.asset!, resolved.suffix);
       }
     });
+
+    // A definition naming a page becomes its route (the references keep
+    // pointing at it); one naming a file was replaced at each use above.
+    for (const definition of definitions.values()) {
+      if (definitionUsedForFile.has(definition) || !isRelative(definition.url)) continue;
+      const { path } = splitUrl(definition.url);
+      const route = path ? pageRoute(resolve(fromDir, path), path) : undefined;
+      if (route) definition.url = route + splitUrl(definition.url).suffix;
+    }
 
     if (imports.size === 0) return;
     const declarations = [...imports].map(([spec, name]) => ({

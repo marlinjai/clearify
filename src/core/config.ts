@@ -822,6 +822,8 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
   const embedSections: { section: SectionConfig; owner: string }[] = [];
   const hubApiSpecs: ResolvedApiSpec[] = [];
   for (const project of merged) {
+    // Set again below only when the tab is pulled.
+    delete project.homePath;
     if (project.source.kind !== 'git' || project.placement.kind !== 'tab') continue;
     const placement = project.placement;
     const { kind: _kind, ...gitSource } = project.source;

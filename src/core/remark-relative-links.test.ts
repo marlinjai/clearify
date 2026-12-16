@@ -3,9 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
-import { remarkRelativeLinks, setPageRoutes, setRelativeLinkWarn } from './remark-relative-links.js';
+import { remarkRelativeLinks, setLinkTargets, setRelativeLinkWarn } from './remark-relative-links.js';
 
 let root: string;
+
+function setPageRoutes(routes: { filePath: string; path: string }[], apiBasePaths: string[] = []) {
+  setLinkTargets({ routes, apiBasePaths, roots: [join(root, 'docs')] });
+}
 let warnings: string[];
 
 beforeEach(() => {
@@ -68,7 +72,8 @@ describe('remarkRelativeLinks: page links', () => {
     setPageRoutes([
       { filePath: join(root, 'docs/guide/api.md'), path: '/studio/guide/api' },
       { filePath: join(root, 'docs/guide/README.md'), path: '/studio/guide' },
-    ]);
+      { filePath: join(root, 'docs/index.md'), path: '/studio/pricing' },
+    ], ['/studio/guide/api-reference']);
     expect(links(run('[ref](./api-reference#auth) [up](../pricing)', 'docs/guide/api.md'))).toEqual(['/studio/guide/api-reference#auth', '/studio/pricing']);
     // A folder page starts in its own folder.
     expect(links(run('[ref](./api-reference)', 'docs/guide/README.md'))).toEqual(['/studio/guide/api-reference']);
@@ -81,7 +86,7 @@ describe('remarkRelativeLinks: page links', () => {
   it('warns and leaves a link to a missing page as written', () => {
     expect(links(run('[a](./gone.md)'))).toEqual(['./gone.md']);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('"./gone.md" names no page');
+    expect(warnings[0]).toContain('"./gone.md" names no page or file');
     expect(warnings[0]).toContain('setup.md');
   });
 });
@@ -96,6 +101,42 @@ describe('remarkRelativeLinks: generated TypeScript references', () => {
     ]);
     expect(links(run('[ApiError](classes/ApiError.md)', 'docs/reference/sdk/README.md'))).toEqual(['/mail/reference/sdk/classes/ApiError']);
     expect(links(run('[sdk](../README.md#classes)', 'docs/reference/sdk/classes/ApiError.md'))).toEqual(['/mail/reference/sdk#classes']);
+  });
+});
+
+describe('remarkRelativeLinks: review cases', () => {
+  it('copies an existing file without an extension instead of guessing a route', () => {
+    writeFileSync(join(root, 'docs/guide/LICENSE'), 'x');
+    const tree = run('[License](./LICENSE)');
+    expect(find(tree, (n) => n.type === 'mdxJsxTextElement' && n.name === 'a')).toHaveLength(1);
+    expect(find(tree, (n) => n.type === 'mdxjsEsm')[0].value).toContain('"./LICENSE?url"');
+  });
+  it('warns on a typo instead of linking an address the site does not have', () => {
+    expect(links(run('[x](./setpu) [y](./images)'))).toEqual(['./setpu', './images']);
+    expect(warnings.filter((w) => w.includes('names no page or file'))).toHaveLength(2);
+  });
+  it('does not publish a file outside the docs folders', () => {
+    writeFileSync(join(root, 'secret.txt'), 'x');
+    const tree = run('[s](../../secret.txt) ![s](../../secret.txt)');
+    expect(find(tree, (n) => n.type === 'mdxjsEsm')).toEqual([]);
+    expect(links(tree)).toEqual(['../../secret.txt']);
+    expect(warnings.filter((w) => w.includes('outside the docs folder'))).toHaveLength(2);
+  });
+  it('resolves reference-style images and file links at each use', () => {
+    const tree = run('![a][shot] [b][sheet] [c][page]\n\n[shot]: ./images/shot%20one.png\n[sheet]: ../files/sheet.pdf\n[page]: ./README.md');
+    expect(find(tree, (n) => n.type === 'mdxJsxTextElement').map((n) => n.name)).toEqual(['img', 'a']);
+    expect(find(tree, (n) => n.type === 'mdxjsEsm')[0].data.estree.body).toHaveLength(2);
+    const page = find(tree, (n) => n.type === 'definition').find((d) => d.identifier === 'page');
+    expect(page.url).toBe('/studio/guide');
+  });
+  it('reads Windows separators and dotted page names', () => {
+    writeFileSync(join(root, 'docs/guide/release-1.0.md'), '# x\n');
+    setPageRoutes([
+      { filePath: join(root, 'docs/guide/release-1.0.md'), path: '/studio/guide/release-1.0' },
+      { filePath: join(root, 'docs/other.mdx'), path: '/studio/other' },
+      { filePath: join(root, 'docs/guide/setup.md'), path: '/studio/guide/setup' },
+    ]);
+    expect(links(run('[a](./release-1.0) [b](..\\other.mdx)'))).toEqual(['/studio/guide/release-1.0', '/studio/other']);
   });
 });
 
