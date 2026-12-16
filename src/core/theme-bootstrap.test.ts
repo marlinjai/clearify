@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import { withThemeBootstrap, THEME_BOOTSTRAP_SCRIPT } from './theme-bootstrap.js';
 
@@ -52,5 +54,12 @@ describe('withThemeBootstrap', () => {
   });
   it('puts the script first in <head> when there is no charset', () => {
     expect(withThemeBootstrap('<html><head><title>x</title></head></html>', 'auto')).toContain(`<head>\n    ${THEME_BOOTSTRAP_SCRIPT}<title>`);
+  });
+  it('the documented Content Security Policy hash matches the script', () => {
+    const body = THEME_BOOTSTRAP_SCRIPT.replace(/^<script>/, '').replace(/<\/script>$/, '');
+    const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
+    for (const doc of ['docs/public/configuration.md', 'docs/public/changelog.md']) {
+      expect(readFileSync(doc, 'utf8')).toContain(hash);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { tableLabel } from './table-label.js';
 import { Breadcrumbs } from './components/Breadcrumbs.js';
 import { Callout } from './components/Callout.js';
 import { Tabs, Tab } from './components/Tabs.js';
@@ -17,6 +18,8 @@ import { StatusBadge } from './components/StatusBadge.js';
 import { ProjectCard } from './components/ProjectCard.js';
 import { ProjectGrid } from './components/ProjectGrid.js';
 import { CodeBlock } from './CodeBlock.js';
+
+
 
 export const mdxComponents = {
   Breadcrumbs,
@@ -46,8 +49,9 @@ export const mdxComponents = {
   // A wide table scrolls inside its frame instead of widening the page
   table: (props: React.TableHTMLAttributes<HTMLTableElement>) => (
     // Focusable, so a keyboard can scroll it (Safari skips a scroll box
-    // without a tabindex).
-    <div className="clearify-table-wrap" tabIndex={0} role="region" aria-label="Table">
+    // without a tabindex), and named after its header row so several tables
+    // on a page stay apart in landmark navigation.
+    <div className="clearify-table-wrap" tabIndex={0} role="region" aria-label={tableLabel(props.children)}>
       <table {...props} />
     </div>
   ),
