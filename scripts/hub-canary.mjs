@@ -22,9 +22,9 @@
 //
 //   --baseline-cli <path> builds the baseline with a Clearify CLI file instead
 //   of an npm release (used by the tests).
-import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve, relative, sep, isAbsolute } from 'node:path';
+import { join, dirname, resolve, relative, sep } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -94,70 +94,14 @@ function snapshot(hub, ref, work, name) {
 
 /** The output folder a build reported ("Output in docs-dist/"). */
 /**
- * Internal links and sources in the built HTML that name no file of the
- * output: "/x" must be a file, or a folder with index.html. Relative ones are
- * read against the page's folder, as a browser does at "/x/". Fragments and
- * queries are ignored; external, protocol-relative and data addresses skipped.
+ * Internal links, sources and anchors in the built HTML that name no file of
+ * the output or no anchor of their page, read by the same scanner as
+ * `clearify check --built` (src/node/site-links.ts, from the built package).
  */
-const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
-
-/** The entities React writes into attribute values. */
-function decodeEntities(value) {
-  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name) => {
-    if (name[0] === '#') {
-      const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
-    }
-    return ENTITIES[name.toLowerCase()] ?? whole;
-  });
-}
-
-export function brokenLinksOf(outDir) {
-  const broken = [];
-  const exists = (urlPath) => {
-    const rel = urlPath.replace(/^\/+/, '');
-    const full = join(outDir, ...rel.split('/'));
-    const inside = relative(outDir, full);
-    if (inside.startsWith('..') || isAbsolute(inside)) return false;
-    try {
-      const stat = statSync(full);
-      return stat.isFile() || existsSync(join(full, 'index.html'));
-    } catch {
-      return existsSync(`${full}.html`);
-    }
-  };
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.html')) {
-        const rel = relative(outDir, full).split(sep).join('/');
-        // A page at /x/index.html is served at /x/, so links resolve from there.
-        const folder = relative(outDir, dir).split(sep).join('/');
-        const pageDir = folder ? `/${folder}/` : '/';
-        const page = `/${rel}`;
-        const html = readFileSync(full, 'utf-8').replace(/<script\b[\s\S]*?<\/script>/gi, '');
-        for (const m of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
-          const raw = decodeEntities(m[1]);
-          if (!raw || raw.startsWith('#') || raw.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(raw)) continue;
-          const path = raw.split(/[?#]/)[0];
-          if (!path) continue;
-          // Resolved still encoded, then decoded once (a file "c#.png" is
-          // linked as "c%23.png").
-          const target = new URL(path, `http://site${pageDir}`).pathname;
-          let resolved = target;
-          try {
-            resolved = decodeURIComponent(target);
-          } catch {
-            // keep it
-          }
-          if (!exists(resolved)) broken.push({ page, link: raw });
-        }
-      }
-    }
-  };
-  walk(outDir);
-  return broken;
+export async function brokenLinksOf(outDir) {
+  // Loaded when used: the tests import this file before the package is built.
+  const { checkSiteLinks } = await import('../dist/node/node/site-links.js');
+  return checkSiteLinks(outDir).broken;
 }
 
 export function outDirOf(out, cwd) {
@@ -203,9 +147,9 @@ async function main() {
     // only a broken link the pinned release does not also have fails, so the
     // hub's own content cannot block a Clearify release. Without a baseline
     // that builds there is nothing to compare, so every broken link fails.
-    const broken = brokenLinksOf(outDirOf(build.out, candidateDir));
+    const broken = await brokenLinksOf(outDirOf(build.out, candidateDir));
     const listLinks = (links) => {
-      for (const { page, link } of links.slice(0, 30)) console.log(`      ${page} -> ${link}`);
+      for (const { page, link, reason } of links.slice(0, 30)) console.log(`      ${page} -> ${link}${reason === 'anchor' ? ' (no such anchor)' : reason === 'module' ? ' (unresolved module: link)' : ''}`);
       if (links.length > 30) console.log(`      ... and ${links.length - 30} more`);
     };
     const judgeLinks = (baselineBroken) => {
@@ -214,7 +158,7 @@ async function main() {
       const old = broken.filter(({ page, link }) => known.has(`${page} ${link}`));
       if (fresh.length === 0) console.log(`pass  no internal link is broken${baselineBroken ? ' that works with the baseline' : ''}`);
       else {
-        fail(`${fresh.length} internal link(s) name no built page or file${baselineBroken ? ', and work with the baseline' : ''}:`);
+        fail(`${fresh.length} internal link(s) name no built page, file or anchor${baselineBroken ? ', and work with the baseline' : ''}:`);
         listLinks(fresh);
       }
       if (old.length > 0) {
@@ -252,7 +196,7 @@ async function main() {
         compared = `not compared: ${pkg} cannot build this hub`;
       } else {
         const baselineRoutes = routesOf(outDirOf(base.out, baselineDir));
-        judgeLinks(brokenLinksOf(outDirOf(base.out, baselineDir)));
+        judgeLinks(await brokenLinksOf(outDirOf(base.out, baselineDir)));
         linksJudged = true;
         const removed = [...baselineRoutes].filter((r) => !candidateRoutes.has(r)).sort();
         const added = [...candidateRoutes].filter((r) => !baselineRoutes.has(r)).sort();

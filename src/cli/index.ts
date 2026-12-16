@@ -96,9 +96,27 @@ cli
 cli
   .command('check', 'Check for broken internal links and frontmatter issues')
   .option('--frontmatter', 'Only run frontmatter validation (skip broken link detection)')
+  .option('--built [dir]', 'Check the links and anchors of the built site (run after `clearify build`; default: the configured outDir)')
   .option('--public', 'Check the built output: every page comes from a public section (run after `clearify build`)')
   .option('--deny-file <path>', 'With --public: fail when any built file contains a term from this list (one `category:term` per line)')
-  .action(async (options: { frontmatter?: boolean; public?: boolean; denyFile?: string }) => {
+  .action(async (options: { frontmatter?: boolean; public?: boolean; denyFile?: string; built?: boolean | string | number }) => {
+    if (options.built !== undefined && options.built !== false) {
+      if (options.public || options.frontmatter || options.denyFile) {
+        console.error('\n  --built runs on its own: run `clearify check --public` and `clearify check --frontmatter` separately.\n');
+        process.exitCode = 1;
+        return;
+      }
+      const { checkBuilt } = await import('../node/check.js');
+      // cac reads `--built 2024` as a number; an empty value means the outDir.
+      const dir = options.built === true || options.built === '' ? undefined : String(options.built);
+      try {
+        await checkBuilt(dir);
+      } catch (err) {
+        console.error(`\n  Check failed: ${err instanceof Error ? err.message : err}\n`);
+        process.exitCode = 1;
+      }
+      return;
+    }
     if (options.public) {
       const { checkPublic } = await import('../node/check-public.js');
       try {

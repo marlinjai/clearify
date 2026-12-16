@@ -4,6 +4,7 @@ import matter from 'gray-matter';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
+import { checkSiteLinks, formatSiteLinkReport } from './site-links.js';
 
 interface BrokenLink {
   file: string;
@@ -178,7 +179,36 @@ export async function checkFrontmatter(): Promise<{ errors: number; warnings: nu
 }
 
 // ---------------------------------------------------------------------------
-// Broken-link checking (existing functionality, unchanged)
+// Links and anchors of the built site
+// ---------------------------------------------------------------------------
+
+/**
+ * `clearify check --built [dir]`: every internal link, source and anchor of
+ * the built HTML, in `dir` or the configured outDir. Fails (exit code 1) on
+ * any broken one.
+ */
+export async function checkBuilt(dir?: string): Promise<void> {
+  const userRoot = process.cwd();
+  let outDir: string;
+  let label: string;
+  if (dir) {
+    outDir = resolve(userRoot, dir);
+    label = dir;
+  } else {
+    const config = resolveConfig(await loadUserConfig(userRoot), userRoot);
+    outDir = resolve(userRoot, config.outDir);
+    label = config.outDir;
+  }
+  if (!existsSync(outDir) || !existsSync(resolve(outDir, 'index.html'))) {
+    throw new Error(`${label} holds no built site (no index.html). Run \`clearify build\` first, then \`clearify check --built\`.`);
+  }
+  const report = checkSiteLinks(outDir);
+  console.log(formatSiteLinkReport(report, label));
+  if (report.broken.length > 0) process.exitCode = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Broken-link checking in the Markdown sources
 // ---------------------------------------------------------------------------
 
 export async function checkLinks(options: CheckOptions = {}): Promise<void> {
@@ -239,13 +269,28 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     if (!existsSync(doc.filePath)) continue;
     const content = readFileSync(doc.filePath, 'utf-8');
     const lines = content.split('\n');
+    // A page served at its folder (index.md at /guide) starts its links in
+    // that folder; any other page (README.md at /guide/README) in its parent.
+    const stem = (doc.filePath.split(/[\\/]/).pop() ?? '').replace(/\.mdx?$/i, '');
+    const folderPage = doc.routePath.split('/').pop()?.toLowerCase() !== stem.toLowerCase();
+    let fence: string | undefined;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const lineNum = i + 1;
 
-      // Skip code blocks
-      if (line.trimStart().startsWith('```')) continue;
+      // Skip fenced code blocks, fence lines included (CommonMark: up to three
+      // spaces of indent; a backtick fence's info string has no backtick; a
+      // closing fence is the same character, at least as long, and bare).
+      const fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (fence) {
+        if (fenceMatch && fenceMatch[1][0] === fence[0] && fenceMatch[1].length >= fence.length && fenceMatch[2].trim() === '') fence = undefined;
+        continue;
+      }
+      if (fenceMatch && !(fenceMatch[1][0] === '`' && fenceMatch[2].includes('`'))) {
+        fence = fenceMatch[1];
+        continue;
+      }
 
       for (const regex of [mdLinkRegex, hrefRegex]) {
         regex.lastIndex = 0;
@@ -253,11 +298,11 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
         while ((match = regex.exec(line)) !== null) {
           const rawLink = match[1].split(/[\s"'#]/)[0]; // Strip title, hash, quotes
 
-          // Skip external links, anchors, mailto, tel, protocol links
-          if (!rawLink || rawLink.startsWith('http://') || rawLink.startsWith('https://') ||
-              rawLink.startsWith('#') || rawLink.startsWith('mailto:') ||
-              rawLink.startsWith('tel:') || rawLink.startsWith('//') ||
-              rawLink.startsWith('{') || rawLink.startsWith('data:')) {
+          // Skip anchors, expressions and any address with a scheme (https:,
+          // mailto:, module:): module links and anchors are checked in the
+          // built site by `clearify check --built`.
+          if (!rawLink || rawLink.startsWith('#') || rawLink.startsWith('//') ||
+              rawLink.startsWith('{') || /^[a-z][a-z0-9+.-]*:/i.test(rawLink)) {
             continue;
           }
 
@@ -273,7 +318,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
           // Ensure leading slash
           if (!normalized.startsWith('/')) {
             // Resolve relative to current doc's directory
-            const docDir = doc.routePath.substring(0, doc.routePath.lastIndexOf('/')) || '/';
+            const docDir = folderPage ? doc.routePath : doc.routePath.substring(0, doc.routePath.lastIndexOf('/')) || '/';
             normalized = docDir === '/' ? '/' + normalized : docDir + '/' + normalized;
           }
           // Resolve "./" and "../" segments, as a browser would

@@ -47,7 +47,7 @@ function hub(name, projects, extra = {}, files = {}) {
 
 try {
   const repo = join(work, 'module-repo');
-  write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\n---\n# Example Shop\n\nOrders and carts.\n');
+  write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\n---\n# Example Shop\n\nOrders and carts.\n\n## Orders\n\nHow orders work.\n\n## Paging\n\nLists come in pages.\n');
   // A screenshot beside the Markdown (over Vite's 4 KB inline limit, so it is
   // emitted as a file) and links written relative to the source file.
   write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n\n![Create a project](./images/create.svg)\n\nBack to [the overview](./index.md#orders) or [a sheet](files/sheet.txt).\n');
@@ -62,7 +62,7 @@ try {
         '/orders': {
           get: {
             summary: 'List orders',
-            description: 'Pages with `cursor`. See [paging](#paging).\n\n- newest first\n- <script>alert(1)</script>',
+            description: 'Pages with `cursor`. See [paging](/shop#paging).\n\n- newest first\n- <script>alert(1)</script>',
             tags: ['Orders'],
             // A recursive schema (a filter whose children are filters) once failed the build.
             requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/OrderFilter' } } } },
@@ -108,7 +108,7 @@ try {
       'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
       'assets/icons/ledger.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="ledger-icon"/>',
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n<ProjectGrid />\n',
-      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain.\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
+      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
     },
   );
   const out = join(ok.root, 'docs-dist');
@@ -121,13 +121,13 @@ try {
   const sheet = quick.match(/<a href="(\/assets\/sheet-[\w-]+\.txt)">a sheet<\/a>/)?.[1];
   expect('a linked file beside the Markdown is copied', !!sheet && existsSync(join(out, sheet)), quick.match(/<a href="[^"]*">a sheet/)?.[0]);
   expect('a relative page link becomes the route under the tab prefix', quick.includes('href="/shop#orders"'), quick.match(/<a href="[^"]*">the overview/)?.[0]);
-  const brokenInHub = brokenLinksOf(out);
+  const brokenInHub = await brokenLinksOf(out);
   expect('every internal link of the hub build names a built page or file', brokenInHub.length === 0, JSON.stringify(brokenInHub.slice(0, 5)));
   const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
   expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
   expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
   expect('the version badge prefixes a numeric version once', api.includes('>v1.0.0<') && !api.includes('>vv'));
-  expect('operation descriptions render as Markdown', api.includes('<code>cursor</code>') && api.includes('<a href="#paging">paging</a>') && api.includes('<li>newest first</li>'));
+  expect('operation descriptions render as Markdown', api.includes('<code>cursor</code>') && api.includes('<a href="/shop#paging">paging</a>') && api.includes('<li>newest first</li>'));
   expect('raw HTML in a description is dropped', !api.includes('<script>alert(1)'));
   const specCopy = existsSync(join(out, 'shop', 'api', 'openapi.json')) ? readFileSync(join(out, 'shop', 'api', 'openapi.json'), 'utf-8') : '';
   expect('the spec file is published at <basePath>/openapi.json as written', specCopy === readFileSync(join(repo, 'docs', 'public', 'openapi.json'), 'utf-8'));
@@ -185,6 +185,9 @@ try {
   const homeSidebar = sidebarOf(home);
   expect('the hub home sidebar shows the hub pages, not a product', homeSidebar.includes('href="/get-started"') && !homeSidebar.includes('href="/shop/api"'));
   const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
+  expect('module: links resolve to the product pages, anchors kept', started.includes('href="/shop/quickstart"') && started.includes('href="/shop#orders"'), started.match(/<a href="[^"]*">(the shop quickstart|its orders)/g)?.join(' '));
+  const builtCheck = spawnSync(process.execPath, [cli, 'check', '--built'], { cwd: ok.root, encoding: 'utf-8' });
+  expect('clearify check --built passes on the hub build, anchors included', builtCheck.status === 0 && /none broken/.test(builtCheck.stdout), builtCheck.stdout + builtCheck.stderr);
   expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
   expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));

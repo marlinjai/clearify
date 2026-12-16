@@ -8,6 +8,7 @@ export default defineConfig({
     'node/init': 'src/node/init.ts',
     'node/check': 'src/node/check.ts',
     'node/check-public': 'src/node/check-public.ts',
+    'node/site-links': 'src/node/site-links.ts',
     'core/config': 'src/core/config.ts',
     'core/navigation': 'src/core/navigation.ts',
     'core/search': 'src/core/search.ts',

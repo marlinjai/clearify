@@ -14,8 +14,14 @@ import type { Root } from 'mdast';
  *   becomes an import, so the build copies it into the output (hashed) and
  *   the page points at the copy.
  *
+ * - a cross-module link (`module:storage/quickstart#install`) becomes the
+ *   address of that page in the hub: in a hub, `storage` is the base path
+ *   of a section a built tab pulled in (`/storage`); in a module's own site it is read against
+ *   `hubProject.hubUrl` (`https://docs.example.org/storage/quickstart`).
+ *
  * A target that does not exist is left as written, with a warning naming the
  * page: one broken image must not stop a hub that builds many products.
+ * `clearify check --built` then fails on it.
  */
 
 const MARKDOWN = new Set(['.md', '.mdx']);
@@ -30,6 +36,10 @@ let apiBases: string[] = [];
  * root README or changelog). Markdown pulled from another repository cannot
  * publish a file of the machine that builds the hub. */
 let assetRoots: string[] = [];
+/** Base paths of the hub's built tabs ("/storage"), longest first. */
+let moduleBases: string[] = [];
+/** The parent hub of a module's own site, for `module:` links. */
+let hubUrl: string | undefined;
 
 /** The real path, so a symlinked folder (macOS /var is /private/var) matches
  * the path the bundler reports. */
@@ -45,6 +55,10 @@ export function setLinkTargets(targets: {
   routes: Iterable<{ filePath: string; path: string }>;
   apiBasePaths?: string[];
   roots?: string[];
+  /** Base paths of the hub's built tabs, the targets of `module:` links. */
+  modules?: string[];
+  /** A module's parent hub (`hubProject.hubUrl`), when the site is not one. */
+  hubUrl?: string;
 }) {
   pageRoutes = new Map();
   knownRoutes = new Set();
@@ -54,6 +68,42 @@ export function setLinkTargets(targets: {
   }
   apiBases = targets.apiBasePaths ?? [];
   assetRoots = (targets.roots ?? []).map((root) => canonical(root));
+  moduleBases = [...new Set((targets.modules ?? []).map((base) => base.replace(/\/+$/, '')).filter((base) => base.startsWith('/') && base.length > 1))]
+    .sort((a, b) => b.length - a.length);
+  hubUrl = targets.hubUrl?.replace(/\/+$/, '') || undefined;
+}
+
+function isModuleLink(url: unknown): url is string {
+  return typeof url === 'string' && /^module:/i.test(url);
+}
+
+/**
+ * The address of a `module:` link, or undefined (with a warning) when the
+ * build cannot resolve it; the link is then left as written.
+ */
+function moduleAddress(url: string, page: string): string | undefined {
+  const rest = url.slice('module:'.length);
+  const cut = rest.search(/[?#]/);
+  const suffix = cut === -1 ? '' : rest.slice(cut);
+  const path = (cut === -1 ? rest : rest.slice(0, cut)).replace(/^\/+|\/+$/g, '');
+  if (!path) {
+    warn(`${page}: the link "${url}" names no module; write module:<module>/<page>.`);
+    return undefined;
+  }
+  if (moduleBases.length > 0) {
+    const base = moduleBases.find((b) => path === b.slice(1) || path.startsWith(`${b.slice(1)}/`));
+    if (!base) {
+      const names = moduleBases.map((b) => b.slice(1)).sort().join(', ');
+      warn(`${page}: the link "${url}" names no module of this hub (modules: ${names}); it is left as written.`);
+      return undefined;
+    }
+    const address = `/${path}`;
+    if (!isKnownAddress(address)) warn(`${page}: the link "${url}" names no page of the module "${base.slice(1)}".`);
+    return address + suffix;
+  }
+  if (hubUrl) return `${hubUrl}/${path}${suffix}`;
+  warn(`${page}: the link "${url}" needs a hub: build it in a hub, or set hubProject.hubUrl. It is left as written.`);
+  return undefined;
 }
 
 function isKnownAddress(address: string): boolean {
@@ -174,8 +224,10 @@ export function remarkRelativeLinks() {
     const page = relative(process.cwd(), sourcePath) || sourcePath;
     const imports = new Map<string, string>();
     const sourceRoute = pageRoutes.get(canonical(sourcePath));
-    // index.md and README.md are their folder's page: links start in it.
-    const folderPage = /^(index|readme)\.mdx?$/i.test(basename(sourcePath));
+    // A page served at its folder (index.md at /guide) starts its links in
+    // that folder; any other page (README.md at /guide/README) in its parent.
+    const stem = basename(sourcePath).replace(/\.mdx?$/i, '').toLowerCase();
+    const folderPage = sourceRoute !== undefined && sourceRoute.split('/').pop()?.toLowerCase() !== stem;
 
     const assetName = (target: string) => {
       const spec = importSpecifier(fromDir, target);
@@ -240,6 +292,11 @@ export function remarkRelativeLinks() {
     };
 
     visit(tree, (node: any, index, parent: any) => {
+      if (node.type === 'link' && isModuleLink(node.url)) {
+        const address = moduleAddress(node.url, page);
+        if (address) node.url = address;
+        return;
+      }
       if (node.type === 'link') {
         const resolved = resolveUrl(node.url, 'link');
         if (!resolved) return;
@@ -282,6 +339,11 @@ export function remarkRelativeLinks() {
         const key = node.name === 'img' ? 'src' : 'href';
         const attr = node.attributes?.find((a: any) => a.type === 'mdxJsxAttribute' && a.name === key && typeof a.value === 'string');
         if (!attr) return;
+        if (key === 'href' && isModuleLink(attr.value)) {
+          const address = moduleAddress(attr.value, page);
+          if (address) attr.value = address;
+          return;
+        }
         const resolved = resolveUrl(attr.value, node.name === 'img' ? 'image' : 'link');
         if (!resolved) return;
         attr.value = 'route' in resolved ? resolved.route : urlExpression(resolved.asset!, resolved.suffix);
@@ -291,6 +353,11 @@ export function remarkRelativeLinks() {
     // A definition naming a page becomes its route (the references keep
     // pointing at it); one naming a file was replaced at each use above.
     for (const definition of definitions.values()) {
+      if (isModuleLink(definition.url)) {
+        const address = moduleAddress(definition.url, page);
+        if (address) definition.url = address;
+        continue;
+      }
       if (definitionUsedForFile.has(definition) || !isRelative(definition.url)) continue;
       const { path } = splitUrl(definition.url);
       const route = path ? pageRoute(resolve(fromDir, path), path) : undefined;
