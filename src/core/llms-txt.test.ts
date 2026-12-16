@@ -182,3 +182,21 @@ describe('generateLlmsFullTxt', () => {
     expect(out).toContain('Just a paragraph. No heading.');
   });
 });
+
+describe('overview pages in the LLM files', () => {
+  const overviewPage: LlmsDocEntry = {
+    title: 'Example Shop',
+    routePath: '/shop',
+    sectionLabel: 'Shop',
+    markdown:
+      '---\ntitle: Example Shop\nlayout: overview\nsummary: Orders and carts for an online shop.\naudience: Developers.\naccess: Install it.\nquickstart: ./quickstart.md\nreference: ./api\nfeatures:\n  - title: Orders\n    href: ./orders.md\n---\n\n## How it works\n\nA paragraph of the body.\n',
+  };
+  it('uses the summary as the llms.txt line', () => {
+    expect(generateLlmsTxt(baseConfig(), [overviewPage])).toContain('[Example Shop](https://docs.acme.example/shop): Orders and carts for an online shop.');
+  });
+  it('puts the template before the body in llms-full.txt', () => {
+    const out = generateLlmsFullTxt(baseConfig(), [overviewPage]);
+    expect(out).toContain('Orders and carts for an online shop.\n\nFor: Developers.');
+    expect(out).toContain('## Features\n\n- [Orders](./orders.md)\n\n## Get access\n\nInstall it.\n\n## How it works');
+  });
+});

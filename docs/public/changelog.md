@@ -12,6 +12,17 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.15 (2026-12-17)
+
+- **New: overview pages.** `layout: overview` in a page's frontmatter renders a product's first page from a fixed template, so every product starts the same way:
+  - what it is (`summary`) and who it is for (`audience`),
+  - Quickstart and Reference buttons,
+  - a linked card per feature,
+  - how to get access.
+
+  The page's own Markdown follows below. The links resolve like links in the text, `module:` links included. `clearify check` fails on a missing field and on a body that repeats the title or the template's sections. See [Overview pages](./getting-started.md#overview-pages). Nothing changes for pages without `layout`.
+- **Readable text on the default accent colour.** The built-in indigo is a shade darker in light mode (`#4f46e5`), and its hover darkens instead of lightening, so white text on buttons, the active section and step numbers reads at 4.5:1 or more. Dark mode now writes dark text on the light indigo; white was 3:1. A site with `theme.primaryColor` is not affected.
+
 ## 2.14 (2026-12-17)
 
 - **New: `clearify check --built`.** Run it after `clearify build`. It reads the built site and fails on every internal link or source that names no page or file, on every `#anchor` that is no heading or other `id` on its page, and on a `module:` link the build could not resolve. In a hub it checks across every product and API reference. See [Check links](./getting-started.md#check-links).

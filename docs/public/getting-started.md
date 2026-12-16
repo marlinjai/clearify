@@ -118,6 +118,38 @@ date: 2026-03-01
 | `projects` | `string[]` | - | Related project names (useful in multi-project setups) |
 | `status` | `string` | - | For `plan`: `draft`, `decided`, `in-progress`, `completed`, `archived`, `rejected`. For `documentation`: omit (published) or `draft` (admin-only). |
 | `date` | `string` | - | Document date in ISO format (e.g. `2026-03-01`) |
+| `layout` | `string` | - | `overview` renders the page as a product overview (see [Overview pages](#overview-pages)). Any other value is an error in `clearify check`. |
+
+### Overview pages
+
+A product's first page answers the same questions everywhere: what it is, who it is for, what it does, how to get it, and where to start. `layout: overview` renders them from the frontmatter in a fixed order, and the page's own Markdown follows below:
+
+```yaml
+---
+title: Example Shop
+layout: overview
+summary: Orders, carts and payments for an online shop.
+audience: Developers who add a shop to their site or app.
+features:
+  - title: Orders
+    description: List, filter and refund orders.
+    href: ./guides/orders.md
+  - title: Payments
+    href: module:payments/quickstart
+access: Install the package, then create an API key in the dashboard.
+quickstart: ./quickstart.md
+reference: ./api
+---
+
+## How it fits together
+
+Your own sections follow here.
+```
+
+The page shows the title, the `summary` as its lead, "For" with the `audience`, a **Quickstart** and a **Reference** button, a **Features** section with one linked card per feature (`description` is optional), and a **Get access** section with the `access` text (a blank line starts a new paragraph). `title` and the other fields are required. `summary` doubles as the page description when there is no `description`, and as the page's line in `llms.txt`; search and `llms-full.txt` read the template's text as well as the body.
+
+- The addresses (`quickstart`, `reference` and each `href`) work like links in the text: relative to the file, a `module:` link, an absolute path or a full URL (see [Links and images](#links-and-images)).
+- The template writes the page's `# title` and its `## Features` and `## Get access` sections, so the body starts at `##` with other names. `clearify check` fails on a missing field, on anything but a `##` heading as the body's first content (text there would read as part of Get access; imports, comments and link definitions may come first), on a title heading in the body, and on a body heading at any level whose id would be `features` or `get-access`. The overview's addresses are checked with the rest of the site's links by `clearify check --built`.
 
 ## Configuration
 

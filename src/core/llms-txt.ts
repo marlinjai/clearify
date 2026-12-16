@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import matter from 'gray-matter';
+import { overviewMarkdown } from './overview.js';
 import type { ClearifyConfig } from '../types/index.js';
 
 /**
@@ -48,10 +49,13 @@ function toAbsoluteUrl(base: string, routePath: string): string {
  * body or pull the first paragraph as a summary.
  */
 function stripFrontmatterAndH1(markdown: string): string {
-  const { content } = matter(markdown);
+  const { content, data } = matter(markdown);
   // Remove the first H1 line if it's at the very top (possibly after blank
   // lines) so we don't repeat the title we already emit as an H2 header.
-  return content.replace(/^\s*#\s+[^\n]*\n+/, '').trimStart();
+  const body = content.replace(/^\s*#\s+[^\n]*\n+/, '').trimStart();
+  // An overview page's template content comes first, as the page shows it.
+  const overview = overviewMarkdown(data);
+  return overview ? `${overview}\n\n${body}`.trimEnd() : body;
 }
 
 /**
@@ -69,6 +73,8 @@ function firstParagraphSummary(markdown: string): string {
 
   // Walk the body line by line, skip headings, blank lines, code fences,
   // HTML comments, and list markers until we find a prose paragraph.
+  // An overview page says what it is in its summary.
+  if (parsed.data.layout === 'overview' && fromFrontmatter) return fromFrontmatter;
   const body = parsed.content;
   const lines = body.split(/\r?\n/);
   let inFence = false;

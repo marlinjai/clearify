@@ -7,10 +7,10 @@ import sections from 'virtual:clearify/navigation';
 // @ts-expect-error virtual module
 import adminEnabled from 'virtual:clearify/admin-enabled';
 import { Layout } from '../theme/Layout.js';
-import { Head } from '../theme/Head.js';
 import { NotFound } from '../theme/NotFound.js';
 import { matchPageRoute } from '../theme/route-match.js';
 import { mdxComponents } from '../theme/MDXComponents.js';
+import { PageArticle } from './PageArticle.js';
 import '../theme/styles/globals.css';
 
 const AdminLayout = React.lazy(() => import('../theme/admin/AdminLayout.js'));
@@ -42,9 +42,9 @@ export async function preloadPage(pathname: string): Promise<void> {
 
 function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<any>; fallbackFrontmatter: any }) {
   const location = useLocation();
-  const [page, setPage] = useState<{ Component: React.ComponentType; fm: any } | null>(() => {
+  const [page, setPage] = useState<{ Component: React.ComponentType; fm: any; links?: Record<string, string> } | null>(() => {
     const mod = preloaded.get(loader);
-    return mod ? { Component: mod.default, fm: mod.frontmatter ?? fallbackFrontmatter } : null;
+    return mod ? { Component: mod.default, fm: mod.frontmatter ?? fallbackFrontmatter, links: mod.clearifyLinks } : null;
   });
   const isInitialRender = useRef(true);
 
@@ -63,6 +63,7 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
         setPage({
           Component: mod.default,
           fm: mod.frontmatter ?? fallbackFrontmatter,
+          links: mod.clearifyLinks,
         });
       });
       return () => { cancelled = true; };
@@ -74,6 +75,7 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
       setPage({
         Component: mod.default,
         fm: mod.frontmatter ?? fallbackFrontmatter,
+        links: mod.clearifyLinks,
       });
     });
     return () => { cancelled = true; };
@@ -89,13 +91,8 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     return <div style={{ padding: '2rem', color: 'var(--clearify-text-secondary)' }}>Loading...</div>;
   }
 
-  const { Component, fm } = page;
-  return (
-    <article>
-      <Head title={fm?.title} description={fm?.description} url={location.pathname} />
-      <Component />
-    </article>
-  );
+  const { Component, fm, links } = page;
+  return <PageArticle Component={Component} frontmatter={fm} links={links} url={location.pathname} />;
 }
 
 function AdminDisabled() {
