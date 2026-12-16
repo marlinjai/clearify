@@ -12,6 +12,11 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.13 (2026-12-16)
+
+- **Product switcher.** A hub's header names the product of the page and opens a list of every product, grouped by `group` in the order of `hub.groups`. Each product's sidebar holds only its own pages, so the hub no longer shows one pill per project. Below 768 pixels the switcher sits at the top of the sidebar. See [Products](./configuration.md#products).
+- **API references sit inside their product.** An API reference used to be a pill of its own next to every product. It is now the "API reference" entry at the end of its product's sidebar (on a site without a hub too), and its tags and operations are listed only on the reference itself. Addresses do not change. Nothing to do when upgrading.
+
 ## 2.12 (2026-12-16)
 
 - **Relative links and images work.** Links and images were passed through as written, so `![shot](./images/a.png)` pointed at a file the build never copied, and `[Setup](./setup.md)` opened a `.md` address that answered 404 (generated TypeScript references link this way on every page). They are now resolved against the Markdown file: a page link becomes the page's address, under the section's `basePath` and a hub tab's prefix, with its `#anchor`, and a link without an extension (`./api-reference`) is read beside the page, as its file reads, instead of one level too deep from the page's address ending in a slash; an image or other file beside the Markdown is copied into the output and linked there. A target that does not exist prints a warning naming the page. See [Links and images](./getting-started.md#links-and-images). Nothing to change when upgrading; pages that worked around it with absolute addresses keep working.

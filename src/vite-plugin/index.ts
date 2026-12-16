@@ -161,7 +161,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         })),
       }));
 
-      allSectionNavigations.push({ id: sectionId, label: apiSpec.label, basePath, navigation: navItems });
+      allSectionNavigations.push({ id: sectionId, label: apiSpec.label, basePath, navigation: navItems, kind: 'api', ...(apiSpec.product ? { product: apiSpec.product } : {}) });
 
       allRoutes.push({
         path: `${basePath}/*`,

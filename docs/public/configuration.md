@@ -43,7 +43,7 @@ export default defineConfig({
 | `favicon` | `string` | the logo | The browser tab icon: a path relative to the project root (copied into the build) or a URL. Without it the icon is `logo.dark`, else `logo.light`, else a built-in book icon. A path to a missing file fails the build. |
 | `customCss` | `string` | - | Path to a custom CSS file to load after built-in styles |
 | `headTags` | `string[]` | `[]` | Raw HTML strings injected into the `<head>` of every page (e.g. analytics scripts) |
-| `openapi` | `{ spec, basePath?, generatePages? }` | - | OpenAPI spec (JSON) and options for the generated API reference, served at `basePath` (default `/api`). A spec that is missing or invalid fails the build. Local `$ref`s are inlined; a schema that contains itself (a filter whose children are filters) is shown once, and where it repeats the reference names it instead of expanding it again. Descriptions are rendered as Markdown (CommonMark with GitHub tables, as OpenAPI defines them); raw HTML in a description is left out and only `http`, `https`, `mailto` and relative link targets are kept. When `generatePages` is `false` no reference is generated and no spec is published. Otherwise the spec file is published unchanged at `<basePath>/openapi.json` and the reference links it as "Download OpenAPI spec", so publish only a spec you mean to make public (`clearify check --public` scans its content only when you pass `--deny-file`). Hub projects can add more references, see [An API reference per project](#an-api-reference-per-project). |
+| `openapi` | `{ spec, basePath?, generatePages? }` | - | OpenAPI spec (JSON) and options for the generated API reference, served at `basePath` (default `/api`) and listed as "API reference" at the end of the sidebar; on the reference itself that entry opens to its overview and tags. A spec that is missing or invalid fails the build. Local `$ref`s are inlined; a schema that contains itself (a filter whose children are filters) is shown once, and where it repeats the reference names it instead of expanding it again. Descriptions are rendered as Markdown (CommonMark with GitHub tables, as OpenAPI defines them); raw HTML in a description is left out and only `http`, `https`, `mailto` and relative link targets are kept. When `generatePages` is `false` no reference is generated and no spec is published. Otherwise the spec file is published unchanged at `<basePath>/openapi.json` and the reference links it as "Download OpenAPI spec", so publish only a spec you mean to make public (`clearify check --public` scans its content only when you pass `--deny-file`). Hub projects can add more references, see [An API reference per project](#an-api-reference-per-project). |
 | `includeReadme` | `boolean` | `false` | Use the root `README.md` as the landing page when the primary section has no index page |
 | `includeChangelog` | `boolean` | `false` | Publish the root `CHANGELOG.md` as `/changelog`. Off by default: only declared sections are published |
 | `redirects` | `{ from, to, status? }[]` | `[]` | Written to `_redirects` in the output (Cloudflare Pages and Netlify read it). `from` is a path (`*` matches the rest), `to` a path (`:splat` inserts it) or an http(s) URL, `status` 301 (default), 302, 303, 307 or 308. See [Deployment](./deployment.md#removing-or-renaming-a-page). |
@@ -295,7 +295,7 @@ The scanner uses `name` from the child config and `siteUrl` as the card href, as
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `hub.projects` | `HubProject[]` | `[]` | Manually listed projects |
-| `hub.groups` | `string[]` | - | Order of the project groups in `<ProjectGrid>`, for example `['Apps', 'Platform', 'Libraries and tools']`. Groups not listed follow in the order they first appear in `hub.projects`. |
+| `hub.groups` | `string[]` | - | Order of the project groups in `<ProjectGrid>` and in the product switcher, for example `['Apps', 'Platform', 'Libraries and tools']`. Groups not listed follow in the order they first appear in `hub.projects`. |
 | `hub.scan` | `string` | - | Glob pattern to find child `clearify.config.ts` files |
 | `hub.cacheDir` | `string` | `'node_modules/.cache/clearify-remote'` | Directory for cloned remote repositories (any project with `source.kind: 'git'`). The environment variable `CLEARIFY_HUB_CACHE_DIR` overrides it for one run, for example to build with a fresh cache. |
 
@@ -315,7 +315,7 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `status` | `'active' \| 'beta' \| 'planned' \| 'deprecated'` | `'active'` | Project status badge |
 | `icon` | `string` | - | An emoji, or a path to an image file relative to the hub root (`./assets/icons/shop.svg`) or a URL. A file is copied into the build like the logo and drawn at 20 pixels in the text colour, so a one-colour SVG follows light and dark mode. A missing file fails the build. In a scanned project's `hubProject.icon` the path is relative to that project. |
 | `tags` | `string[]` | - | Category tags shown on the card |
-| `group` | `string` | - | Group name for organizing projects in the hub grid |
+| `group` | `string` | - | Group name for organizing projects in the hub grid and the product switcher |
 | `hubUrl` | `string` | - | URL of the parent hub site (enables sidebar backlink) |
 | `hubName` | `string` | `'Hub'` | Display name for the hub backlink (e.g. `'ERP Suite'`) |
 
@@ -335,6 +335,16 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `'card'` | `href` (required). Card click opens this URL. |
 | `'tab'` | `sections?: 'all' \| 'public' \| string[]` (default `'public'`): which sections from the cloned config to import as tabs. `basePath?`: the URL prefix the hub gives the project, see [Choosing a tab's URL](#choosing-a-tabs-url). |
 | `'nested'` | `into` (required, target section label), `docsPath?` (default: `source.path`, else `'docs'`; must lie inside `source.path`), `group?` (optional subfolder name). |
+
+### Products
+
+Every `tab` project that was built is a product of the hub:
+
+- **The header's product switcher** names the product of the page you are on and opens a list of every product, grouped by `group` in the order of `hub.groups`, with the hub's own home first. Projects placed as `card` or `nested`, and a tab left out of the build (`required: false`), are not listed. Its links are part of each page's HTML, so search engines and link checks see them; opening the list needs the page's script, and Escape or a click elsewhere closes it. Below 768 pixels the switcher moves to the top of the sidebar.
+- **A product's sidebar holds only its own pages.** A project with several sections shows them as pills there, and the hub's own pages keep their sidebar.
+- **Its API reference** (`openapi`) is the last sidebar entry, "API reference". Guide pages show it as one link, and the reference itself opens it to its overview and tags, so a large API does not fill every guide's sidebar.
+
+A site without a hub has no switcher. Its sections stay pills, and its own `openapi` reference is the "API reference" entry, as above.
 
 ### Hub backlink
 
@@ -377,7 +387,7 @@ The `placement.sections` field controls which sections from the remote project a
 - `'all'`: import every section defined in the remote config
 - `string[]`: import specific sections by label (e.g. `['Docs', 'API']`)
 
-Each imported section appears as a new tab in the hub site's section switcher. Clearify reads the sections from the project's own `clearify.config.*`. A sparse clone holds only `source.path` and the root files `clearify.config.*`, `clearify.data.json` and `package.json`, so a config that imports any other file of its repository cannot load there: the build then prints a warning and uses `source.path` as the project's only section. Without `source.path` that config failure fails the build, because the project's draft sections could not be told apart from its public ones. A repository without a config file uses `source.path` (or `./docs` without one) as its only section, and the build log says so.
+Each pulled project becomes a product (see [Products](#products)). Clearify reads the sections from the project's own `clearify.config.*`. A sparse clone holds only `source.path` and the root files `clearify.config.*`, `clearify.data.json` and `package.json`, so a config that imports any other file of its repository cannot load there: the build then prints a warning and uses `source.path` as the project's only section. Without `source.path` that config failure fails the build, because the project's draft sections could not be told apart from its public ones. A repository without a config file uses `source.path` (or `./docs` without one) as its only section, and the build log says so.
 
 #### Required sources
 
@@ -435,7 +445,7 @@ A hub project can ship an OpenAPI spec in its docs folder, so the reference is g
 ```
 
 - `spec` is relative to the cloned docs folder (`source.path`) and must stay inside it; a symbolic link to a file outside it is refused. Only JSON is read, and the spec is checked when the hub is scanned, so `required: false` also covers a broken spec.
-- The reference is served at the tab's base path plus `/api` (`/shop/api`), or at `openapi.basePath`. Each reference appears in the section switcher as "<name> API", has its operations in search, and is pre-rendered and listed in `sitemap.xml`.
+- The reference is served at the tab's base path plus `/api` (`/shop/api`), or at `openapi.basePath`. Each reference is listed as "API reference" in its product's sidebar, has its operations in search, and is pre-rendered and listed in `sitemap.xml`.
 - The spec file is published unchanged at the reference's base path plus `/openapi.json` (`/shop/api/openapi.json`), with a download link on the reference, and its descriptions are rendered as Markdown.
 - A site can hold any number of references next to its own top-level `openapi`. Each loads only when it is read.
 - A page of the project at the reference's base path or below it fails the build, since the reference would hide it.

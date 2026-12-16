@@ -309,6 +309,8 @@ export function buildSectionData(
     label: section.label,
     basePath: section.basePath,
     navigation: nav,
+    kind: 'docs',
+    ...(section.product ? { product: section.product } : {}),
   };
 
   const routes = buildRoutes(docs, section.id);

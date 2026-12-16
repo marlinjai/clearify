@@ -13,6 +13,8 @@ export interface SectionConfig {
   sitemap?: boolean;
   exclude?: string[];
   git?: RemoteGitSource;
+  /** Set by the build for a hub tab's section: its project's product key. */
+  product?: string;
 }
 
 export interface ResolvedSection {
@@ -23,6 +25,8 @@ export interface ResolvedSection {
   draft: boolean;
   sitemap: boolean;
   exclude: string[];
+  /** The hub project this section came from; undefined for the site's own. */
+  product?: string;
 }
 
 export interface SectionNavigation {
@@ -30,6 +34,10 @@ export interface SectionNavigation {
   label: string;
   basePath: string;
   navigation: NavigationItem[];
+  /** The hub project it belongs to; undefined for the site's own sections. */
+  product?: string;
+  /** An API reference is shown inside its product's sidebar, not as a section. */
+  kind?: 'docs' | 'api';
 }
 
 export interface ClearifyConfig {
@@ -259,6 +267,8 @@ export interface HubProject {
    * at, which the project card on the hub home links to.
    */
   homePath?: string;
+  /** Set by the build with `homePath`: the key its sections and API reference carry. */
+  productKey?: string;
   name: string;
   description: string;
   repo?: string;
@@ -300,6 +310,8 @@ export interface ResolvedApiSpec {
   basePath: string;
   /** Who declared it, for error messages: `openapi.spec` or `hub project "<name>"`. */
   owner: string;
+  /** The hub project it belongs to; undefined for the site's own spec. */
+  product?: string;
 }
 
 /**

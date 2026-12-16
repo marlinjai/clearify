@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from './ThemeProvider.js';
 import { Search } from './Search.js';
+import { ProductSwitcher } from './ProductSwitcher.js';
 // @ts-expect-error virtual module
 import adminEnabled from 'virtual:clearify/admin-enabled';
 
@@ -67,7 +68,6 @@ export function Header({ name, links, logo, themeToggle = true, onMenuToggle }: 
           fontSize: '1rem',
           color: 'var(--clearify-text)',
           textDecoration: 'none',
-          marginRight: 'auto',
           letterSpacing: '-0.02em',
           display: 'flex',
           alignItems: 'center',
@@ -106,6 +106,9 @@ export function Header({ name, links, logo, themeToggle = true, onMenuToggle }: 
         </span>
       </Link>
 
+      <ProductSwitcher siteName={name} variant="header" />
+      {/* Pushes the controls to the right */}
+      <div style={{ flex: '1 0 0' }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0, marginLeft: '0.75rem' }}>
         <Search />
 

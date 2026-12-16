@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import type { NavigationItem, SectionNavigation, HubProjectPartial } from '../types/index.js';
 import { usePageLocation } from './page-path.js';
 import routes from 'virtual:clearify/routes';
+import { apiReferenceItem, productSidebar } from './products.js';
+import { ProductSwitcher } from './ProductSwitcher.js';
 import { matchPageRoute } from './route-match.js';
 
 interface SidebarProps {
@@ -11,6 +13,8 @@ interface SidebarProps {
   open: boolean;
   onClose: () => void;
   hubProject?: HubProjectPartial;
+  /** Names the hub's home in the product switcher. */
+  siteName?: string;
 }
 
 function findActiveSection(pathname: string, sections: SectionNavigation[]): string {
@@ -112,7 +116,7 @@ function SectionSwitcher({
   );
 }
 
-export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
+export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: SidebarProps) {
   const location = usePageLocation();
   const navigate = useNavigate();
 
@@ -123,15 +127,19 @@ export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
   // unknown address) the first render uses the default section, as the
   // pre-rendered markup does; the effect below then picks the section the
   // address lies in.
+  // Only the active product's sections: its guides as pills, its API
+  // reference as one entry (products.ts). The site's own pages are a product too.
+  const pagePath = matchPageRoute(routes, location.pathname) ? location.pathname : '';
+  const scope = isSectionData ? productSidebar(pagePath, sections) : null;
+  const shown = scope?.docs ?? [];
+
   const [selectedSectionId, setSelectedSectionId] = useState(() =>
-    isSectionData
-      ? findActiveSection(matchPageRoute(routes, location.pathname) ? location.pathname : '', sections)
-      : ''
+    isSectionData ? findActiveSection(pagePath, shown) : ''
   );
 
   useEffect(() => {
     if (isSectionData) {
-      const active = findActiveSection(location.pathname, sections);
+      const active = findActiveSection(location.pathname, productSidebar(location.pathname, sections).docs);
       setSelectedSectionId(active);
     }
   }, [location.pathname, sections, isSectionData]);
@@ -189,10 +197,17 @@ export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
   }, [location.pathname]);
 
   const activeSection = isSectionData
-    ? (sections.find((s) => s.id === selectedSectionId) ?? sections[0])
+    ? (shown.find((s) => s.id === selectedSectionId) ?? shown[0])
     : null;
-  const navigation = legacyNavigation ?? activeSection?.navigation ?? [];
-  const showSwitcher = isSectionData && sections.length > 1;
+  const navigation = useMemo(
+    () =>
+      legacyNavigation ?? [
+        ...(activeSection?.navigation ?? []),
+        ...(scope?.api ? [apiReferenceItem(scope.api, scope.onApi)] : []),
+      ],
+    [legacyNavigation, activeSection, scope?.api, scope?.onApi],
+  );
+  const showSwitcher = isSectionData && shown.length > 1;
 
   // Centralized expansion state
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set(collectGroupKeys(navigation)));
@@ -200,7 +215,7 @@ export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
   // Re-expand all when section changes
   useEffect(() => {
     setExpandedGroups(new Set(collectGroupKeys(navigation)));
-  }, [selectedSectionId]);
+  }, [selectedSectionId, scope?.onApi]);
 
   const allGroupKeys = collectGroupKeys(navigation);
   const hasCollapsibleGroups = allGroupKeys.length >= 2;
@@ -261,6 +276,7 @@ export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
         }}
         className={clsx('clearify-sidebar', open && 'clearify-sidebar-open')}
       >
+        <ProductSwitcher siteName={siteName} variant="sidebar" />
         {hubProject?.hubUrl && (
           <a
             href={hubProject.hubUrl}
@@ -294,11 +310,11 @@ export function Sidebar({ sections, open, onClose, hubProject }: SidebarProps) {
         )}
         {showSwitcher && (
           <SectionSwitcher
-            sections={sections}
+            sections={shown}
             activeId={selectedSectionId}
             onSelect={(id) => {
               setSelectedSectionId(id);
-              const section = sections.find((s) => s.id === id);
+              const section = shown.find((s) => s.id === id);
               if (section) {
                 const firstPath = section.basePath ?? findFirstPath(section.navigation);
                 if (firstPath && firstPath !== location.pathname) {
