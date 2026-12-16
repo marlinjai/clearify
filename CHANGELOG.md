@@ -1,3 +1,10 @@
+# [2.13.0](https://github.com/marlinjai/clearify/compare/v2.12.0...v2.13.0) (2026-12-16)
+
+
+### Features
+
+* **hub:** a product switcher, and each API reference inside its product ([#35](https://github.com/marlinjai/clearify/issues/35)) ([bfc2a0c](https://github.com/marlinjai/clearify/commit/bfc2a0c417815e5cc7cf862c16b15f49eb67f964))
+
 # [2.12.0](https://github.com/marlinjai/clearify/compare/v2.11.1...v2.12.0) (2026-12-16)
 
 
