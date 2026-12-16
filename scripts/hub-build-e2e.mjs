@@ -126,6 +126,7 @@ try {
   const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
   expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
   expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
+  expect('the version badge prefixes a numeric version once', api.includes('>v1.0.0<') && !api.includes('>vv'));
   expect('operation descriptions render as Markdown', api.includes('<code>cursor</code>') && api.includes('<a href="#paging">paging</a>') && api.includes('<li>newest first</li>'));
   expect('raw HTML in a description is dropped', !api.includes('<script>alert(1)'));
   const specCopy = existsSync(join(out, 'shop', 'api', 'openapi.json')) ? readFileSync(join(out, 'shop', 'api', 'openapi.json'), 'utf-8') : '';
