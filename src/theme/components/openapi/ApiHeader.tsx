@@ -1,5 +1,6 @@
 import React from 'react';
 import { Description } from './Description.js';
+import { versionLabel } from './version-label.js';
 
 interface ApiHeaderProps {
   spec: Record<string, any>;
@@ -31,7 +32,7 @@ export function ApiHeader({ spec, specUrl }: ApiHeaderProps) {
         }}>
           {info.title ?? 'API Reference'}
         </h1>
-        {info.version && (
+        {versionLabel(info.version) && (
           <span style={{
             fontFamily: 'var(--font-mono)',
             fontSize: '0.75rem',
@@ -41,7 +42,7 @@ export function ApiHeader({ spec, specUrl }: ApiHeaderProps) {
             padding: '0.15rem 0.5rem',
             borderRadius: '4px',
           }}>
-            v{info.version}
+            {versionLabel(info.version)}
           </span>
         )}
         <span style={{
