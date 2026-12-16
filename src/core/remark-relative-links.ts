@@ -94,6 +94,21 @@ function pageRoute(target: string, written: string): string | undefined {
   return undefined;
 }
 
+/** A relative address read from a page's route: from the route itself for a
+ * folder page, else from its parent. Undefined when it climbs above the site. */
+function routeRelative(sourceRoute: string, folderPage: boolean, path: string): string | undefined {
+  const base = folderPage ? sourceRoute : sourceRoute.replace(/\/[^/]*$/, '');
+  const segments = base.split('/').filter(Boolean);
+  for (const part of path.replace(/\\/g, '/').split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (segments.length === 0) return undefined;
+      segments.pop();
+    } else segments.push(part);
+  }
+  return '/' + segments.join('/');
+}
+
 function importSpecifier(fromDir: string, target: string): string {
   const rel = relative(fromDir, target).split(sep).join('/');
   return `${rel.startsWith('.') ? rel : `./${rel}`}?url`;
@@ -127,6 +142,9 @@ export function remarkRelativeLinks() {
     const fromDir = dirname(sourcePath);
     const page = relative(process.cwd(), sourcePath) || sourcePath;
     const imports = new Map<string, string>();
+    const sourceRoute = pageRoutes.get(canonical(sourcePath));
+    // index.md and README.md are their folder's page: links start in it.
+    const folderPage = /^(index|readme)\.mdx?$/i.test(basename(sourcePath));
 
     const assetName = (target: string) => {
       const spec = importSpecifier(fromDir, target);
@@ -147,6 +165,12 @@ export function remarkRelativeLinks() {
       if (kind === 'link') {
         const route = pageRoute(target, path);
         if (route) return { route: route + suffix };
+        // No file, no extension: an address relative to this page as its file
+        // reads (api.md at /x/api links ./api-reference to /x/api-reference),
+        // not to the served URL, whose trailing slash adds a level. Pages
+        // without a Markdown file (an API reference) are reached this way.
+        const address = !extname(target) && sourceRoute ? routeRelative(sourceRoute, folderPage, path) : undefined;
+        if (address) return { route: address + suffix };
         if (MARKDOWN.has(extname(target)) || !extname(target)) {
           warn(`${page}: the link "${url}" names no page of this site; it is left as written.`);
           return undefined;

@@ -62,6 +62,22 @@ describe('remarkRelativeLinks: page links', () => {
     const tree = run('[a][ref]\n\n[ref]: ../other.mdx#top');
     expect(find(tree, (n) => n.type === 'definition')[0].url).toBe('/studio/other#top');
   });
+  it('reads an extensionless link to a page without a file from the source page, not the URL', () => {
+    // api.md is served at /studio/guide/api/; the API reference has no file.
+    writeFileSync(join(root, 'docs/guide/api.md'), '# x\n');
+    setPageRoutes([
+      { filePath: join(root, 'docs/guide/api.md'), path: '/studio/guide/api' },
+      { filePath: join(root, 'docs/guide/README.md'), path: '/studio/guide' },
+    ]);
+    expect(links(run('[ref](./api-reference#auth) [up](../pricing)', 'docs/guide/api.md'))).toEqual(['/studio/guide/api-reference#auth', '/studio/pricing']);
+    // A folder page starts in its own folder.
+    expect(links(run('[ref](./api-reference)', 'docs/guide/README.md'))).toEqual(['/studio/guide/api-reference']);
+    expect(warnings).toEqual([]);
+  });
+  it('warns when such a link climbs above the site', () => {
+    expect(links(run('[x](../../../../far)'))).toEqual(['../../../../far']);
+    expect(warnings[0]).toContain('names no page');
+  });
   it('warns and leaves a link to a missing page as written', () => {
     expect(links(run('[a](./gone.md)'))).toEqual(['./gone.md']);
     expect(warnings).toHaveLength(1);
