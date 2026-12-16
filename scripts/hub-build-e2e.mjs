@@ -47,7 +47,7 @@ function hub(name, projects, extra = {}, files = {}) {
 
 try {
   const repo = join(work, 'module-repo');
-  write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\n---\n# Example Shop\n\nOrders and carts.\n\n## Orders\n\nHow orders work.\n\n## Paging\n\nLists come in pages.\n');
+  write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\nlayout: overview\nsummary: Orders and carts for an online shop.\naudience: Developers who add a shop to their site.\naccess: Install the package.\nquickstart: ./quickstart.md\nreference: ./api\nfeatures:\n  - title: Orders\n    description: List and filter orders.\n    href: module:shop#orders\n  - title: Paging\n    href: ./index.md#paging\n---\n## Orders\n\nHow orders work.\n\n## Paging\n\nLists come in pages.\n');
   // A screenshot beside the Markdown (over Vite's 4 KB inline limit, so it is
   // emitted as a file) and links written relative to the source file.
   write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n\n![Create a project](./images/create.svg)\n\nBack to [the overview](./index.md#orders) or [a sheet](files/sheet.txt).\n');
@@ -190,6 +190,21 @@ try {
   expect('module: links resolve to the product pages, anchors kept', started.includes('href="/shop/quickstart"') && started.includes('href="/shop#orders"'), started.match(/<a href="[^"]*">(the shop quickstart|its orders)/g)?.join(' '));
   const builtCheck = spawnSync(process.execPath, [cli, 'check', '--built'], { cwd: ok.root, encoding: 'utf-8' });
   expect('clearify check --built passes on the hub build, anchors included', builtCheck.status === 0 && /none broken/.test(builtCheck.stdout), builtCheck.stdout + builtCheck.stderr);
+  const overviewHtml = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
+  expect(
+    'an overview page renders the template with resolved links, before its Markdown',
+    /<h1>Example Shop<\/h1><p class="clearify-overview-summary">Orders and carts for an online shop\.<\/p>/.test(overviewHtml) &&
+      overviewHtml.includes('Developers who add a shop to their site.') &&
+      /class="clearify-overview-action clearify-overview-action--primary" href="\/shop\/quickstart"|href="\/shop\/quickstart"[^>]*class="clearify-overview-action clearify-overview-action--primary"/.test(overviewHtml) &&
+      overviewHtml.includes('href="/shop/api"') &&
+      overviewHtml.includes('href="/shop#orders"') &&
+      overviewHtml.includes('href="/shop#paging"') &&
+      overviewHtml.includes('<h2 id="features">Features</h2>') &&
+      overviewHtml.includes('<h2 id="get-access">Get access</h2>') &&
+      overviewHtml.indexOf('id="get-access"') < overviewHtml.indexOf('id="orders"'),
+    overviewHtml.match(/<div class="clearify-overview">[\s\S]{0,1500}/)?.[0],
+  );
+  expect('an overview page has one h1', (overviewHtml.match(/<h1[ >]/g) ?? []).length === 1);
   const reference = readFileSync(join(out, 'reference', 'index.html'), 'utf-8');
   expect('an empty HTML anchor in a Markdown table is kept', reference.includes('<a id="property-actions"></a>') && reference.includes('href="#property-actions"'), reference.match(/<td>.{0,120}/)?.[0]);
   const hubHome = readFileSync(join(out, 'index.html'), 'utf-8');

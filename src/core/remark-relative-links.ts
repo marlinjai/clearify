@@ -2,6 +2,8 @@ import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { visit } from 'unist-util-visit';
 import type { Root } from 'mdast';
+import matter from 'gray-matter';
+import { overviewAddresses } from './overview.js';
 
 /**
  * Relative links and images in Markdown, resolved against the file they are
@@ -362,6 +364,63 @@ export function remarkRelativeLinks() {
       const { path } = splitUrl(definition.url);
       const route = path ? pageRoute(resolve(fromDir, path), path) : undefined;
       if (route) definition.url = route + splitUrl(definition.url).suffix;
+    }
+
+    // An overview page's links live in its frontmatter (quickstart, reference,
+    // each feature's href). They resolve like links in the text, and the page
+    // gets them as `export const clearifyLinks = { written: address }`; the
+    // frontmatter itself is left as written.
+    const yamlNode: any = tree.children.find((n: any) => n.type === 'yaml');
+    if (yamlNode) {
+      let data: Record<string, unknown> = {};
+      try {
+        data = matter(`---\n${yamlNode.value}\n---\n`).data;
+      } catch {
+        // an unreadable frontmatter fails elsewhere, with its own message
+      }
+      const resolvedLinks: [string, string][] = [];
+      for (const written of overviewAddresses(data)) {
+        let address: string | undefined;
+        if (isModuleLink(written)) address = moduleAddress(written, page);
+        else {
+          const resolved = resolveUrl(written, 'link');
+          if (resolved && 'route' in resolved) address = resolved.route;
+          else if (resolved) warn(`${page}: the overview link "${written}" names a file, not a page; it is left as written.`);
+        }
+        if (address && address !== written) resolvedLinks.push([written, address]);
+      }
+      if (resolvedLinks.length > 0) {
+        const object = {
+          type: 'ObjectExpression',
+          properties: resolvedLinks.map(([from, to]) => ({
+            type: 'Property',
+            kind: 'init',
+            method: false,
+            shorthand: false,
+            computed: false,
+            key: { type: 'Literal', value: from, raw: JSON.stringify(from) },
+            value: { type: 'Literal', value: to, raw: JSON.stringify(to) },
+          })),
+        };
+        tree.children.push({
+          type: 'mdxjsEsm',
+          value: `export const clearifyLinks = ${JSON.stringify(Object.fromEntries(resolvedLinks))};`,
+          data: {
+            estree: program([
+              {
+                type: 'ExportNamedDeclaration',
+                specifiers: [],
+                source: null,
+                declaration: {
+                  type: 'VariableDeclaration',
+                  kind: 'const',
+                  declarations: [{ type: 'VariableDeclarator', id: { type: 'Identifier', name: 'clearifyLinks' }, init: object }],
+                },
+              },
+            ]),
+          },
+        } as any);
+      }
     }
 
     if (imports.size === 0) return;

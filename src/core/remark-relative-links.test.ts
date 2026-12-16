@@ -259,3 +259,39 @@ describe('remarkRelativeLinks: module links', () => {
     expect(jsx.children[0].attributes[0].value).toBe('/storage');
   });
 });
+
+describe('remarkRelativeLinks: overview links', () => {
+  const withYaml = (yaml: string) => {
+    const tree: any = { type: 'root', children: [{ type: 'yaml', value: yaml }, { type: 'paragraph', children: [] }] };
+    remarkRelativeLinks()(tree, { path: join(root, 'docs/guide/setup.md') });
+    return tree;
+  };
+  const exported = (tree: any) => {
+    const node = tree.children.find((n: any) => n.type === 'mdxjsEsm' && n.value.startsWith('export const clearifyLinks'));
+    return node ? JSON.parse(node.value.replace('export const clearifyLinks = ', '').replace(/;$/, '')) : undefined;
+  };
+
+  it('resolves quickstart, reference and feature links of an overview page', () => {
+    setLinkTargets({
+      routes: [
+        { filePath: join(root, 'docs/guide/setup.md'), path: '/studio/guide/setup' },
+        { filePath: join(root, 'docs/other.mdx'), path: '/studio/other' },
+      ],
+      apiBasePaths: ['/studio/api'],
+      roots: [join(root, 'docs')],
+      modules: ['/studio'],
+    });
+    const tree = withYaml("layout: overview\nquickstart: ../other.mdx\nreference: module:studio/api\nfeatures:\n  - title: A\n    href: ./setup.md#x\n  - title: B\n    href: https://example.org/b\n");
+    expect(exported(tree)).toEqual({ '../other.mdx': '/studio/other', 'module:studio/api': '/studio/api', './setup.md#x': '/studio/guide/setup#x' });
+    const esm = tree.children.find((n: any) => n.type === 'mdxjsEsm');
+    expect(esm.data.estree.body[0].type).toBe('ExportNamedDeclaration');
+    expect(tree.children[0].value).toContain('quickstart: ../other.mdx');
+    expect(warnings).toEqual([]);
+  });
+  it('warns on a missing page and exports nothing for another page', () => {
+    const tree = withYaml('layout: overview\nquickstart: ./nope.md\nreference: /x\n');
+    expect(exported(tree)).toBeUndefined();
+    expect(warnings[0]).toContain('"./nope.md" names no page');
+    expect(exported(withYaml('title: Plain\nquickstart: ../other.mdx\n'))).toBeUndefined();
+  });
+});

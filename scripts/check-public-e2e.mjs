@@ -89,6 +89,25 @@ try {
   writeFileSync(join(root, 'docs', 'public', 'sub', 'page.md'), '---\ntitle: Page\n---\n# Page\n\n```\nx\n```\n\n[after](./after-the-fence.md)\n');
   const after = run(['check']);
   expect('a link after a closed code block is checked', after.code === 1 && after.out.includes('./after-the-fence.md'), after.out);
+  // An overview page: the template's fields are required, and the body does
+  // not repeat its title or sections.
+  writeFileSync(
+    join(root, 'docs', 'public', 'sub', 'index.md'),
+    '---\ntitle: Sub\nlayout: overview\nsummary: What it is.\nquickstart: ./page.md\nreference: ./page.md\nfeatures:\n  - title: A thing\n---\nAn intro line.\n\n# Sub\n\n## Features\n',
+  );
+  const overview = run(['check', '--frontmatter']);
+  expect(
+    'clearify check names what an overview page misses or repeats',
+    overview.code === 1 &&
+      ['audience', 'access', 'features[0].href'].every((f) => new RegExp(`sub/index\\.md\\s+${f.replace(/[[\]]/g, '\\$&')}\\s+ERROR`).test(overview.out)) &&
+      overview.out.includes('"# Sub": an overview page') &&
+      overview.out.includes('"## Features" would share an id with the overview\'s own section') &&
+      overview.out.includes('"An intro line.": an overview page\'s body starts with a ## section'),
+    overview.out,
+  );
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'index.md'), '---\ntitle: Sub\nlayout: hero\n---\n## Sub\n');
+  const badLayout = run(['check', '--frontmatter']);
+  expect('an unknown layout is an error', badLayout.code === 1 && badLayout.out.includes('invalid value "hero" (allowed: overview)'), badLayout.out);
   rmSync(join(root, 'docs', 'public', 'sub'), { recursive: true });
 
   const build = run(['build']);

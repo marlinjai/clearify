@@ -6,7 +6,7 @@ import routes from 'virtual:clearify/routes';
 import config from 'virtual:clearify/config';
 import sections from 'virtual:clearify/navigation';
 import { Layout } from '../theme/Layout.js';
-import { Head } from '../theme/Head.js';
+import { PageArticle } from './PageArticle.js';
 import { NotFound } from '../theme/NotFound.js';
 import { mdxComponents } from '../theme/MDXComponents.js';
 import { HeadProvider, type HeadData } from '../theme/HeadContext.js';
@@ -31,12 +31,14 @@ export async function render(url: string): Promise<{ html: string; head: HeadDat
     });
 
   let Component: React.ComponentType = () => null;
-  let fm: { title?: string; description?: string } = {};
+  let fm: Record<string, any> = {};
+  let links: Record<string, string> | undefined;
 
   if (matchedRoute) {
     const mod = await matchedRoute.component();
     Component = mod.default;
     fm = mod.frontmatter ?? matchedRoute.frontmatter;
+    links = mod.clearifyLinks;
   }
 
   // Collect head data during render
@@ -61,10 +63,7 @@ export async function render(url: string): Promise<{ html: string; head: HeadDat
                 path={matchedRoute?.path ?? url}
                 element={
                   matchedRoute ? (
-                    <article>
-                      <Head title={fm.title} description={fm.description} url={url} />
-                      <Component />
-                    </article>
+                    <PageArticle Component={Component} frontmatter={fm} links={links} url={url} />
                   ) : (
                     // No page at this address: the same not-found page the
                     // browser shows, pre-rendered by the build as 404.html.

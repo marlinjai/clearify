@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import matter from 'gray-matter';
+import { overviewMarkdown } from './overview.js';
 import type { DocFile } from './navigation.js';
 
 export interface SearchEntry {
@@ -38,14 +39,15 @@ function stripMarkdown(md: string): string {
 export function buildSearchIndex(docs: DocFile[], sectionId?: string, sectionLabel?: string): SearchEntry[] {
   return docs.map((doc, i) => {
     const raw = readFileSync(doc.filePath, 'utf-8');
-    const { content } = matter(raw);
+    const { content, data } = matter(raw);
+    const overview = overviewMarkdown(data);
 
     return {
       id: i,
       path: doc.routePath,
       title: doc.frontmatter.title ?? '',
-      description: doc.frontmatter.description ?? '',
-      content: stripMarkdown(content),
+      description: doc.frontmatter.description ?? (typeof data.summary === 'string' && overview ? data.summary : ''),
+      content: stripMarkdown(overview ? `${overview}\n\n${content}` : content),
       ...(sectionId ? { sectionId } : {}),
       ...(sectionLabel ? { sectionLabel } : {}),
     };

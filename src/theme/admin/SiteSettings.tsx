@@ -7,7 +7,7 @@ import type { ClearifyDataConfig } from '../../types/index.js';
 import { HEX_COLOR } from '../../core/theme-css.js';
 
 /** Shown in the colour picker while no colour is set (the built-in indigo). */
-const BUILT_IN_PRIMARY = '#6366f1';
+const BUILT_IN_PRIMARY = '#4f46e5';
 
 type ThemeMode = 'light' | 'dark' | 'auto';
 
