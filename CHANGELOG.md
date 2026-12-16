@@ -1,3 +1,10 @@
+# [2.14.0](https://github.com/marlinjai/clearify/compare/v2.13.2...v2.14.0) (2026-12-16)
+
+
+### Features
+
+* **check:** check links and anchors of the built site, and resolve module: links ([#38](https://github.com/marlinjai/clearify/issues/38)) ([aaa82a7](https://github.com/marlinjai/clearify/commit/aaa82a77236f2b36a47ada8b967edc3258d33e6d)), closes [#anchor](https://github.com/marlinjai/clearify/issues/anchor) [#libraries-and-tools](https://github.com/marlinjai/clearify/issues/libraries-and-tools)
+
 ## [2.13.2](https://github.com/marlinjai/clearify/compare/v2.13.1...v2.13.2) (2026-12-16)
 
 
