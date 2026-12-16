@@ -9,6 +9,7 @@ const titleByPath = new Map<string, string>(
   routes.filter((r) => r.frontmatter?.title).map((r) => [r.path, r.frontmatter.title as string]),
 );
 const sectionLabelByPath = new Map<string, string>(sections.map((s) => [s.basePath, s.label]));
+const pagePaths = new Set<string>(routes.map((r) => r.path));
 
 export function Breadcrumbs() {
   const location = useLocation();
@@ -22,7 +23,7 @@ export function Breadcrumbs() {
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length === 0) return null;
 
-  const crumbs = breadcrumbsFor(pathname, titleByPath, sectionLabelByPath);
+  const crumbs = breadcrumbsFor(pathname, titleByPath, sectionLabelByPath, pagePaths);
 
   return (
     <nav
@@ -62,6 +63,9 @@ export function Breadcrumbs() {
             <span style={{ color: 'var(--clearify-text)', fontWeight: 500 }}>
               {crumb.label}
             </span>
+          ) : !crumb.linked ? (
+            // A folder with no page of its own: named, but not a dead link
+            <span style={{ color: 'var(--clearify-text-secondary)' }}>{crumb.label}</span>
           ) : (
             <Link
               to={crumb.path}

@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { brokenLinksOf } from './hub-canary.mjs';
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'clearify.js');
 const work = mkdtempSync(join(tmpdir(), 'clearify-hub-e2e-'));
@@ -47,7 +48,11 @@ function hub(name, projects, extra = {}, files = {}) {
 try {
   const repo = join(work, 'module-repo');
   write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\n---\n# Example Shop\n\nOrders and carts.\n');
-  write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n');
+  // A screenshot beside the Markdown (over Vite's 4 KB inline limit, so it is
+  // emitted as a file) and links written relative to the source file.
+  write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n\n![Create a project](./images/create.svg)\n\nBack to [the overview](./index.md#orders) or [a sheet](files/sheet.txt).\n');
+  write(join(repo, 'docs', 'public', 'images', 'create.svg'), `<svg xmlns="http://www.w3.org/2000/svg" id="create-shot"><!-- ${'x'.repeat(5000)} --></svg>`);
+  write(join(repo, 'docs', 'public', 'files', 'sheet.txt'), `sheet ${'y'.repeat(5000)}`);
   write(
     join(repo, 'docs', 'public', 'openapi.json'),
     JSON.stringify({
@@ -110,6 +115,14 @@ try {
   expect('hub build with a tab passes', ok.code === 0, ok.out.slice(-1500));
   expect('tab home is pre-rendered at /shop', existsSync(join(out, 'shop', 'index.html')));
   expect('tab page is pre-rendered at /shop/quickstart', existsSync(join(out, 'shop', 'quickstart', 'index.html')));
+  const quick = existsSync(join(out, 'shop', 'quickstart', 'index.html')) ? readFileSync(join(out, 'shop', 'quickstart', 'index.html'), 'utf-8') : '';
+  const shot = quick.match(/<img src="(\/assets\/create-[\w-]+\.svg)" alt="Create a project"\/>/)?.[1];
+  expect('an image beside the Markdown is copied and its src rewritten', !!shot && readFileSync(join(out, shot), 'utf-8').includes('create-shot'), quick.match(/<img[^>]*>/g)?.join(' '));
+  const sheet = quick.match(/<a href="(\/assets\/sheet-[\w-]+\.txt)">a sheet<\/a>/)?.[1];
+  expect('a linked file beside the Markdown is copied', !!sheet && existsSync(join(out, sheet)), quick.match(/<a href="[^"]*">a sheet/)?.[0]);
+  expect('a relative page link becomes the route under the tab prefix', quick.includes('href="/shop#orders"'), quick.match(/<a href="[^"]*">the overview/)?.[0]);
+  const brokenInHub = brokenLinksOf(out);
+  expect('every internal link of the hub build names a built page or file', brokenInHub.length === 0, JSON.stringify(brokenInHub.slice(0, 5)));
   const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
   expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
   expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));

@@ -40,3 +40,29 @@ describe('hub canary', () => {
     expect(warnings('a\n  ⚠ Hub tab "X": left out\nrollup warn chunk size')).toEqual(['⚠ Hub tab "X": left out']);
   });
 });
+
+describe('brokenLinksOf', () => {
+  it('finds internal links that name no built page or file', async () => {
+    const { brokenLinksOf } = await import('./hub-canary.mjs');
+    const out = mkdtempSync(join(tmpdir(), 'canary-links-'));
+    try {
+      const page = (path: string, body: string) => {
+        mkdirSync(join(out, path), { recursive: true });
+        writeFileSync(join(out, path, 'index.html'), `<html><body>${body}<script>var a='<a href="/in-script">'</script></body></html>`);
+      };
+      mkdirSync(join(out, 'assets'), { recursive: true });
+      writeFileSync(join(out, 'assets', 'a b.png'), '');
+      page('', '<a href="/mail/reference/sdk">sdk</a><img src="/assets/a%20b.png"><a href="https://example.com/x">x</a><a href="#top">t</a><a href="mailto:a@example.com">m</a>');
+      page('mail/reference/sdk', '<a href="classes/MailApiError.md">generated</a><a href="classes/MailApiError/#members">ok</a><a href="../sdk?x=1&amp;y=2">self</a><a href="/missing">no</a><a href="//cdn.example.com/a.js">cdn</a>');
+      page('mail/reference/sdk/classes/MailApiError', '<a href="../../">up</a>');
+      writeFileSync(join(out, '404.html'), '<a href="/">home</a><a href="gone">gone</a>');
+      expect(brokenLinksOf(out).sort((a: any, b: any) => a.link.localeCompare(b.link))).toEqual([
+        { page: '/mail/reference/sdk/index.html', link: '/missing' },
+        { page: '/mail/reference/sdk/index.html', link: 'classes/MailApiError.md' },
+        { page: '/404.html', link: 'gone' },
+      ]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});

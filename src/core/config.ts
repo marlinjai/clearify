@@ -980,6 +980,8 @@ export async function scanHubProjects(config: ClearifyConfig, root: string): Pro
     }
 
     for (const section of pulled) embedSections.push({ section, owner: `hub project "${project.name}"` });
+    // The hub home's card for this project links here.
+    project.homePath = pulled[0].basePath;
     console.log(`  Hub tab "${project.name}": ${pulled.length} section(s) pulled at ${pulled.map((s) => s.basePath).join(', ')}`);
   }
 

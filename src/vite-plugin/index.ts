@@ -1,4 +1,5 @@
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
+import { setPageRoutes } from '../core/remark-relative-links.js';
 import type { IncomingMessage } from 'http';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -111,6 +112,8 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
     // Flatten all sections' data
     allRoutes = sectionDataList.flatMap((sd) => sd.routes);
+    // Relative Markdown links resolve to these routes (core/remark-relative-links.ts).
+    setPageRoutes(allRoutes);
     allSectionNavigations = sectionDataList.map((sd) => sd.navigation);
 
     // Merge search entries with re-indexed IDs

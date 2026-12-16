@@ -254,6 +254,11 @@ export interface HubProject {
    * config reaches the browser.
    */
   iconRoot?: string;
+  /**
+   * Set by the build for a tab that was pulled: the address its pages start
+   * at, which the project card on the hub home links to.
+   */
+  homePath?: string;
   name: string;
   description: string;
   repo?: string;
