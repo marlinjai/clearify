@@ -1,33 +1,52 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { buildSearchIndex } from './search.js';
+import { describe, expect, it } from 'vitest';
+import { numbered, operationRecords, pageRecords } from './search.js';
+import { parseOpenAPISpec } from './openapi-parser.js';
 
-let dir: string;
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'clearify-search-'));
-});
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
-
-describe('buildSearchIndex: overview pages', () => {
-  it('indexes the template text, and uses the summary as the description', () => {
-    const file = join(dir, 'index.md');
-    writeFileSync(
-      file,
-      '---\ntitle: Example Shop\nlayout: overview\nsummary: Orders and carts.\naudience: Developers.\naccess: Ask for a key.\nquickstart: ./q.md\nreference: ./api\nfeatures:\n  - title: Refunds\n    description: Give money back.\n    href: ./r.md\n---\n\n## Body section\n\nBody text.\n',
-    );
-    const [entry] = buildSearchIndex([{ filePath: file, routePath: '/shop', frontmatter: { title: 'Example Shop' } as any }]);
-    expect(entry.description).toBe('Orders and carts.');
-    expect(entry.content).toContain('Refunds: Give money back.');
-    expect(entry.content).toContain('Ask for a key.');
-    expect(entry.content).toContain('Body text.');
+describe('pageRecords', () => {
+  it('splits a page at h2 and h3, with the anchors the build gives the headings', () => {
+    const raw = '---\ntitle: Orders\ndescription: Everything about orders.\n---\n# Orders\n\nIntro text.\n\n## Create\n\nMake one with `create()`.\n\n```js\nnot indexed\n```\n\n#### Detail\n\nStill under Create.\n\n## Create\n\nAgain.\n\n### Größe & Maße\n\nUmlauts.\n';
+    expect(pageRecords(raw, '/shop/orders', 'fallback', false)).toEqual([
+      { kind: 'page', path: '/shop/orders', page: 'Orders', heading: '', text: 'Everything about orders. Intro text.' },
+      { kind: 'section', path: '/shop/orders#create', page: 'Orders', heading: 'Create', text: 'Make one with create(). Detail Still under Create.' },
+      { kind: 'section', path: '/shop/orders#create-1', page: 'Orders', heading: 'Create', text: 'Again.' },
+      { kind: 'section', path: '/shop/orders#größe--maße', page: 'Orders', heading: 'Größe & Maße', text: 'Umlauts.' },
+    ]);
   });
-  it('leaves other pages as they were', () => {
-    const file = join(dir, 'plain.md');
-    writeFileSync(file, '---\ntitle: Plain\nsummary: Not a description.\n---\n\nText.\n');
-    const [entry] = buildSearchIndex([{ filePath: file, routePath: '/plain', frontmatter: { title: 'Plain' } as any }]);
-    expect(entry.description).toBe('');
-    expect(entry.content).toBe('Text.');
+
+  it('keeps a # heading that differs from the title as text of the page', () => {
+    const [page] = pageRecords('---\ntitle: Long words\n---\n# createExampleShop\n\nText.\n', '/l', 'L', false);
+    expect(page.text).toBe('createExampleShop Text.');
+  });
+
+  it('reserves explicit MDX ids first and counts headings inside components', () => {
+    const raw = 'import X from "./x";\n\n<Tabs>\n\n## Setup\n\n</Tabs>\n\n## Setup\n\nText.\n\n<h2 id="setup-2">Custom</h2>\n\n## Setup\n\nMore.\n';
+    const paths = pageRecords(raw, '/p', 'P', true).map((r) => r.path);
+    // The nested heading took "setup", the explicit id "setup-2" is skipped.
+    expect(paths).toEqual(['/p', '/p#setup-1', '/p#setup-3']);
+  });
+
+  it('indexes an overview page\'s template text, and falls back to the given title', () => {
+    const raw = '---\nlayout: overview\ntitle: Example Shop\nsummary: Orders and carts.\naudience: Developers.\naccess: Ask for a key.\nquickstart: ./q.md\nreference: ./api\nfeatures:\n  - title: Refunds\n    href: ./r.md\n---\n## How it works\n\nBody.\n';
+    const [page] = pageRecords(raw, '/shop', 'x', false);
+    expect(page.text).toContain('Orders and carts.');
+    expect(page.text).toContain('Refunds');
+    expect(page.text).toContain('Ask for a key.');
+    expect(pageRecords('No frontmatter.\n', '/n', 'Fallback', false)[0].page).toBe('Fallback');
+  });
+
+  it('keeps an unparsable MDX page searchable as plain text', () => {
+    const [page] = pageRecords('## Broken\n\n<div\n', '/b', 'B', true);
+    expect(page.text).toContain('Broken');
+  });
+});
+
+describe('operationRecords', () => {
+  it('links each operation to its card', () => {
+    const groups = parseOpenAPISpec({
+      paths: { '/orders/{id}': { get: { summary: 'Get an order', operationId: 'getOrder', tags: ['Order items'] } } },
+    });
+    expect(numbered(operationRecords(groups, '/shop/api', 'Shop API'))).toEqual([
+      { id: 0, kind: 'operation', path: '/shop/api#tag/Order%20items/get/orders/id', page: 'Shop API', heading: 'GET /orders/{id}', text: 'Get an order getOrder Order items' },
+    ]);
   });
 });

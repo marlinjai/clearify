@@ -1,55 +1,168 @@
 import { readFileSync } from 'fs';
 import matter from 'gray-matter';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfm } from 'micromark-extension-gfm';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { mdxjs } from 'micromark-extension-mdxjs';
+import { mdxFromMarkdown } from 'mdast-util-mdx';
 import { overviewMarkdown } from './overview.js';
+import { HeadingSlugger } from './heading-ids.js';
+import { operationAnchorId } from './openapi-anchors.js';
+import type { OpenAPITagGroup } from './openapi-parser.js';
 import type { DocFile } from './navigation.js';
 
-export interface SearchEntry {
+/**
+ * One search hit: a page, a section of a page (an h2 or h3 with its text), or
+ * an API operation. `path` carries the anchor of a section or operation.
+ */
+export interface SearchRecord {
   id: number;
+  kind: 'page' | 'section' | 'operation';
   path: string;
-  title: string;
-  description: string;
-  content: string;
-  sectionId?: string;
-  sectionLabel?: string;
+  /** The page's title (for an operation, the API reference's label). */
+  page: string;
+  /** The section heading or the operation ("GET /orders"); empty for a page. */
+  heading: string;
+  /** Text that is searched; the first of it is shown as the excerpt. */
+  text: string;
 }
 
-function stripMarkdown(md: string): string {
-  return md
-    // Remove frontmatter
-    .replace(/^---[\s\S]*?---\n*/m, '')
-    // Remove code blocks
-    .replace(/```[\s\S]*?```/g, '')
-    // Remove inline code
-    .replace(/`[^`]+`/g, '')
-    // Remove headings markers
-    .replace(/#{1,6}\s/g, '')
-    // Remove links, keep text
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    // Remove images
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    // Remove HTML tags
-    .replace(/<[^>]+>/g, '')
-    // Remove emphasis
-    .replace(/[*_]{1,3}([^*_]+)[*_]{1,3}/g, '$1')
-    // Collapse whitespace
-    .replace(/\s+/g, ' ')
-    .trim();
+/** The records of one product (`key`), or of the site's own sections (`key` ""). */
+export interface SearchShard {
+  key: string;
+  records: SearchRecord[];
 }
 
-export function buildSearchIndex(docs: DocFile[], sectionId?: string, sectionLabel?: string): SearchEntry[] {
-  return docs.map((doc, i) => {
-    const raw = readFileSync(doc.filePath, 'utf-8');
-    const { content, data } = matter(raw);
-    const overview = overviewMarkdown(data);
+/** A record's text is cut at this length: a shard stays small, and a section's start is what matches. */
+const TEXT_LIMIT = 4000;
 
-    return {
-      id: i,
-      path: doc.routePath,
-      title: doc.frontmatter.title ?? '',
-      description: doc.frontmatter.description ?? (typeof data.summary === 'string' && overview ? data.summary : ''),
-      content: stripMarkdown(overview ? `${overview}\n\n${content}` : content),
-      ...(sectionId ? { sectionId } : {}),
-      ...(sectionLabel ? { sectionLabel } : {}),
-    };
-  });
+function plain(node: any): string {
+  switch (node.type) {
+    case 'code':
+    case 'html':
+    case 'yaml':
+    case 'mdxjsEsm':
+    case 'mdxFlowExpression':
+    case 'mdxTextExpression':
+    case 'definition':
+      return '';
+    case 'inlineCode':
+    case 'text':
+      return node.value;
+    case 'image':
+      return node.alt ?? '';
+    default:
+      if (!Array.isArray(node.children)) return '';
+      // Blocks read as separate sentences; inline content runs together.
+      const sep = node.type === 'root' || node.type === 'list' || node.type === 'listItem' || node.type === 'blockquote' ||
+        node.type === 'table' || node.type === 'tableRow' || node.type === 'mdxJsxFlowElement' ? ' ' : '';
+      return node.children.map(plain).join(sep);
+  }
+}
+
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+const clip = (s: string) => (s.length > TEXT_LIMIT ? s.slice(0, TEXT_LIMIT) : s);
+
+function parse(body: string, mdx: boolean): any | undefined {
+  try {
+    return fromMarkdown(body, {
+      extensions: [gfm(), ...(mdx ? [mdxjs()] : [])],
+      mdastExtensions: [gfmFromMarkdown(), ...(mdx ? [mdxFromMarkdown()] : [])],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A page's records: the page itself (its description and the text before its
+ * first h2 or h3), then one per h2 and h3 with the text up to the next one.
+ * Anchors follow the ids the build gives headings (core/heading-ids.ts): every
+ * heading of the body counts, in order, so repeated headings get "-1", "-2".
+ */
+export function pageRecords(raw: string, routePath: string, fallbackTitle: string, mdx: boolean): Omit<SearchRecord, 'id'>[] {
+  const { content, data } = matter(raw);
+  const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : fallbackTitle;
+  const description = typeof data.description === 'string' ? data.description : typeof data.summary === 'string' ? data.summary : '';
+  const overview = overviewMarkdown(data);
+  const tree = parse(content, mdx);
+
+  const page = { kind: 'page' as const, path: routePath, page: title, heading: '', text: [description, overview ? plain(parse(overview, false) ?? { type: 'root', children: [] }) : ''] };
+  const out: Omit<SearchRecord, 'id'>[] = [];
+  if (!tree) {
+    out.push({ ...page, text: clip(squash([...page.text, content].join(' '))) });
+    return out;
+  }
+
+  // Every heading takes its id in document order, nested ones included (a
+  // heading inside a component still uses up its slug).
+  // As in rehypeHeadingIds: explicit ids (an MDX <h2 id="...">) are reserved
+  // first, then the others take a slug of their text.
+  const headings: any[] = [];
+  const visit = (node: any) => {
+    if (node.type === 'heading' || (/^mdxJsx(Flow|Text)Element$/.test(node.type) && /^h[1-6]$/.test(node.name ?? ''))) {
+      headings.push(node);
+      return;
+    }
+    if (Array.isArray(node.children)) node.children.forEach(visit);
+  };
+  visit(tree);
+  const explicit = (h: any): string | undefined => {
+    const attr = (h.attributes ?? []).find((a: any) => a.type === 'mdxJsxAttribute' && a.name === 'id');
+    return typeof attr?.value === 'string' && attr.value ? attr.value : undefined;
+  };
+  const slugger = new HeadingSlugger();
+  const anchors = new Map<any, string>();
+  for (const h of headings) {
+    const id = explicit(h);
+    if (id) { slugger.add(id); anchors.set(h, id); }
+  }
+  for (const h of headings) if (!anchors.has(h)) anchors.set(h, slugger.slug(plain(h)) || slugger.add('section'));
+
+  const sections: { heading: string; anchor: string; text: string[] }[] = [];
+  let current: string[] = page.text;
+  for (const node of tree.children) {
+    if (node.type === 'heading') {
+      const text = squash(plain(node));
+      const anchor = anchors.get(node)!;
+      if (node.depth === 2 || node.depth === 3) {
+        sections.push({ heading: text, anchor, text: [] });
+        current = sections[sections.length - 1].text;
+        continue;
+      }
+      // A # heading that repeats the title adds nothing; another one is text.
+      if (node.depth === 1 && text === title) continue;
+    }
+    current.push(plain(node));
+  }
+  out.push({ ...page, text: clip(squash(page.text.join(' '))) });
+  for (const s of sections) {
+    out.push({ kind: 'section', path: `${routePath}#${s.anchor}`, page: title, heading: s.heading, text: clip(squash(s.text.join(' '))) });
+  }
+  return out;
+}
+
+/** The records of a section's pages. */
+export function docRecords(docs: DocFile[]): Omit<SearchRecord, 'id'>[] {
+  return docs.flatMap((doc) =>
+    pageRecords(readFileSync(doc.filePath, 'utf-8'), doc.routePath, doc.frontmatter.title ?? doc.routePath, /\.mdx$/i.test(doc.filePath)),
+  );
+}
+
+/** One record per operation of an API reference, linking to its card. */
+export function operationRecords(groups: OpenAPITagGroup[], basePath: string, label: string): Omit<SearchRecord, 'id'>[] {
+  return groups.flatMap((group) =>
+    group.operations.map((op) => ({
+      kind: 'operation' as const,
+      path: `${basePath}#${operationAnchorId(group.tag, op.method, op.path)}`,
+      page: label,
+      heading: `${op.method} ${op.path}`,
+      text: clip(squash([op.summary, op.operationId ?? '', group.tag].join(' '))),
+    })),
+  );
+}
+
+/** Number the records of each shard from 0, the id flexsearch keys them by. */
+export function numbered(records: Omit<SearchRecord, 'id'>[]): SearchRecord[] {
+  return records.map((r, id) => ({ id, ...r }));
 }

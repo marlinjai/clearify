@@ -81,6 +81,21 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     return () => { cancelled = true; };
   }, [location.pathname]);
 
+  // An address with an anchor (a search result, a link to a section of
+  // another page) shows that section once the page has rendered.
+  useEffect(() => {
+    if (!page || !location.hash) return;
+    // Ids are matched as written (an API operation's id keeps its %20) and
+    // decoded (a heading's ü arrives as %C3%BC).
+    const raw = location.hash.slice(1);
+    let decoded = raw;
+    try { decoded = decodeURIComponent(raw); } catch { /* keep it as written */ }
+    const frame = requestAnimationFrame(() =>
+      (document.getElementById(raw) ?? document.getElementById(decoded))?.scrollIntoView({ block: 'start' }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [page, location.hash]);
+
   if (!page) {
     // If we're hydrating an SSR page, don't show loading — the HTML is already there.
     // The browser will display the server-rendered content until React hydrates.

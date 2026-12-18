@@ -1,0 +1,71 @@
+import type { SearchRecord } from '../core/search.js';
+
+/** A loaded shard: its records and their flexsearch index. */
+export interface LoadedShard {
+  key: string;
+  records: SearchRecord[];
+  index: { search: (query: string, options: Record<string, unknown>) => { field: string; result: number[] }[] };
+}
+
+export interface SearchHit {
+  shard: string;
+  record: SearchRecord;
+}
+
+type FlexSearchModule = { Document: new (options: Record<string, unknown>) => any };
+
+/**
+ * Index a shard's records. Words match from their start ("refu" finds
+ * "refund"), in the heading, the page title and the text.
+ */
+export function indexShard(flexsearch: FlexSearchModule, key: string, records: SearchRecord[]): LoadedShard {
+  const index = new flexsearch.Document({
+    tokenize: 'forward',
+    document: { id: 'id', index: ['heading', 'page', 'text'] },
+  });
+  for (const record of records) index.add(record);
+  return { key, records, index };
+}
+
+/** A match in a heading counts most, then in the page title, then in the text. */
+const FIELD_WEIGHT: Record<string, number> = { heading: 4, page: 2, text: 1 };
+const PER_FIELD = 30;
+
+/** The best hits across shards, best first. */
+export function searchShards(shards: LoadedShard[], query: string, limit = 12): SearchHit[] {
+  const q = query.trim();
+  if (!q) return [];
+  const scored: { hit: SearchHit; score: number }[] = [];
+  for (const shard of shards) {
+    const scores = new Map<number, number>();
+    for (const { field, result } of shard.index.search(q, { limit: PER_FIELD, suggest: true })) {
+      result.forEach((id, rank) => {
+        // Earlier ranks score a little more, so the index's own order breaks ties.
+        const s = (FIELD_WEIGHT[field] ?? 1) * (1 - rank / (PER_FIELD * 2));
+        scores.set(id, (scores.get(id) ?? 0) + s);
+      });
+    }
+    for (const [id, score] of scores) {
+      const record = shard.records[id];
+      if (record) scored.push({ hit: { shard: shard.key, record }, score: score + (record.kind === 'page' ? 0.5 : 0) });
+    }
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || a.hit.record.path.localeCompare(b.hit.record.path))
+    .slice(0, limit)
+    .map((s) => s.hit);
+}
+
+/** Text around the first word of the query found in it, or the text's start. */
+export function excerpt(text: string, query: string, length = 140): string {
+  const lower = text.toLowerCase();
+  let at = -1;
+  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    at = lower.indexOf(word);
+    if (at !== -1) break;
+  }
+  if (at === -1 || at < 40) return text.length > length ? `${text.slice(0, length).trimEnd()}...` : text;
+  const start = text.lastIndexOf(' ', at - 30) + 1;
+  const piece = text.slice(start, start + length);
+  return `...${piece.trimEnd()}${start + length < text.length ? '...' : ''}`;
+}

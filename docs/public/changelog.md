@@ -12,6 +12,11 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.16 (2026-12-18)
+
+- **Search finds sections and loads only when used.** A result is now a page, a `##` or `###` section of a page (opening the page at that heading), or an API operation. Words match from their start, and heading matches rank first. The index is no longer part of every page's script: it is fetched when a reader first opens search. In a hub it is split per product, search starts in the product being read, and buttons switch to another product or to all of them. Press `/` to open search, besides `Cmd`/`Ctrl+K`. Nothing to change when you upgrade. See [Search](./search.md).
+- **Links to a section of another page scroll to it.** Opening an address with an anchor inside the site (a search result, a link such as `./orders.md#refunds`) now shows that section once the page has loaded; before, it opened at the top.
+
 ## 2.15 (2026-12-17)
 
 - **New: overview pages.** `layout: overview` in a page's frontmatter renders a product's first page from a fixed template, so every product starts the same way:

@@ -6,7 +6,9 @@
 //   2. a tab whose docs path is missing fails `clearify build` with a non-zero exit;
 //   3. the same tab marked `required: false` is left out and the build passes.
 // Every name here is invented.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import puppeteer from 'puppeteer';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -213,6 +215,84 @@ try {
   expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
   expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
+
+  // Search: the index is split per product and loaded only when search opens.
+  const assets = readdirSync(join(out, 'assets')).filter((f) => f.endsWith('.js'));
+  // A shard is a list of records: its text sits beside a "kind" of section.
+  const holding = (text) => assets.filter((f) => {
+    const js = readFileSync(join(out, 'assets', f), 'utf-8');
+    return js.includes(text) && /kind\\?"?:\\?"section/.test(js);
+  });
+  const entry = hubHome.match(/<script type="module" crossorigin src="\/assets\/([^"]+\.js)"/)?.[1];
+  const shopShards = holding('Lists come in pages.');
+  const hubShards = holding('Again. Then read the shop quickstart');
+  expect(
+    'each product has its own search shard, and the page script has none',
+    !!entry && shopShards.length === 1 && hubShards.length === 1 && shopShards[0] !== hubShards[0] && !shopShards.includes(entry) && !hubShards.includes(entry),
+    JSON.stringify({ entry, shopShards, hubShards }),
+  );
+  const server = createServer((req, res) => {
+    const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\.\.+/g, '');
+    let file = join(out, clean);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file)) { res.statusCode = 404; res.end(); return; }
+    res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream');
+    res.end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    const requested = [];
+    page.on('request', (r) => requested.push(new URL(r.url()).pathname.replace('/assets/', '')));
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${origin}/shop/quickstart/`, { waitUntil: 'networkidle0' });
+    expect('no search shard is fetched before search opens', !requested.some((f) => shopShards.includes(f) || hubShards.includes(f)), JSON.stringify(requested));
+
+    const options = () => page.$$eval('[role="option"]', (els) => els.map((e) => e.textContent));
+    const pressed = () => page.$$eval('.clearify-search-scope[aria-pressed="true"]', (els) => els.map((e) => e.textContent));
+    await page.keyboard.press('/');
+    await page.waitForSelector('[role="dialog"] input[role="combobox"]');
+    const scopes = await page.$$eval('.clearify-search-scope', (els) => els.map((e) => e.textContent));
+    expect('the product facet lists every product and starts in the one being read', JSON.stringify(scopes) === JSON.stringify(['All products', 'Example Hub', 'Example Shop']) && JSON.stringify(await pressed()) === '["Example Shop"]', JSON.stringify({ scopes, pressed: await pressed() }));
+    await page.keyboard.type('pagi');
+    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
+    const paging = await options();
+    expect('a word prefix finds a section of a page', (paging[0] ?? '').startsWith('Paging'), JSON.stringify(paging));
+    expect('only the shop shard is fetched while searching the shop', requested.some((f) => shopShards.includes(f)) && !requested.some((f) => hubShards.includes(f)));
+
+    for (let i = 0; i < 'pagi'.length; i++) await page.keyboard.press('Backspace');
+    await page.keyboard.type('pnpm');
+    await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('No results'), { timeout: 5000 });
+    { const note = await page.$eval('.clearify-search-note', (e) => e.textContent); expect('no results says so, in the product searched', note.includes('No results for "pnpm" in Example Shop.'), note); }
+    await page.click('.clearify-search-note button');
+    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
+    const pnpm = await options();
+    expect('searching all products finds the hub\'s own page', (pnpm[0] ?? '').startsWith('Install pnpm') && JSON.stringify(await pressed()) === '["All products"]', JSON.stringify(pnpm));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname.startsWith('/get-started'), { timeout: 5000 });
+    expect('choosing a section opens its page at the anchor', (await page.evaluate(() => location.pathname + location.hash)) === '/get-started#install-pnpm' && (await page.$('[role="dialog"]')) === null);
+
+    await page.keyboard.down('Control');
+    await page.keyboard.press('k');
+    await page.keyboard.up('Control');
+    await page.waitForSelector('input[role="combobox"]');
+    await page.keyboard.type('list orders');
+    await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes('/orders')), { timeout: 5000 });
+    const ops = await options();
+    const at = ops.findIndex((o) => o.startsWith('GET/orders'));
+    expect('an API operation is found by its summary', at !== -1, JSON.stringify(ops));
+    for (let i = 0; i < at; i++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname.startsWith('/shop/api'), { timeout: 5000 });
+    { const where = await page.evaluate(() => location.pathname + location.hash); const card = await page.waitForSelector('[id="tag/Orders/get/orders"]', { timeout: 5000 }).catch(() => null); expect('choosing an operation opens the reference at its card', where === '/shop/api#tag/Orders/get/orders' && card !== null, where + ' card ' + (card !== null)); }
+    expect('search raised no page error', errors.length === 0, errors.join('; '));
+  } finally {
+    await browser.close();
+    server.close();
+  }
 
   // The hub canary on this hub, committed to git (no baseline: no network).
   const canary = join(dirname(cli), '..', 'scripts', 'hub-canary.mjs');
