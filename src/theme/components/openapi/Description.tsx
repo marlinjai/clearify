@@ -12,24 +12,25 @@ interface DescriptionProps {
   /** No links, for a description inside a button (the build renders this variant for responses). */
   noLinks?: boolean;
   style?: React.CSSProperties;
+  className?: string;
 }
 
 /**
  * An OpenAPI description, rendered from Markdown at build time. Falls back to
  * the plain text when the build added no HTML.
  */
-export function Description({ of, inline, noLinks, style }: DescriptionProps) {
+export function Description({ of, inline, noLinks, style, className }: DescriptionProps) {
   const text = of?.description;
   if (typeof text !== 'string' || !text.trim()) return null;
   const Tag = inline ? 'span' : 'div';
   let html: unknown = of?.[noLinks ? TEXT_HTML_KEY : HTML_KEY];
-  if (typeof html !== 'string') return <Tag style={style}>{text}</Tag>;
+  if (typeof html !== 'string') return <Tag className={className} style={style}>{text}</Tag>;
   if (inline) {
     // The build's HTML is well formed: dropping the one outer <p> keeps it so.
     const single = /^<p>([\s\S]*)<\/p>\s*$/.exec(html);
     if (single && !single[1].includes('<p>')) html = single[1];
   }
-  return <Tag className="clearify-api-md" style={style} dangerouslySetInnerHTML={{ __html: html as string }} />;
+  return <Tag className={className ? `clearify-api-md ${className}` : 'clearify-api-md'} style={style} dangerouslySetInnerHTML={{ __html: html as string }} />;
 }
 
 /**

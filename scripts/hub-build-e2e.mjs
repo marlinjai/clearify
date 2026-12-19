@@ -68,6 +68,8 @@ try {
             summary: 'List orders',
             description: 'Pages with `cursor`. See [paging](/shop#paging).\n\n- newest first\n- <script>alert(1)</script>',
             tags: ['Orders'],
+            // Long values, which must wrap inside the card on a phone.
+            parameters: [{ name: 'status', in: 'query', schema: { type: 'string', enum: ['waiting-for-the-payment-provider-to-confirm', 'notification-delivery-scheduled', 'sent'] } }],
             // A recursive schema (a filter whose children are filters) once failed the build.
             requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/OrderFilter' } } } },
             responses: { 200: { description: 'ok' } },
@@ -137,6 +139,16 @@ try {
   expect('raw HTML in a description is dropped', !api.includes('<script>alert(1)'));
   const specCopy = existsSync(join(out, 'shop', 'api', 'openapi.json')) ? readFileSync(join(out, 'shop', 'api', 'openapi.json'), 'utf-8') : '';
   expect('the spec file is published at <basePath>/openapi.json as written', specCopy === readFileSync(join(repo, 'docs', 'public', 'openapi.json'), 'utf-8'));
+  // Weight: a large reference repeats its rows thousands of times, so the
+  // rows carry classes, not inline styles, and no part repeats a <style> tag.
+  {
+    // Each card runs to the next one; the last ends where the page footer starts.
+    const cards = api.split('class="clearify-operation-card"').slice(1).map((c) => c.split('<footer')[0]);
+    const styled = cards.reduce((n, c) => n + (c.match(/ style="/g) ?? []).length, 0);
+    const styleTags = (api.match(/<style[\s>]/g) ?? []).length;
+    const links = (api.match(/class="clearify-nav-link"/g) ?? []).length;
+    expect('operation cards carry no inline styles, and <style> tags do not grow with the sidebar', cards.length === 7 && styled === 0 && links > 7 && styleTags <= 6, JSON.stringify({ cards: cards.length, styled, styleTags, links }));
+  }
   expect('the reference links the spec for download', api.includes('href="/shop/api/openapi.json" download=""') && api.includes('Download OpenAPI spec'));
   const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
   expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
@@ -331,6 +343,64 @@ try {
     await page.evaluate(() => scrollTo(0, 0));
     await page.click('a[href="/shop/api#tag/Accounts/get/accounts/f"]');
     { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', at.placed === true, JSON.stringify(at)); }
+
+    // An operation address opened directly (a shared link): the card stays
+    // below the header once the page has settled. Live, the browser's own
+    // smooth jump to the anchor (and the sidebar revealing its active link)
+    // kept scrolling after the card was placed and left it 292 px too far;
+    // the scroll below stands in for that late scroll.
+    const openAt = async (id) => {
+      const direct = await browser.newPage();
+      direct.on('pageerror', (e) => errors.push(e.message));
+      await direct.setViewport({ width: 1024, height: 520 });
+      await direct.goto(`${origin}/shop/api#${id}`, { waitUntil: 'domcontentloaded' });
+      await direct.waitForFunction((id) => { const el = document.getElementById(id); const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0; return el && scrollY > 0 && Math.abs(el.getBoundingClientRect().top - header - 24) < 30 && document.activeElement === el; }, { timeout: 8000 }, id).catch(() => {});
+      return direct;
+    };
+    const cardTop = (p, id) => p.evaluate((id) => ({ top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0, scrollY }), id);
+    {
+      const id = 'tag/Accounts/get/accounts/a';
+      const direct = await openAt(id);
+      await direct.evaluate(() => scrollBy({ top: 292, behavior: 'instant' }));
+      await new Promise((r) => setTimeout(r, 1200));
+      const at = await cardTop(direct, id);
+      expect('an operation address opened directly keeps its card below the header after a late scroll', typeof at.top === 'number' && at.top >= at.header - 1 && at.top <= at.header + 40, JSON.stringify(at));
+      await direct.close();
+    }
+    {
+      const id = 'tag/Accounts/get/accounts/a';
+      const direct = await openAt(id);
+      await direct.mouse.move(600, 300);
+      await direct.mouse.wheel({ deltaY: 400 });
+      await new Promise((r) => setTimeout(r, 1200));
+      const at = await cardTop(direct, id);
+      expect("the reader's own scrolling is not pulled back to the anchor", typeof at.top === 'number' && at.top < at.header - 200, JSON.stringify(at));
+      await direct.close();
+    }
+
+    // On a phone nothing in an operation card is wider than the card: long
+    // values wrap, and code scrolls inside its own box.
+    for (const width of [390, 1024]) {
+      const narrow = await browser.newPage();
+      await narrow.setViewport({ width, height: 844 });
+      await narrow.goto(`${origin}/shop/api/`, { waitUntil: 'networkidle0' });
+      const fit = await narrow.evaluate(() => {
+        const wide = [];
+        for (const card of document.querySelectorAll('.clearify-operation-card')) {
+          const edge = card.getBoundingClientRect().right;
+          for (const el of card.querySelectorAll('*')) {
+            if (el.closest('pre') && el.tagName !== 'PRE') continue; // code scrolls in its box
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.right > edge + 0.5) wide.push(`${card.id} ${el.tagName}.${el.getAttribute('class') ?? ''} +${Math.round(r.right - edge)}`);
+          }
+        }
+        const code = [...document.querySelectorAll('.clearify-oa-code')];
+        return { cards: document.querySelectorAll('.clearify-operation-card').length, wide: wide.slice(0, 5), page: document.documentElement.scrollWidth, scrolls: code.filter((p) => p.scrollWidth > p.clientWidth && getComputedStyle(p).overflowX === 'auto').length };
+      });
+      expect(`at ${width} px no operation card content is wider than its card`, fit.cards > 0 && fit.wide.length === 0 && fit.page <= width, JSON.stringify(fit));
+      if (width === 390) expect('at 390 px a long code example scrolls inside its own box', fit.scrolls > 0, JSON.stringify(fit));
+      await narrow.close();
+    }
     expect('search raised no page error', errors.length === 0, errors.join('; '));
   } finally {
     await browser.close();

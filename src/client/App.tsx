@@ -40,6 +40,11 @@ export async function preloadPage(pathname: string): Promise<void> {
   if (route?.component) preloaded.set(route.component, await route.component());
 }
 
+
+/** How long a placed anchor target is held after the last correction, and at most. */
+const SETTLE_MS = 1500;
+const SETTLE_MAX_MS = 4000;
+
 function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<any>; fallbackFrontmatter: any }) {
   const location = useLocation();
   const [page, setPage] = useState<{ Component: React.ComponentType; fm: any; links?: Record<string, string> } | null>(() => {
@@ -94,6 +99,25 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     // operations); look for the target for about a second.
     let frame = 0;
     let tries = 0;
+    // Once placed, the target is held there while the page settles: on a page
+    // opened at the address, the browser's own smooth jump to the anchor can
+    // still be running towards a position it worked out before the script
+    // took over, and ends past the target. The reader's own scrolling, a key
+    // or a touch ends the hold at once.
+    let held = false;
+    const release = () => { held = false; };
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const hold = (target: HTMLElement, place: number, quietSince: number, started: number) => {
+      if (!held) return;
+      const now = performance.now();
+      if (Math.abs(target.getBoundingClientRect().top - place) > 1) {
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        quietSince = now;
+      }
+      if (now - quietSince < SETTLE_MS && now - started < SETTLE_MAX_MS) {
+        frame = requestAnimationFrame(() => hold(target, place, quietSince, started));
+      } else release();
+    };
     const show = () => {
       const target = document.getElementById(raw) ?? document.getElementById(decoded);
       if (!target) {
@@ -106,9 +130,17 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
       // Keyboard and screen reader users continue from the section, too.
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
+      held = true;
+      for (const name of inputs) window.addEventListener(name, release, { capture: true, passive: true });
+      const now = performance.now();
+      frame = requestAnimationFrame(() => hold(target, target.getBoundingClientRect().top, now, now));
     };
     frame = requestAnimationFrame(show);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      release();
+      for (const name of inputs) window.removeEventListener(name, release, { capture: true });
+    };
     // location.key: choosing the same section again shows it again.
   }, [page, location.hash, location.key]);
 

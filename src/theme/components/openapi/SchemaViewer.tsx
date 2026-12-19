@@ -32,8 +32,8 @@ export function SchemaViewer({
     else delete marked['x-clearify-description-html']; // plain text: the combined description
     if (name) return <SchemaProperty name={name} schema={marked} required={required} depth={depth} />;
     return (
-      <div data-clearify-recursive={target} style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-secondary)', padding: '0.25rem 0' }}>
-        <TypeBadge type={marked.type} /> <Description of={marked} inline style={{ marginLeft: '0.5rem' }} />
+      <div data-clearify-recursive={target} className="clearify-oa-schema-note">
+        <TypeBadge type={marked.type} /> <Description of={marked} inline className="clearify-oa-inline-desc" />
       </div>
     );
   }
@@ -68,7 +68,7 @@ export function SchemaViewer({
 
     if (Object.keys(properties).length === 0 && !name) {
       return (
-        <div style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-tertiary)', padding: '0.5rem 0' }}>
+        <div className="clearify-oa-empty">
           No properties defined
         </div>
       );
@@ -80,7 +80,7 @@ export function SchemaViewer({
     if (name) {
       return (
         <SchemaProperty name={name} schema={schema} required={required} depth={depth}>
-          <div style={{ borderLeft: '2px solid var(--clearify-border)', marginLeft: '0.5rem', paddingLeft: '0.75rem' }}>
+          <div className="clearify-oa-nest">
             {propertyEntries.map(([propName, propSchema]) => (
               <SchemaViewer
                 key={propName}
@@ -120,10 +120,10 @@ export function SchemaViewer({
 
   // Unnamed primitive (e.g., array items that are strings)
   return (
-    <div style={{ fontSize: '0.8125rem', color: 'var(--clearify-text-secondary)', padding: '0.25rem 0' }}>
+    <div className="clearify-oa-schema-note">
       <TypeBadge type={schema.type} format={schema.format} />
       {schema.description && (
-        <Description of={schema} inline style={{ marginLeft: '0.5rem' }} />
+        <Description of={schema} inline className="clearify-oa-inline-desc" />
       )}
     </div>
   );
@@ -147,132 +147,70 @@ function SchemaProperty({
   const [expanded, setExpanded] = useState(depth < 2);
 
   return (
-    <div
-      style={{
-        borderBottom: depth === 0 ? '1px solid var(--clearify-border)' : undefined,
-        padding: '0.5rem 0',
-      }}
-    >
+    <div className={depth === 0 ? 'clearify-oa-prop clearify-oa-prop--top' : 'clearify-oa-prop'}>
       <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '0.5rem',
-          cursor: hasChildren ? 'pointer' : undefined,
-        }}
+        className={hasChildren ? 'clearify-oa-prop-head clearify-oa-prop-head--toggle' : 'clearify-oa-prop-head'}
         onClick={hasChildren ? () => setExpanded(!expanded) : undefined}
       >
-        {hasChildren && (
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{
-              flexShrink: 0,
-              marginTop: '0.15rem',
-              transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-              transition: 'transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-              color: 'var(--clearify-text-tertiary)',
-            }}
-          >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        )}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {name && (
-              <span style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                color: 'var(--clearify-text)',
-              }}>
-                {name}
-              </span>
-            )}
+        {hasChildren && <Chevron open={expanded} offset />}
+        <div className="clearify-oa-prop-main">
+          <div className="clearify-oa-row">
+            {name && <span className="clearify-oa-name">{name}</span>}
             <TypeBadge
               type={schema.type === 'array' ? `${schema.items?.type ?? 'any'}[]` : schema.type}
               format={schema.format}
             />
-            {required && (
-              <span style={{
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                textTransform: 'uppercase' as const,
-                letterSpacing: '0.04em',
-                color: '#d97706',
-              }}
-              className="clearify-required-badge"
-              >
-                required
-              </span>
-            )}
-            {schema.nullable && (
-              <span style={{
-                fontSize: '0.6875rem',
-                color: 'var(--clearify-text-tertiary)',
-              }}>
-                nullable
-              </span>
-            )}
+            {required && <span className="clearify-required-badge">required</span>}
+            {schema.nullable && <span className="clearify-oa-muted">nullable</span>}
           </div>
 
-          <Description of={schema} style={{
-            fontSize: '0.8125rem',
-            color: 'var(--clearify-text-secondary)',
-            marginTop: '0.25rem',
-            lineHeight: 1.5,
-          }} />
+          <Description of={schema} className="clearify-oa-desc" />
 
           {/* Constraints */}
           <SchemaConstraints schema={schema} />
 
           {/* Enum values */}
           {schema.enum && (
-            <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', marginTop: '0.375rem' }}>
+            <div className="clearify-oa-chips">
               {schema.enum.map((val: any, i: number) => (
-                <span
-                  key={i}
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.75rem',
-                    background: 'var(--clearify-bg-secondary)',
-                    border: '1px solid var(--clearify-border)',
-                    borderRadius: '4px',
-                    padding: '0.1rem 0.4rem',
-                  }}
-                >
-                  {String(val)}
-                </span>
+                <span key={i} className="clearify-oa-enum">{String(val)}</span>
               ))}
             </div>
           )}
 
           {/* Example */}
           {schema.example !== undefined && (
-            <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: 'var(--clearify-text-tertiary)' }}>
-              Example: <code style={{ fontFamily: 'var(--font-mono)' }}>{JSON.stringify(schema.example)}</code>
+            <div className="clearify-oa-example">
+              Example: <code>{JSON.stringify(schema.example)}</code>
             </div>
           )}
         </div>
       </div>
 
       {/* Nested children */}
-      {hasChildren && expanded && (
-        <div style={{ marginTop: '0.25rem' }}>
-          {children}
-        </div>
-      )}
-
-      <style>{`
-        .dark .clearify-required-badge { color: #fbbf24 !important; }
-      `}</style>
+      {hasChildren && expanded && <div className="clearify-oa-children">{children}</div>}
     </div>
+  );
+}
+
+/** The chevron of something that opens and closes. */
+export function Chevron({ open, offset, size = 14, tag }: { open: boolean; offset?: boolean; size?: number; tag?: boolean }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`clearify-oa-chevron${offset ? ' clearify-oa-chevron--offset' : ''}${tag ? ' clearify-oa-chevron--tag' : ''}`}
+      data-open={open}
+    >
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
   );
 }
 
@@ -280,17 +218,7 @@ function TypeBadge({ type, format }: { type?: string; format?: string }) {
   if (!type) return null;
   const label = format ? `${type}<${format}>` : type;
   return (
-    <span style={{
-      fontFamily: 'var(--font-mono)',
-      fontSize: '0.75rem',
-      color: 'var(--clearify-text-tertiary)',
-      background: 'var(--clearify-bg-secondary)',
-      padding: '0.05rem 0.375rem',
-      borderRadius: '4px',
-      border: '1px solid var(--clearify-border)',
-    }}>
-      {label}
-    </span>
+    <span className="clearify-oa-type">{label}</span>
   );
 }
 
@@ -309,27 +237,9 @@ function SchemaConstraints({ schema }: { schema: Record<string, any> }) {
   if (constraints.length === 0) return null;
 
   return (
-    <div style={{
-      display: 'flex',
-      gap: '0.375rem',
-      flexWrap: 'wrap',
-      marginTop: '0.25rem',
-    }}>
+    <div className="clearify-oa-chips clearify-oa-chips--tight">
       {constraints.map((c, i) => (
-        <span
-          key={i}
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.6875rem',
-            color: 'var(--clearify-text-tertiary)',
-            background: 'var(--clearify-bg-secondary)',
-            padding: '0.05rem 0.375rem',
-            borderRadius: '4px',
-            border: '1px solid var(--clearify-border)',
-          }}
-        >
-          {c}
-        </span>
+        <span key={i} className="clearify-oa-constraint">{c}</span>
       ))}
     </div>
   );
@@ -351,42 +261,28 @@ function SchemaVariants({
   const [activeIndex, setActiveIndex] = useState(0);
 
   return (
-    <div style={{ padding: '0.5rem 0', borderBottom: depth === 0 ? '1px solid var(--clearify-border)' : undefined }}>
+    <div className={depth === 0 ? 'clearify-oa-prop clearify-oa-prop--top' : 'clearify-oa-prop'}>
       {name && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.375rem' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--clearify-text)' }}>
-            {name}
-          </span>
-          <span style={{ fontSize: '0.6875rem', color: 'var(--clearify-text-tertiary)' }}>{label}</span>
-          {required && (
-            <span style={{ fontSize: '0.6875rem', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.04em', color: '#d97706' }}>
-              required
-            </span>
-          )}
+        <div className="clearify-oa-variant-head">
+          <span className="clearify-oa-name">{name}</span>
+          <span className="clearify-oa-muted">{label}</span>
+          {required && <span className="clearify-required-badge">required</span>}
         </div>
       )}
-      <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '0.5rem' }}>
+      <div className="clearify-oa-variant-tabs">
         {variants.map((v, i) => (
           <button
             key={i}
+            type="button"
             onClick={() => setActiveIndex(i)}
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.75rem',
-              padding: '0.2rem 0.5rem',
-              borderRadius: '4px',
-              border: '1px solid var(--clearify-border)',
-              background: i === activeIndex ? 'var(--clearify-primary-soft)' : 'transparent',
-              color: i === activeIndex ? 'var(--clearify-primary)' : 'var(--clearify-text-secondary)',
-              cursor: 'pointer',
-              fontWeight: i === activeIndex ? 600 : 400,
-            }}
+            className="clearify-oa-variant-tab"
+            aria-pressed={i === activeIndex}
           >
             {v.title ?? v.type ?? `Option ${i + 1}`}
           </button>
         ))}
       </div>
-      <div style={{ borderLeft: '2px solid var(--clearify-border)', marginLeft: '0.5rem', paddingLeft: '0.75rem' }}>
+      <div className="clearify-oa-nest">
         <SchemaViewer schema={variants[activeIndex]} depth={depth + 1} />
       </div>
     </div>

@@ -101,8 +101,14 @@
 }
 
 html {
-  scroll-behavior: smooth;
   scroll-padding-top: calc(var(--clearify-header-height) + 1.5rem);
+}
+
+/* Smooth scrolling only once the reader is on the page: on a page opened at
+   an anchor, a smooth jump starts late, runs across the whole page and can
+   end past the section once the page has settled. */
+@media (prefers-reduced-motion: no-preference) {
+  html:focus-within { scroll-behavior: smooth; }
 }
 
 body {
@@ -950,4 +956,504 @@ html:not(.dark) .clearify-only-dark {
 /* A section shown by its address takes focus (client/App.tsx); no ring for that. */
 :where(h1, h2, h3, h4, h5, h6, [id^='tag/'])[tabindex='-1']:focus {
   outline: none;
+}
+
+/* ─── API reference (components/openapi) ───
+   Classes instead of inline styles: a large reference repeats these on every
+   row, and inline they were most of the pre-rendered page's weight. */
+.clearify-oa-block { margin-top: 0.75rem; }
+.clearify-oa-group { margin-bottom: 0.75rem; }
+.clearify-oa-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--clearify-text-tertiary);
+  margin-bottom: 0.375rem;
+}
+.clearify-oa-label--examples { margin-bottom: 0.625rem; }
+.clearify-oa-box {
+  border: 1px solid var(--clearify-border);
+  border-radius: var(--clearify-radius);
+  overflow: hidden;
+}
+.clearify-oa-body-box {
+  border: 1px solid var(--clearify-border);
+  border-radius: var(--clearify-radius);
+  padding: 0.625rem 0.875rem;
+}
+.clearify-oa-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.clearify-oa-name {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--clearify-text);
+}
+.clearify-oa-deprecated-text {
+  color: var(--clearify-text-tertiary);
+  text-decoration: line-through;
+}
+.clearify-oa-muted { font-size: 0.6875rem; color: var(--clearify-text-tertiary); }
+.clearify-oa-desc {
+  font-size: 0.8125rem;
+  color: var(--clearify-text-secondary);
+  margin-top: 0.25rem;
+  line-height: 1.5;
+}
+.clearify-oa-chips {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  margin-top: 0.375rem;
+}
+.clearify-oa-chips--tight { margin-top: 0.25rem; }
+.clearify-oa-enum {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  background: var(--clearify-bg-secondary);
+  border: 1px solid var(--clearify-border);
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+}
+.clearify-oa-type,
+.clearify-oa-constraint {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--clearify-text-tertiary);
+  background: var(--clearify-bg-secondary);
+  padding: 0.05rem 0.375rem;
+  border-radius: 4px;
+  border: 1px solid var(--clearify-border);
+}
+.clearify-oa-constraint { font-size: 0.6875rem; }
+.clearify-oa-param-type {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--clearify-text-tertiary);
+}
+.clearify-required-badge {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #d97706;
+}
+/* Beside a section label, which sets the letters itself. */
+.clearify-required-badge--label {
+  margin-left: 0.5rem;
+  letter-spacing: inherit;
+}
+.dark .clearify-required-badge { color: #fbbf24; }
+
+/* Chevrons of things that open and close. */
+.clearify-oa-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--clearify-text-tertiary);
+}
+.clearify-oa-chevron--offset { margin-top: 0.15rem; }
+.clearify-oa-chevron--tag {
+  transition-duration: 0.2s;
+  color: var(--clearify-text-secondary);
+}
+.clearify-oa-chevron[data-open='true'] { transform: rotate(90deg); }
+
+/* Schemas */
+.clearify-oa-schema-note {
+  font-size: 0.8125rem;
+  color: var(--clearify-text-secondary);
+  padding: 0.25rem 0;
+}
+.clearify-oa-inline-desc { margin-left: 0.5rem; }
+.clearify-oa-empty {
+  font-size: 0.8125rem;
+  color: var(--clearify-text-tertiary);
+  padding: 0.5rem 0;
+}
+.clearify-oa-nest {
+  border-left: 2px solid var(--clearify-border);
+  margin-left: 0.5rem;
+  padding-left: 0.75rem;
+}
+.clearify-oa-prop { padding: 0.5rem 0; }
+.clearify-oa-prop--top { border-bottom: 1px solid var(--clearify-border); }
+.clearify-oa-prop-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.clearify-oa-prop-head--toggle { cursor: pointer; }
+.clearify-oa-prop-main { flex: 1; min-width: 0; }
+.clearify-oa-example {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--clearify-text-tertiary);
+}
+.clearify-oa-example code { font-family: var(--font-mono); }
+.clearify-oa-children { margin-top: 0.25rem; }
+.clearify-oa-variant-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+.clearify-oa-variant-tabs {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.clearify-oa-variant-tab {
+  font-family: var(--font-mono);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid var(--clearify-border);
+  background: transparent;
+  color: var(--clearify-text-secondary);
+  cursor: pointer;
+  font-weight: 400;
+}
+.clearify-oa-variant-tab[aria-pressed='true'] {
+  background: var(--clearify-primary-soft);
+  color: var(--clearify-primary);
+  font-weight: 600;
+}
+
+/* Parameters and responses */
+.clearify-param-row {
+  padding: 0.625rem 0.875rem;
+  transition: background-color 0.15s ease;
+}
+.clearify-param-row:not(:last-child),
+.clearify-oa-response:not(:last-child) { border-bottom: 1px solid var(--clearify-border); }
+.clearify-param-row:hover,
+.clearify-response-row:hover { background-color: var(--clearify-bg-secondary); }
+.clearify-response-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  background: none;
+  border: none;
+  cursor: default;
+  text-align: left;
+  font-family: var(--font-sans);
+  transition: background-color 0.15s ease;
+}
+.clearify-response-row--details { cursor: pointer; }
+.clearify-oa-status {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--clearify-text-secondary);
+}
+.clearify-status-2xx { color: #059669; }
+.clearify-status-3xx { color: #2563eb; }
+.clearify-status-4xx { color: #d97706; }
+.clearify-status-5xx { color: #dc2626; }
+.dark .clearify-status-2xx { color: #34d399; }
+.dark .clearify-status-3xx { color: #60a5fa; }
+.dark .clearify-status-4xx { color: #fbbf24; }
+.dark .clearify-status-5xx { color: #f87171; }
+.clearify-oa-response-desc {
+  font-size: 0.8125rem;
+  color: var(--clearify-text-secondary);
+}
+.clearify-oa-response-body { padding: 0 0.875rem 0.75rem 2.5rem; }
+
+/* Methods */
+.clearify-method-badge {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  line-height: 1.5;
+  display: inline-block;
+  background: rgba(0, 0, 0, 0.06);
+  color: inherit;
+}
+.clearify-method-get { background: rgba(5, 150, 105, 0.12); color: #059669; }
+.clearify-method-post { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.clearify-method-put { background: rgba(217, 119, 6, 0.12); color: #d97706; }
+.clearify-method-delete { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+.clearify-method-patch { background: rgba(124, 58, 237, 0.12); color: #7c3aed; }
+.dark .clearify-method-get { color: #34d399; }
+.dark .clearify-method-post { color: #60a5fa; }
+.dark .clearify-method-put { color: #fbbf24; }
+.dark .clearify-method-delete { color: #f87171; }
+.dark .clearify-method-patch { color: #a78bfa; }
+
+/* Operations */
+.clearify-operation-card {
+  border: 1px solid var(--clearify-border);
+  border-radius: var(--clearify-radius);
+  overflow: hidden;
+  margin-bottom: 1rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.clearify-operation-card:hover {
+  border-color: var(--clearify-border-strong);
+  box-shadow: var(--clearify-shadow-sm);
+}
+.clearify-operation-layout {
+  display: grid;
+  /* minmax(0, ...): a long line of code scrolls in its own box instead of
+     widening the column, and with it the card, past the page. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+}
+.clearify-operation-layout > * { min-width: 0; }
+/* Long values wrap rather than run past the card on a phone. */
+.clearify-oa-path,
+.clearify-oa-name,
+.clearify-oa-enum,
+.clearify-oa-type,
+.clearify-oa-constraint,
+.clearify-oa-summary,
+.clearify-oa-tag-name,
+.clearify-oa-example code,
+.clearify-oa-row,
+.clearify-oa-desc,
+.clearify-oa-op-desc,
+.clearify-oa-response-desc {
+  overflow-wrap: anywhere;
+}
+.clearify-oa-examples-bar { gap: 0.5rem; }
+.clearify-oa-examples-tabs { min-width: 0; overflow-x: auto; }
+.clearify-oa-doc-col {
+  padding: 1.25rem 1.5rem;
+  border-right: 1px solid var(--clearify-border);
+}
+.clearify-oa-code-col {
+  padding: 1.25rem 1.5rem;
+  background: var(--clearify-bg-secondary);
+}
+@media (max-width: 900px) {
+  .clearify-operation-layout { grid-template-columns: minmax(0, 1fr); }
+  .clearify-oa-doc-col {
+    border-right: none;
+    border-bottom: 1px solid var(--clearify-border);
+  }
+}
+.clearify-oa-op-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+}
+.clearify-oa-path {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--clearify-text);
+  letter-spacing: -0.01em;
+}
+.clearify-oa-deprecated {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.1);
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+.clearify-oa-auth {
+  font-size: 0.6875rem;
+  color: var(--clearify-text-tertiary);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.clearify-oa-summary {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--clearify-text);
+  margin-top: 0.625rem;
+  letter-spacing: -0.01em;
+}
+.clearify-oa-op-desc {
+  font-size: 0.8125rem;
+  color: var(--clearify-text-secondary);
+  margin-top: 0.375rem;
+  line-height: 1.6;
+}
+
+/* Tags */
+.clearify-oa-tag { margin-bottom: 2rem; }
+.clearify-oa-tag-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem 0;
+  text-align: left;
+  font-family: var(--font-sans);
+}
+.clearify-oa-tag-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--clearify-text);
+  letter-spacing: -0.02em;
+}
+.clearify-oa-tag-count {
+  font-size: 0.75rem;
+  color: var(--clearify-text-tertiary);
+  font-family: var(--font-mono);
+}
+.clearify-oa-tag-desc {
+  font-size: 0.875rem;
+  color: var(--clearify-text-secondary);
+  margin-bottom: 0.75rem;
+  padding-left: 2.125rem;
+  line-height: 1.6;
+}
+.clearify-oa-tag-ops { animation: clearify-fade-in 0.2s ease-out; }
+
+/* Code examples: above .clearify-prose pre, which a reference sits inside. */
+.clearify-oa-examples {
+  border: 1px solid var(--clearify-border);
+  border-radius: var(--clearify-radius);
+  overflow: hidden;
+  background: #1e1e2e;
+}
+.clearify-oa-examples-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 0.5rem;
+}
+.clearify-oa-examples-tabs { display: flex; gap: 0.125rem; }
+.clearify-oa-examples-tab {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  padding: 0.5rem 0.625rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.clearify-oa-examples-tab[aria-pressed='true'] {
+  font-weight: 600;
+  border-bottom-color: var(--clearify-primary);
+  color: #e2e8f0;
+}
+.clearify-oa-copy {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+  font-size: 0.6875rem;
+  color: #94a3b8;
+  font-family: var(--font-sans);
+  transition: all 0.15s ease;
+}
+.clearify-oa-copy[data-copied='true'] { color: var(--clearify-primary); }
+.clearify-prose .clearify-oa-code,
+.clearify-oa-code {
+  padding: 1rem 1.25rem;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: #e2e8f0;
+  overflow: auto;
+  max-height: 400px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clearify-oa-chevron,
+  .clearify-oa-tag-ops {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* ─── Sidebar links ───
+   Classes, not inline styles: a hub sidebar holds a link per operation of every
+   API reference, on every page. */
+.clearify-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--clearify-text-secondary);
+  background-color: transparent;
+  border-radius: var(--clearify-radius-sm);
+  text-decoration: none;
+  transition: all 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+.clearify-nav-link[data-active='true'] {
+  font-weight: 600;
+  color: var(--clearify-primary);
+  background-color: var(--clearify-primary-soft);
+}
+/* After the active rule: hovering an active link shows the hover colours too. */
+.clearify-nav-link:hover {
+  color: var(--clearify-text);
+  background-color: var(--clearify-bg-secondary);
+}
+.clearify-nav-link-marker {
+  position: absolute;
+  left: 0;
+  top: 15%;
+  bottom: 15%;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--clearify-gradient);
+}
+.clearify-nav-link-icon { flex-shrink: 0; font-size: 1rem; line-height: 1; }
+.clearify-nav-link-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clearify-nav-badge {
+  font-size: 0.5625rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  padding: 0.0625rem 0.3rem;
+  border-radius: 3px;
+  background-color: var(--clearify-primary);
+  color: var(--clearify-on-primary);
+  margin-left: auto;
+  flex-shrink: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+/* A phone: less padding, so nested schemas keep room for their text. */
+@media (max-width: 640px) {
+  .clearify-oa-doc-col,
+  .clearify-oa-code-col { padding: 1rem; }
+  .clearify-oa-response-body { padding: 0 0.75rem 0.75rem 1rem; }
+  .clearify-oa-nest { margin-left: 0.25rem; padding-left: 0.5rem; }
+  .clearify-param-row,
+  .clearify-response-row { padding: 0.625rem 0.75rem; }
+  .clearify-oa-tag-desc { padding-left: 0; }
 }
