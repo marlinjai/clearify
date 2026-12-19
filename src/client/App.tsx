@@ -100,7 +100,9 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
         if (++tries < 60) frame = requestAnimationFrame(show);
         return;
       }
-      target.scrollIntoView({ block: 'start' });
+      // Instant, not the page's smooth scrolling: a smooth scroll is cut short
+      // by any other scroll or layout change while it runs and stops short.
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
       // Keyboard and screen reader users continue from the section, too.
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
