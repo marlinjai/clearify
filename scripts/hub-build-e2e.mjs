@@ -256,11 +256,11 @@ try {
           const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0;
           if (!el) return false;
           const top = el.getBoundingClientRect().top;
-          return top >= header - 1 && top < innerHeight - 40 && scrollY > 0 ? { top, header, scrollY } : false;
+          return top >= header - 1 && top < innerHeight - 40 && scrollY > 0 ? { placed: true, top, header, scrollY } : false;
         },
         { timeout: 5000 },
         id,
-      ).then((h) => h.jsonValue(), () => page.evaluate((id) => ({ missing: !document.getElementById(id), top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom, scrollY, innerHeight }), id));
+      ).then((h) => h.jsonValue(), () => page.evaluate((id) => ({ placed: false, missing: !document.getElementById(id), top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom, scrollY, innerHeight }), id));
     const requested = [];
     page.on('request', (r) => requested.push(new URL(r.url()).pathname.replace('/assets/', '')));
     const errors = [];
@@ -311,7 +311,7 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.pathname.startsWith('/get-started'), { timeout: 5000 });
     expect('choosing a section opens its page at the anchor', (await page.evaluate(() => location.pathname + location.hash)) === '/get-started#install-pnpm' && (await page.$('[role="dialog"]')) === null);
-    { const at = await placed('install-pnpm'); expect('the section is scrolled into view below the header', !at.missing && at.top !== undefined && at.scrollY > 0, JSON.stringify(at) + ' ids ' + JSON.stringify(await page.$$eval('h2', (hs) => hs.map((h) => h.id)))); }
+    { const at = await placed('install-pnpm'); expect('the section is scrolled into view below the header', at.placed === true, JSON.stringify(at) + ' ids ' + JSON.stringify(await page.$$eval('h2', (hs) => hs.map((h) => h.id)))); }
 
     await page.keyboard.down('Control');
     await page.keyboard.press('k');
@@ -326,11 +326,11 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.pathname.startsWith('/shop/api'), { timeout: 5000 });
     { const where = await page.evaluate(() => location.pathname + location.hash); const card = await page.waitForSelector('[id="tag/Orders/get/orders"]', { timeout: 5000 }).catch(() => null); expect('choosing an operation opens the reference at its card', where === '/shop/api#tag/Orders/get/orders' && card !== null, where + ' card ' + (card !== null)); }
-    { const at = await placed('tag/Orders/get/orders'); expect('the operation card is scrolled into view below the header', !at.missing && at.scrollY > 0, JSON.stringify(at)); }
+    { const at = await placed('tag/Orders/get/orders'); expect('the operation card is scrolled into view below the header', at.placed === true, JSON.stringify(at)); }
     // The reference's sidebar links to an operation the same way.
     await page.evaluate(() => scrollTo(0, 0));
     await page.click('a[href="/shop/api#tag/Accounts/get/accounts/f"]');
-    { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', !at.missing && at.scrollY > 0, JSON.stringify(at)); }
+    { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', at.placed === true, JSON.stringify(at)); }
     expect('search raised no page error', errors.length === 0, errors.join('; '));
   } finally {
     await browser.close();

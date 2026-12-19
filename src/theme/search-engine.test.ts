@@ -30,6 +30,13 @@ describe('searchShards', () => {
     expect(searchShards([shards[1]], 'cart')).toEqual([]);
   });
 
+  it('finds a second section behind a long first one split into many records', () => {
+    const many: SearchRecord[] = Array.from({ length: 40 }, (_, id) => ({ id, kind: 'section' as const, path: '/c#long', page: 'Config', heading: 'Theme', text: 'theme words' }));
+    many.push({ id: 40, kind: 'section', path: '/c#other', page: 'Config', heading: 'Other', text: 'theme elsewhere' });
+    const hits = searchShards([indexShard(FlexSearch as any, '', many)], 'theme');
+    expect(hits.map((h) => h.record.path).sort()).toEqual(['/c#long', '/c#other']);
+  });
+
   it('shows a section split into several records once', () => {
     const split: SearchRecord[] = [
       { id: 0, kind: 'section', path: '/c#options', page: 'Config', heading: 'Options', text: 'theme colour' },

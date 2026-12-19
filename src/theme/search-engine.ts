@@ -37,12 +37,25 @@ export function searchShards(shards: LoadedShard[], query: string, limit = 12): 
   if (!q) return [];
   const scored: { hit: SearchHit; tier: number; score: number }[] = [];
   for (const shard of shards) {
+    // A long section is several records with one address, so a field's first
+    // PER_FIELD records may hold fewer distinct addresses than the limit:
+    // ask for more until enough distinct ones are found or the index is spent.
+    let depth = PER_FIELD;
+    let found: { field: string; result: number[] }[] = [];
+    for (;;) {
+      found = shard.index.search(q, { limit: depth, suggest: true });
+      const addresses = new Set<string>();
+      for (const { result } of found) for (const id of result) if (shard.records[id]) addresses.add(shard.records[id].path);
+      const spent = found.every(({ result }) => result.length < depth);
+      if (addresses.size >= limit || spent || depth >= shard.records.length) break;
+      depth *= 2;
+    }
     const scores = new Map<number, number>();
     const tiers = new Map<number, number>();
-    for (const { field, result } of shard.index.search(q, { limit: PER_FIELD, suggest: true })) {
+    for (const { field, result } of found) {
       result.forEach((id, rank) => {
         // Earlier ranks score a little more, so the index's own order breaks ties.
-        const s = (FIELD_WEIGHT[field] ?? 1) * (1 - rank / (PER_FIELD * 2));
+        const s = (FIELD_WEIGHT[field] ?? 1) * (1 - rank / (depth * 2));
         scores.set(id, (scores.get(id) ?? 0) + s);
         tiers.set(id, Math.max(tiers.get(id) ?? 0, FIELD_WEIGHT[field] ?? 1));
       });

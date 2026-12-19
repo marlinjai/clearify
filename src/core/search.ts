@@ -181,12 +181,16 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
   const slugger = new HeadingSlugger();
   // The overview template's own section ids are never a body heading's.
   if (overview) for (const id of Object.values(OVERVIEW_SECTION_IDS)) slugger.add(id);
+  // The footnote footer's label is printed with this id before any body heading takes a slug.
+  if (rendered.length) slugger.add('footnote-label');
   const anchors = new Map<any, string>();
   for (const h of headings) {
     const id = explicit(h);
     if (id) { slugger.add(id); anchors.set(h, id); }
   }
-  for (const h of headings) if (!anchors.has(h)) anchors.set(h, slugger.slug(plain(h, notes, true)) || slugger.add('section'));
+  // A JSX heading with any id attribute (an expression too) takes no slug, as in rehypeHeadingIds.
+  const hasIdAttribute = (h: any) => (h.attributes ?? []).some((a: any) => a.type === 'mdxJsxAttribute' && a.name === 'id');
+  for (const h of headings) if (!anchors.has(h) && !hasIdAttribute(h)) anchors.set(h, slugger.slug(plain(h, notes, true)) || slugger.add('section'));
 
   const sections: { heading: string; anchor: string; text: string[] }[] = [];
   let current: string[] = page.text;
@@ -194,7 +198,10 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
     node.type !== 'footnoteDefinition' && Array.isArray(node.children) && node.children.some((c: any) => c.type === 'heading' || hasHeading(c));
   // Markdown headings split the page into sections wherever they stand, inside
   // a component, list or quote included, in the order anchors were given.
+  // Definitions are printed after the body: their children are split there.
+  const printed = new Set(rendered);
   const split_ = (node: any) => {
+    if (node.type === 'footnoteDefinition' && printed.has(node)) return;
     if (node.type === 'heading') {
       const text = squash(plain(node, notes, true));
       const anchor = anchors.get(node)!;
@@ -212,6 +219,7 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
     current.push(plain(node, notes));
   };
   tree.children.forEach(split_);
+  for (const def of rendered) def.children?.forEach(split_);
   out.push(...split({ ...page, text: squash(page.text.join(' ')) }));
   for (const s of sections) {
     out.push(...split({ kind: 'section' as const, path: `${routePath}#${s.anchor}`, page: title, heading: s.heading, text: squash(s.text.join(' ')) }));
@@ -232,9 +240,13 @@ export function docRecords(docs: DocFile[]): Omit<SearchRecord, 'id'>[] {
  * both the summary and the id).
  */
 export function operationText(summary: string, operationId: string | undefined, tag: string): string {
+  const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const parts = [summary];
+  const seen = new Set(words(summary));
   for (const extra of [operationId, tag]) {
-    if (extra && !parts.join(' ').toLowerCase().includes(extra.toLowerCase())) parts.push(extra);
+    // Kept unless every word of it is already said: "list" is not in "Blacklist".
+    if (extra && !words(extra).every((w) => seen.has(w))) parts.push(extra);
+    if (extra) words(extra).forEach((w) => seen.add(w));
   }
   return squash(parts.join(' '));
 }

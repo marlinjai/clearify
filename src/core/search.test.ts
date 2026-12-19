@@ -68,6 +68,10 @@ describe('long sections', () => {
 });
 
 describe('operationText', () => {
+  it('keeps an id or tag that is only inside another word', () => {
+    expect(operationText('Blacklist addresses', 'list', 'Mail')).toBe('Blacklist addresses list Mail');
+  });
+
   it('adds the id and tag only where the summary does not say them', () => {
     expect(operationText('mailings.list', 'mailings.list', 'mailings')).toBe('mailings.list');
     expect(operationText('Get an order', 'getOrder', 'Orders')).toBe('Get an order getOrder Orders');

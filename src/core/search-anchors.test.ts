@@ -70,4 +70,19 @@ describe('search anchors match the built page', () => {
     );
     expect(anchors).toEqual(['features-1', 'get-access-1']);
   });
+
+  it('an expression-id JSX heading takes no slug from a Markdown heading', async () => {
+    const { anchors } = await expectAnchorsBuilt('<h2 id={"custom"}>Hello</h2>\n\n## Hello\n', '/docs/page.mdx');
+    expect(anchors).toEqual(['hello']);
+  });
+
+  it('a body heading cannot take the footnote footer label', async () => {
+    const { anchors } = await expectAnchorsBuilt('# T\n\n## Footnote label\n\nText[^n].\n\n[^n]: A note.\n', '/docs/page.md');
+    expect(anchors).toEqual(['footnote-label-1']);
+  });
+
+  it('a heading inside a referenced footnote is a section, after the body', async () => {
+    const { anchors } = await expectAnchorsBuilt('# T\n\nText[^n].\n\n## Later\n\n[^n]: A note.\n\n    ## Details\n', '/docs/page.md');
+    expect(anchors).toEqual(['later', 'details']);
+  });
 });
