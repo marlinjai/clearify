@@ -251,20 +251,40 @@ try {
     await page.goto(`${origin}/shop/quickstart/`, { waitUntil: 'networkidle0' });
     expect('no search shard is fetched before search opens', !requested.some((f) => shopShards.includes(f) || hubShards.includes(f)), JSON.stringify(requested));
 
+    // The first fetch of the shop's part fails (offline): the dialog says so,
+    // and "Try again" loads it.
+    await page.setRequestInterception(true);
+    let failOnce = true;
+    page.on('request', (r) => {
+      const name = new URL(r.url()).pathname.replace('/assets/', '');
+      if (failOnce && shopShards.includes(name)) { failOnce = false; r.abort(); } else r.continue();
+    });
     const options = () => page.$$eval('[role="option"]', (els) => els.map((e) => e.textContent));
+    // Keys go to the search field once it has focus.
+    const typeInSearch = async (text) => {
+      await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', { timeout: 5000 });
+      await page.keyboard.type(text);
+    };
     const pressed = () => page.$$eval('.clearify-search-scope[aria-pressed="true"]', (els) => els.map((e) => e.textContent));
     await page.keyboard.press('/');
     await page.waitForSelector('[role="dialog"] input[role="combobox"]');
+    await page.waitForSelector('.clearify-search-scope[aria-pressed="true"]', { timeout: 5000 });
     const scopes = await page.$$eval('.clearify-search-scope', (els) => els.map((e) => e.textContent));
     expect('the product facet lists every product and starts in the one being read', JSON.stringify(scopes) === JSON.stringify(['All products', 'Example Hub', 'Example Shop']) && JSON.stringify(await pressed()) === '["Example Shop"]', JSON.stringify({ scopes, pressed: await pressed() }));
-    await page.keyboard.type('pagi');
+    await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('could not load'), { timeout: 5000 }).catch(() => {});
+    const failedNote = await page.$eval('.clearify-search-note', (e) => e.textContent).catch(() => '');
+    expect('a part that fails to load says so and offers to try again', failedNote.includes('Search could not load.') && failedNote.includes('Try again'), failedNote);
+    await page.click('.clearify-search-note button');
+    await page.waitForFunction(() => !document.querySelector('.clearify-search-note'), { timeout: 5000 }).catch(() => {});
+    expect('trying again loads the part', (await page.$('.clearify-search-note')) === null);
+    await typeInSearch('pagi');
     await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
     const paging = await options();
     expect('a word prefix finds a section of a page', (paging[0] ?? '').startsWith('Paging'), JSON.stringify(paging));
     expect('only the shop shard is fetched while searching the shop', requested.some((f) => shopShards.includes(f)) && !requested.some((f) => hubShards.includes(f)));
 
     for (let i = 0; i < 'pagi'.length; i++) await page.keyboard.press('Backspace');
-    await page.keyboard.type('pnpm');
+    await typeInSearch('pnpm');
     await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('No results'), { timeout: 5000 });
     { const note = await page.$eval('.clearify-search-note', (e) => e.textContent); expect('no results says so, in the product searched', note.includes('No results for "pnpm" in Example Shop.'), note); }
     await page.click('.clearify-search-note button');
@@ -279,7 +299,7 @@ try {
     await page.keyboard.press('k');
     await page.keyboard.up('Control');
     await page.waitForSelector('input[role="combobox"]');
-    await page.keyboard.type('list orders');
+    await typeInSearch('list orders');
     await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes('/orders')), { timeout: 5000 });
     const ops = await options();
     const at = ops.findIndex((o) => o.startsWith('GET/orders'));

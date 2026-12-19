@@ -356,7 +356,9 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         return `export default [${entries.join(', ')}];`;
       }
       if (id.startsWith(RESOLVED_VIRTUAL_SEARCH_SHARD)) {
-        const records = [...searchShards.values()][Number(id.slice(RESOLVED_VIRTUAL_SEARCH_SHARD.length))] ?? [];
+        const n = Number(id.slice(RESOLVED_VIRTUAL_SEARCH_SHARD.length));
+        const records = [...searchShards.values()][n];
+        if (!records) throw new Error(`clearify: no search shard ${n} (there are ${searchShards.size})`);
         return `export default ${JSON.stringify(numbered(records))};`;
       }
       if (id === RESOLVED_VIRTUAL_MERMAID_SVGS) {

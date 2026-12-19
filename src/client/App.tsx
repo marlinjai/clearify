@@ -90,11 +90,25 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     const raw = location.hash.slice(1);
     let decoded = raw;
     try { decoded = decodeURIComponent(raw); } catch { /* keep it as written */ }
-    const frame = requestAnimationFrame(() =>
-      (document.getElementById(raw) ?? document.getElementById(decoded))?.scrollIntoView({ block: 'start' }),
-    );
+    // A part of the page may render a moment later (an API reference's
+    // operations); look for the target for about a second.
+    let frame = 0;
+    let tries = 0;
+    const show = () => {
+      const target = document.getElementById(raw) ?? document.getElementById(decoded);
+      if (!target) {
+        if (++tries < 60) frame = requestAnimationFrame(show);
+        return;
+      }
+      target.scrollIntoView({ block: 'start' });
+      // Keyboard and screen reader users continue from the section, too.
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    };
+    frame = requestAnimationFrame(show);
     return () => cancelAnimationFrame(frame);
-  }, [page, location.hash]);
+    // location.key: choosing the same section again shows it again.
+  }, [page, location.hash, location.key]);
 
   if (!page) {
     // If we're hydrating an SSR page, don't show loading — the HTML is already there.

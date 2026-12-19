@@ -5,7 +5,7 @@ import { gfm } from 'micromark-extension-gfm';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { mdxjs } from 'micromark-extension-mdxjs';
 import { mdxFromMarkdown } from 'mdast-util-mdx';
-import { overviewMarkdown } from './overview.js';
+import { overviewMarkdown, OVERVIEW_SECTION_IDS } from './overview.js';
 import { HeadingSlugger } from './heading-ids.js';
 import { operationAnchorId } from './openapi-anchors.js';
 import type { OpenAPITagGroup } from './openapi-parser.js';
@@ -36,7 +36,13 @@ export interface SearchShard {
 /** A record's text is cut at this length: a shard stays small, and a section's start is what matches. */
 const TEXT_LIMIT = 4000;
 
-function plain(node: any): string {
+/**
+ * A node's text. For a heading (`slug`) it is the text the built page has, so
+ * slugs match the ids rehypeHeadingIds gives: an image adds nothing (an <img>
+ * has no text) and a footnote reference adds its number. In body text an
+ * image adds its alt text.
+ */
+function plain(node: any, notes?: Map<string, number>, slug = false): string {
   switch (node.type) {
     case 'code':
     case 'html':
@@ -50,13 +56,16 @@ function plain(node: any): string {
     case 'text':
       return node.value;
     case 'image':
-      return node.alt ?? '';
+    case 'imageReference':
+      return slug ? '' : node.alt ?? '';
+    case 'footnoteReference':
+      return String(notes?.get(String(node.identifier).toLowerCase()) ?? '');
     default:
       if (!Array.isArray(node.children)) return '';
       // Blocks read as separate sentences; inline content runs together.
       const sep = node.type === 'root' || node.type === 'list' || node.type === 'listItem' || node.type === 'blockquote' ||
         node.type === 'table' || node.type === 'tableRow' || node.type === 'mdxJsxFlowElement' ? ' ' : '';
-      return node.children.map(plain).join(sep);
+      return node.children.map((child: any) => plain(child, notes, slug)).join(sep);
   }
 }
 
@@ -96,8 +105,8 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
 
   // Every heading takes its id in document order, nested ones included (a
   // heading inside a component still uses up its slug).
-  // As in rehypeHeadingIds: explicit ids (an MDX <h2 id="...">) are reserved
-  // first, then the others take a slug of their text.
+  // As in rehypeHeadingIds: reserved and explicit ids (an MDX <h2 id="...">)
+  // first, then every other heading, JSX ones included, a slug of its text.
   const headings: any[] = [];
   const visit = (node: any) => {
     if (node.type === 'heading' || (/^mdxJsx(Flow|Text)Element$/.test(node.type) && /^h[1-6]$/.test(node.name ?? ''))) {
@@ -111,19 +120,31 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
     const attr = (h.attributes ?? []).find((a: any) => a.type === 'mdxJsxAttribute' && a.name === 'id');
     return typeof attr?.value === 'string' && attr.value ? attr.value : undefined;
   };
+  // Footnotes are numbered in the order they are first referenced.
+  const notes = new Map<string, number>();
+  const number = (node: any) => {
+    if (node.type === 'footnoteReference') {
+      const id = String(node.identifier).toLowerCase();
+      if (!notes.has(id)) notes.set(id, notes.size + 1);
+    }
+    if (Array.isArray(node.children)) node.children.forEach(number);
+  };
+  number(tree);
   const slugger = new HeadingSlugger();
+  // The overview template's own section ids are never a body heading's.
+  if (overview) for (const id of Object.values(OVERVIEW_SECTION_IDS)) slugger.add(id);
   const anchors = new Map<any, string>();
   for (const h of headings) {
     const id = explicit(h);
     if (id) { slugger.add(id); anchors.set(h, id); }
   }
-  for (const h of headings) if (!anchors.has(h)) anchors.set(h, slugger.slug(plain(h)) || slugger.add('section'));
+  for (const h of headings) if (!anchors.has(h)) anchors.set(h, slugger.slug(plain(h, notes, true)) || slugger.add('section'));
 
   const sections: { heading: string; anchor: string; text: string[] }[] = [];
   let current: string[] = page.text;
   for (const node of tree.children) {
     if (node.type === 'heading') {
-      const text = squash(plain(node));
+      const text = squash(plain(node, notes, true));
       const anchor = anchors.get(node)!;
       if (node.depth === 2 || node.depth === 3) {
         sections.push({ heading: text, anchor, text: [] });
@@ -133,7 +154,7 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
       // A # heading that repeats the title adds nothing; another one is text.
       if (node.depth === 1 && text === title) continue;
     }
-    current.push(plain(node));
+    current.push(plain(node, notes));
   }
   out.push({ ...page, text: clip(squash(page.text.join(' '))) });
   for (const s of sections) {

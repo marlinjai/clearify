@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { Link } from 'react-router-dom';
-import type { Overview } from '../core/overview.js';
+import { OVERVIEW_SECTION_IDS, type Overview } from '../core/overview.js';
 
 interface ModuleOverviewProps {
   overview: Overview;
@@ -49,7 +49,7 @@ export function ModuleOverview({ overview, links }: ModuleOverviewProps) {
         </Anchor>
       </div>
 
-      <h2 id="features">Features</h2>
+      <h2 id={OVERVIEW_SECTION_IDS.features}>Features</h2>
       <ul className="clearify-overview-features">
         {overview.features.map((feature, i) => (
           <li key={`${i} ${feature.title}`}>
@@ -58,7 +58,7 @@ export function ModuleOverview({ overview, links }: ModuleOverviewProps) {
         ))}
       </ul>
 
-      <h2 id="get-access">Get access</h2>
+      <h2 id={OVERVIEW_SECTION_IDS.access}>Get access</h2>
       {overview.access.split(/\n\s*\n/).map((paragraph, i) => (
         <p key={i}>{paragraph}</p>
       ))}

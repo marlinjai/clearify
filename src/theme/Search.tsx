@@ -30,8 +30,12 @@ function loadShard(key: string): Promise<LoadedShard> {
     const entry = shards.find((s) => s.key === key)!;
     flexsearch ??= import('flexsearch').then((m) => (m as any).default ?? m);
     p = Promise.all([flexsearch, entry.load()]).then(([fs, mod]) => indexShard(fs, key, mod.default));
-    // A failed load is tried again next time, not remembered.
-    p.catch(() => loaded.delete(key));
+    // A failed load is tried again next time, not remembered. (A browser may
+    // keep a failed import() for the page's life; reloading the page clears it.)
+    p.catch(() => {
+      loaded.delete(key);
+      flexsearch = undefined;
+    });
     loaded.set(key, p);
   }
   return p;
@@ -45,7 +49,6 @@ function isTyping(target: EventTarget | null): boolean {
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
 export function Search() {
-  const [open, setOpen] = useState(false);
   // The shortcut label depends on the platform, which the pre-rendered page
   // cannot know; it switches after the first render so hydration matches.
   const [isMac, setIsMac] = useState(false);
@@ -57,42 +60,58 @@ export function Search() {
     return key !== undefined && shardKeys.includes(key) ? key : undefined;
   }, [location.pathname]);
 
-  /** What is searched: a product key or ALL; null while the dialog is closed. */
+  /**
+   * What is searched, a product key or ALL; null while the dialog is closed.
+   * Opening sets it at once, so nothing renders or loads without a scope.
+   */
   const [scope, setScope] = useState<string | null>(null);
+  const open = scope !== null;
+  const startScope = useRef<string>(ALL);
+  startScope.current = faceted && currentProduct !== undefined ? currentProduct : ALL;
+  // Each opening starts in the product being read.
+  const setOpen = useCallback((next: boolean | ((was: boolean) => boolean)) => {
+    setScope((s) => {
+      const want = typeof next === 'function' ? next(s !== null) : next;
+      return want ? s ?? startScope.current : null;
+    });
+  }, []);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState(0);
+  const [selectedRaw, setSelected] = useState(0);
   const [status, setStatus] = useState<Status>('idle');
   const [ready, setReady] = useState<LoadedShard[]>([]);
   const [attempt, setAttempt] = useState(0);
+  /** Failed loads in a row: after two, reloading the page is offered too. */
+  const [failures, setFailures] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const ids = useId();
 
-  // Each opening starts in the product being read.
-  useEffect(() => {
-    setScope(open ? (faceted && currentProduct !== undefined ? currentProduct : ALL) : null);
-  }, [open]);
-
   // Load what the scope needs, only once the dialog is open.
   useEffect(() => {
-    if (!open || scope === null) return;
+    if (scope === null) return;
     let cancelled = false;
     const keys = scope === ALL ? shardKeys : [scope];
     setStatus('loading');
     Promise.all(keys.map(loadShard)).then(
-      (list) => { if (!cancelled) { setReady(list); setStatus('ready'); } },
-      () => { if (!cancelled) setStatus('error'); },
+      (list) => { if (!cancelled) { setReady(list); setStatus('ready'); setFailures(0); } },
+      () => { if (!cancelled) { setStatus('error'); setFailures((n) => n + 1); } },
     );
     return () => { cancelled = true; };
-  }, [open, scope, attempt]);
+  }, [scope, attempt]);
 
   const results: SearchHit[] = useMemo(() => (status === 'ready' ? searchShards(ready, query) : []), [ready, query, status]);
-  useEffect(() => setSelected(0), [results]);
+  // A new query or product starts at the first result; results that only
+  // arrive (a part finished loading) keep the reader's place.
+  useEffect(() => setSelected(0), [query, scope]);
+  const selected = Math.max(0, Math.min(selectedRaw, results.length - 1));
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // Keys that confirm an input method's candidate, and autofill events
+      // without a key, are not shortcuts.
+      if (e.isComposing || typeof e.key !== 'string') return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpen((prev) => !prev);
@@ -132,15 +151,16 @@ export function Search() {
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       setOpen(false);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelected((s) => Math.min(s + 1, results.length - 1));
+      setSelected(Math.min(selected + 1, results.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelected((s) => Math.max(s - 1, 0));
+      setSelected(Math.max(selected - 1, 0));
     } else if (e.key === 'Enter' && e.target === inputRef.current && results[selected]) {
       e.preventDefault();
       go(results[selected].record.path);
@@ -167,6 +187,8 @@ export function Search() {
 
   return (
     <>
+      {/* Always in the page, so the first change is announced. */}
+      <div className="clearify-sr-only" role="status" aria-live="polite">{open ? announcement : ''}</div>
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className="clearify-search-btn" aria-label="Search docs" aria-haspopup="dialog">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8" />
@@ -184,6 +206,8 @@ export function Search() {
             role="dialog"
             aria-modal="true"
             aria-label="Search documentation"
+            // A click on text inside keeps focus in the dialog, so Esc and Tab still work.
+            tabIndex={-1}
             onMouseDown={(e) => e.stopPropagation()}
             onKeyDown={onKeyDown}
           >
@@ -225,14 +249,18 @@ export function Search() {
               </div>
             )}
 
-            <div className="clearify-sr-only" role="status" aria-live="polite">{announcement}</div>
 
             <div className="clearify-search-results">
               {status === 'loading' && <p className="clearify-search-note">Loading search...</p>}
               {status === 'error' && (
-                <div className="clearify-search-note" role="alert">
+                <div className="clearify-search-note">
                   <p>Search could not load. Check your connection and try again.</p>
-                  <button type="button" className="clearify-search-retry" onClick={() => { setAttempt((n) => n + 1); inputRef.current?.focus(); }}>Try again</button>
+                  <div className="clearify-search-note-actions">
+                    <button type="button" className="clearify-search-retry" onClick={() => { setAttempt((n) => n + 1); inputRef.current?.focus(); }}>Try again</button>
+                    {failures >= 2 && (
+                      <button type="button" className="clearify-search-retry" onClick={() => window.location.reload()}>Reload page</button>
+                    )}
+                  </div>
                 </div>
               )}
               {status === 'ready' && query.trim() !== '' && results.length === 0 && (

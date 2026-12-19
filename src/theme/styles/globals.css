@@ -873,6 +873,13 @@ html:not(.dark) .clearify-only-dark {
 }
 .clearify-search-note p { margin: 0 0 0.75rem; }
 .clearify-search-note p:last-child { margin-bottom: 0; }
+.clearify-search-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.clearify-search-dialog:focus { outline: none; }
 .clearify-search-retry {
   min-height: 36px;
   padding: 0.375rem 0.875rem;
@@ -936,4 +943,9 @@ html:not(.dark) .clearify-only-dark {
   .clearify-search-backdrop { padding-top: 1rem; }
   .clearify-search-dialog { max-height: calc(100vh - 2rem); }
   .clearify-search-field kbd { display: none; }
+}
+
+/* A section shown by its address takes focus (client/App.tsx); no ring for that. */
+:where(h1, h2, h3, h4, h5, h6, [id^='tag/'])[tabindex='-1']:focus {
+  outline: none;
 }

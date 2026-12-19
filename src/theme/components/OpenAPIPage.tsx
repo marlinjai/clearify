@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { ApiHeader } from './openapi/ApiHeader.js';
 import { TagGroup } from './openapi/TagGroup.js';
 
@@ -10,25 +10,7 @@ const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch'] as const;
  * references loads only the one being read.
  */
 export default function OpenAPIPage({ spec, specUrl }: { spec: Record<string, any> | null; specUrl?: string }) {
-  // Scroll to hash anchor on mount and hash change
-  useEffect(() => {
-    const scrollToHash = () => {
-      const hash = window.location.hash.slice(1); // remove #
-      if (!hash) return;
-      // Small delay to ensure DOM is rendered
-      setTimeout(() => {
-        const el = document.getElementById(hash);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 100);
-    };
-
-    scrollToHash();
-    window.addEventListener('hashchange', scrollToHash);
-    return () => window.removeEventListener('hashchange', scrollToHash);
-  }, []);
-
+  // The page wrapper (client/App.tsx) scrolls to an operation's anchor.
   if (!spec) {
     return (
       <div style={{

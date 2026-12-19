@@ -14,8 +14,9 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 
 ## 2.16 (2026-12-18)
 
-- **Search finds sections and loads only when used.** A result is now a page, a `##` or `###` section of a page (opening the page at that heading), or an API operation. Words match from their start, and heading matches rank first. The index is no longer part of every page's script: it is fetched when a reader first opens search. In a hub it is split per product, search starts in the product being read, and buttons switch to another product or to all of them. Press `/` to open search, besides `Cmd`/`Ctrl+K`. Nothing to change when you upgrade. See [Search](./search.md).
-- **Links to a section of another page scroll to it.** Opening an address with an anchor inside the site (a search result, a link such as `./orders.md#refunds`) now shows that section once the page has loaded; before, it opened at the top.
+- **Search finds sections and loads only when used.** A result is now a page, a `##` or `###` section of a page (opening the page at that heading), or an API operation. Words match from their start, and heading matches rank first. The index is no longer part of every page's script: it is fetched when a reader first opens search. In a hub it is split per product, search starts in the product being read, and buttons switch to another product or to all of them. Press `/` to open search, besides `Cmd+K` or `Ctrl+K`. See [Search](./search.md). Upgrading: nothing to change, unless your own theme code imports `virtual:clearify/search-index`; that module is now `virtual:clearify/search`, a list of loaders, one per product.
+- **Headings written as JSX get anchors.** In an `.mdx` page a heading written as `<h2>` now gets an id like a `##` heading, and an explicit `<h2 id="...">` is never given to another heading. On an overview page a body heading named Features or Get access gets `features-1` or `get-access-1` instead of repeating the template's id (`clearify check` still reports it).
+- **Links to a section of another page scroll to it.** Opening an address with an anchor inside the site (a search result, a link such as `./orders.md#refunds`) now shows that section once the page has loaded, and moves keyboard focus there; before, it opened at the top.
 
 ## 2.15 (2026-12-17)
 
