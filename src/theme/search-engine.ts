@@ -35,25 +35,28 @@ const PER_FIELD = 30;
 export function searchShards(shards: LoadedShard[], query: string, limit = 12): SearchHit[] {
   const q = query.trim();
   if (!q) return [];
-  const scored: { hit: SearchHit; score: number }[] = [];
+  const scored: { hit: SearchHit; tier: number; score: number }[] = [];
   for (const shard of shards) {
     const scores = new Map<number, number>();
+    const tiers = new Map<number, number>();
     for (const { field, result } of shard.index.search(q, { limit: PER_FIELD, suggest: true })) {
       result.forEach((id, rank) => {
         // Earlier ranks score a little more, so the index's own order breaks ties.
         const s = (FIELD_WEIGHT[field] ?? 1) * (1 - rank / (PER_FIELD * 2));
         scores.set(id, (scores.get(id) ?? 0) + s);
+        tiers.set(id, Math.max(tiers.get(id) ?? 0, FIELD_WEIGHT[field] ?? 1));
       });
     }
     for (const [id, score] of scores) {
       const record = shard.records[id];
-      if (record) scored.push({ hit: { shard: shard.key, record }, score: score + (record.kind === 'page' ? 0.5 : 0) });
+      if (record) scored.push({ hit: { shard: shard.key, record }, tier: tiers.get(id) ?? 1, score: score + (record.kind === 'page' ? 0.5 : 0) });
     }
   }
   // A long section is several records with one address: show it once, at its best.
   const seen = new Set<string>();
   return scored
-    .sort((a, b) => b.score - a.score || a.hit.record.path.localeCompare(b.hit.record.path))
+    // The strongest matching field decides first; rank and the page bonus only order hits within it.
+    .sort((a, b) => b.tier - a.tier || b.score - a.score || a.hit.record.path.localeCompare(b.hit.record.path))
     .filter((s) => {
       const key = `${s.hit.shard} ${s.hit.record.path}`;
       if (seen.has(key)) return false;

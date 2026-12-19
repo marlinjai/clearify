@@ -66,6 +66,12 @@ function explicitId(h: HastNode): string | undefined {
   return typeof attr?.value === 'string' && attr.value ? attr.value : undefined;
 }
 
+/** An `id` attribute written as an expression (`id={"x"}`) has no known string but is still an id. */
+function hasIdAttribute(h: HastNode): boolean {
+  if (h.type === 'element') return explicitId(h) !== undefined;
+  return !!h.attributes?.some((a) => a.type === 'mdxJsxAttribute' && a.name === 'id');
+}
+
 function setId(h: HastNode, id: string) {
   if (h.type === 'element') {
     h.properties ??= {};
@@ -102,7 +108,7 @@ export function rehypeHeadingIds() {
       if (id) slugger.add(id);
     }
     for (const h of headings) {
-      if (explicitId(h)) continue;
+      if (hasIdAttribute(h)) continue;
       setId(h, slugger.slug(textOf(h)) || slugger.add(FALLBACK));
     }
   };

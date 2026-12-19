@@ -23,7 +23,7 @@ Type to search. `Up` and `Down` move through the results, `Enter` opens one and 
 ## What is found
 
 - **Pages**, by title, `description` (or `summary`) and the text before their first section. An [overview page](./getting-started.md#overview-pages) is found by its summary, audience, features and access text too.
-- **Sections of a page**: every `##` and `###` heading with the text below it, up to the next one. A result opens the page at that heading. Deeper headings count as text of their section.
+- **Sections of a page**: every `##` and `###` heading with the text below it, up to the next one, also inside a component, list or quote. A result opens the page at that heading. Deeper headings count as text of their section.
 - **API operations** of every OpenAPI reference (the [`openapi` option](./configuration.md#options), and [one per hub project](./configuration.md#an-api-reference-per-project)), by method, path, summary, operation id and tag. A result opens the reference at the operation.
 
 Words match from their start, so `refu` finds "refund". A match in a heading ranks first, then one in the page title, then one in the text. Code blocks are not searched.

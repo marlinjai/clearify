@@ -21,8 +21,8 @@ describe('pageRecords', () => {
   it('reserves explicit MDX ids first and counts headings inside components', () => {
     const raw = 'import X from "./x";\n\n<Tabs>\n\n## Setup\n\n</Tabs>\n\n## Setup\n\nText.\n\n<h2 id="setup-2">Custom</h2>\n\n## Setup\n\nMore.\n';
     const paths = pageRecords(raw, '/p', 'P', true).map((r) => r.path);
-    // The nested heading took "setup", the explicit id "setup-2" is skipped.
-    expect(paths).toEqual(['/p', '/p#setup-1', '/p#setup-3']);
+    // The nested heading took "setup" and is a section too, the explicit id "setup-2" is skipped.
+    expect(paths).toEqual(['/p', '/p#setup', '/p#setup-1', '/p#setup-3']);
   });
 
   it('indexes an overview page\'s template text, and falls back to the given title', () => {

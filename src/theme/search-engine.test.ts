@@ -39,6 +39,16 @@ describe('searchShards', () => {
     expect(hits.map((h) => h.record.path)).toEqual(['/c#options']);
   });
 
+  it('keeps heading matches above a page whose title and text match', () => {
+    const records: SearchRecord[] = [
+      { id: 0, kind: 'page', path: '/refund', page: 'Refund', heading: '', text: 'Refund policy' },
+      ...Array.from({ length: 12 }, (_, i): SearchRecord => ({ id: i + 1, kind: 'section', path: `/p${i}#refund`, page: `Page ${i}`, heading: 'Refund', text: 'Details.' })),
+    ];
+    const hits = searchShards([indexShard(FlexSearch as any, '', records)], 'refund');
+    expect(hits).toHaveLength(12);
+    expect(hits.every((h) => h.record.kind === 'section')).toBe(true);
+  });
+
   it('returns nothing for an empty query', () => {
     expect(searchShards(shards, '   ')).toEqual([]);
   });

@@ -55,4 +55,10 @@ describe('heading id edge cases', () => {
   it('keeps combining marks, as GitHub does', () => {
     expect(headingSlug('Cafe\u0301 menu')).toBe('cafe\u0301-menu');
   });
+
+  it('leaves a JSX heading whose id is an expression alone', () => {
+    const jsx = { type: 'mdxJsxFlowElement', name: 'h2', attributes: [{ type: 'mdxJsxAttribute', name: 'id', value: { type: 'mdxJsxAttributeValueExpression', value: '"custom"' } }], children: [{ type: 'text', value: 'Hello' }] };
+    rehypeHeadingIds()({ type: 'root', children: [jsx] } as any);
+    expect(jsx.attributes).toHaveLength(1);
+  });
 });

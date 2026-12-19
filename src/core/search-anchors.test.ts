@@ -49,7 +49,18 @@ describe('search anchors match the built page', () => {
       '/docs/page.mdx',
     );
     expect(ids).toEqual(['setup', 'setup-2', 'setup-1', 'inside', 'setup-3']);
-    expect(anchors).toEqual(['setup-2', 'setup-3']);
+    expect(anchors).toEqual(['setup-2', 'inside', 'setup-3']);
+  });
+
+  it('in MDX: block separators, footnote order and nested sections match the build', async () => {
+    const a = await expectAnchorsBuilt('<h2>Alpha <em>Beta</em></h2>\n\n## Alpha Beta\n', '/docs/a.mdx');
+    expect(a.anchors).toEqual(['alpha-beta-1']);
+    const b = await expectAnchorsBuilt('[^n]:\n    ## Setup\n\n## Setup\n', '/docs/b.md');
+    expect(b.anchors).toEqual(['setup']);
+    const c = await expectAnchorsBuilt('[^a]: See [^b].\n\n## Heading[^a]\n\n## Heading[^b]\n\n[^b]: Body.\n', '/docs/c.md');
+    expect(c.anchors).toEqual(['heading1', 'heading2']);
+    const d = await expectAnchorsBuilt('> ## Refunds\n\n## Refunds\n', '/docs/d.md');
+    expect(d.anchors).toEqual(['refunds', 'refunds-1']);
   });
 
   it('on an overview page, never the template\'s own ids', async () => {

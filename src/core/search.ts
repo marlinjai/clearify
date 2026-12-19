@@ -67,7 +67,7 @@ function plain(node: any, notes?: Map<string, number>, slug = false): string {
     default:
       if (!Array.isArray(node.children)) return '';
       // Blocks read as separate sentences; inline content runs together.
-      const sep = node.type === 'root' || node.type === 'list' || node.type === 'listItem' || node.type === 'blockquote' ||
+      const sep = slug ? '' : node.type === 'root' || node.type === 'list' || node.type === 'listItem' || node.type === 'blockquote' ||
         node.type === 'table' || node.type === 'tableRow' || node.type === 'mdxJsxFlowElement' ? ' ' : '';
       return node.children.map((child: any) => plain(child, notes, slug)).join(sep);
   }
@@ -128,29 +128,56 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
   // heading inside a component still uses up its slug).
   // As in rehypeHeadingIds: reserved and explicit ids (an MDX <h2 id="...">)
   // first, then every other heading, JSX ones included, a slug of its text.
-  const headings: any[] = [];
-  const visit = (node: any) => {
-    if (node.type === 'heading' || (/^mdxJsx(Flow|Text)Element$/.test(node.type) && /^h[1-6]$/.test(node.name ?? ''))) {
-      headings.push(node);
-      return;
-    }
-    if (Array.isArray(node.children)) node.children.forEach(visit);
-  };
-  visit(tree);
+  const isHeading = (node: any) =>
+    node.type === 'heading' || (/^mdxJsx(Flow|Text)Element$/.test(node.type) && /^h[1-6]$/.test(node.name ?? ''));
   const explicit = (h: any): string | undefined => {
     const attr = (h.attributes ?? []).find((a: any) => a.type === 'mdxJsxAttribute' && a.name === 'id');
     return typeof attr?.value === 'string' && attr.value ? attr.value : undefined;
   };
-  // Footnotes are numbered in the order they are first referenced.
+  // The renderer prints footnote definitions after the body, in the order the
+  // notes are first referenced, and prints none that is never referenced. So
+  // references are numbered in the body first, then definition by definition.
+  const definitions = new Map<string, any>();
+  const findDefinitions = (node: any) => {
+    if (node.type === 'footnoteDefinition') definitions.set(String(node.identifier).toLowerCase(), node);
+    if (Array.isArray(node.children)) node.children.forEach(findDefinitions);
+  };
+  findDefinitions(tree);
   const notes = new Map<string, number>();
-  const number = (node: any) => {
-    if (node.type === 'footnoteReference') {
-      const id = String(node.identifier).toLowerCase();
+  const body = (node: any, found: (n: any) => void) => {
+    found(node);
+    if (node.type !== 'footnoteDefinition' && Array.isArray(node.children)) node.children.forEach((c: any) => body(c, found));
+  };
+  const reference = (n: any) => {
+    if (n.type === 'footnoteReference') {
+      const id = String(n.identifier).toLowerCase();
       if (!notes.has(id)) notes.set(id, notes.size + 1);
     }
-    if (Array.isArray(node.children)) node.children.forEach(number);
   };
-  number(tree);
+  body(tree, reference);
+  const rendered: any[] = []; // the footnote definitions that are printed, in order
+  for (let i = 0; i < notes.size; i++) {
+    const def = definitions.get([...notes.keys()][i]);
+    if (!def) continue;
+    rendered.push(def);
+    // body() stops at a definition itself, so walk its children.
+    def.children?.forEach((c: any) => body(c, reference));
+  }
+  // Every heading takes its id in rendered order, nested ones included (a
+  // heading inside a component still uses up its slug).
+  // As in rehypeHeadingIds: reserved and explicit ids (an MDX <h2 id="...">)
+  // first, then every other heading, JSX ones included, a slug of its text.
+  const headings: any[] = [];
+  const visit = (node: any) => {
+    if (isHeading(node)) {
+      headings.push(node);
+      return;
+    }
+    if (node.type === 'footnoteDefinition') return;
+    if (Array.isArray(node.children)) node.children.forEach(visit);
+  };
+  visit(tree);
+  for (const def of rendered) def.children?.forEach(visit);
   const slugger = new HeadingSlugger();
   // The overview template's own section ids are never a body heading's.
   if (overview) for (const id of Object.values(OVERVIEW_SECTION_IDS)) slugger.add(id);
@@ -163,20 +190,28 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
 
   const sections: { heading: string; anchor: string; text: string[] }[] = [];
   let current: string[] = page.text;
-  for (const node of tree.children) {
+  const hasHeading = (node: any): boolean =>
+    node.type !== 'footnoteDefinition' && Array.isArray(node.children) && node.children.some((c: any) => c.type === 'heading' || hasHeading(c));
+  // Markdown headings split the page into sections wherever they stand, inside
+  // a component, list or quote included, in the order anchors were given.
+  const split_ = (node: any) => {
     if (node.type === 'heading') {
       const text = squash(plain(node, notes, true));
       const anchor = anchors.get(node)!;
       if (node.depth === 2 || node.depth === 3) {
         sections.push({ heading: text, anchor, text: [] });
         current = sections[sections.length - 1].text;
-        continue;
+        return;
       }
       // A # heading that repeats the title adds nothing; another one is text.
-      if (node.depth === 1 && text === title) continue;
+      if (node.depth === 1 && text === title) return;
+    } else if (hasHeading(node)) {
+      node.children.forEach(split_);
+      return;
     }
     current.push(plain(node, notes));
-  }
+  };
+  tree.children.forEach(split_);
   out.push(...split({ ...page, text: squash(page.text.join(' ')) }));
   for (const s of sections) {
     out.push(...split({ kind: 'section' as const, path: `${routePath}#${s.anchor}`, page: title, heading: s.heading, text: squash(s.text.join(' ')) }));

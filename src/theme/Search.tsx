@@ -131,14 +131,24 @@ export function Search() {
   }, []);
 
   const wasOpen = useRef(false);
+  const returnTo = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (open) {
+      // Remember where the reader was, before focus moves into the dialog.
+      if (!wasOpen.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+        returnTo.current = document.activeElement;
+      }
       wasOpen.current = true;
       inputRef.current?.focus();
     } else {
       setQuery('');
       // Back to where the reader was, once the dialog closes.
-      if (wasOpen.current) triggerRef.current?.focus();
+      if (wasOpen.current) {
+        const back = returnTo.current;
+        (back?.isConnected ? back : triggerRef.current)?.focus();
+        returnTo.current = null;
+        wasOpen.current = false;
+      }
     }
   }, [open]);
 
@@ -170,8 +180,9 @@ export function Search() {
       if (!focusable || focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === dialogRef.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
     }
   };
 
