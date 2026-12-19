@@ -50,8 +50,16 @@ export function searchShards(shards: LoadedShard[], query: string, limit = 12): 
       if (record) scored.push({ hit: { shard: shard.key, record }, score: score + (record.kind === 'page' ? 0.5 : 0) });
     }
   }
+  // A long section is several records with one address: show it once, at its best.
+  const seen = new Set<string>();
   return scored
     .sort((a, b) => b.score - a.score || a.hit.record.path.localeCompare(b.hit.record.path))
+    .filter((s) => {
+      const key = `${s.hit.shard} ${s.hit.record.path}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, limit)
     .map((s) => s.hit);
 }

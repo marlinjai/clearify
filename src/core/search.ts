@@ -33,7 +33,11 @@ export interface SearchShard {
   records: SearchRecord[];
 }
 
-/** A record's text is cut at this length: a shard stays small, and a section's start is what matches. */
+/**
+ * A longer text is split into several records with the same address (search
+ * shows one hit per address), so a long section stays findable to its end
+ * while each record stays small enough to rank well.
+ */
 const TEXT_LIMIT = 4000;
 
 /**
@@ -70,7 +74,24 @@ function plain(node: any, notes?: Map<string, number>, slug = false): string {
 }
 
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-const clip = (s: string) => (s.length > TEXT_LIMIT ? s.slice(0, TEXT_LIMIT) : s);
+/** A text in pieces of at most TEXT_LIMIT characters, cut between words. */
+export function pieces(text: string): string[] {
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > TEXT_LIMIT) {
+    let cut = rest.lastIndexOf(' ', TEXT_LIMIT);
+    if (cut <= 0) cut = TEXT_LIMIT;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  out.push(rest);
+  return out;
+}
+
+/** One record per piece of its text. */
+function split<T extends { text: string }>(record: T): T[] {
+  return pieces(record.text).map((text) => ({ ...record, text }));
+}
 
 function parse(body: string, mdx: boolean): any | undefined {
   try {
@@ -99,7 +120,7 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
   const page = { kind: 'page' as const, path: routePath, page: title, heading: '', text: [description, overview ? plain(parse(overview, false) ?? { type: 'root', children: [] }) : ''] };
   const out: Omit<SearchRecord, 'id'>[] = [];
   if (!tree) {
-    out.push({ ...page, text: clip(squash([...page.text, content].join(' '))) });
+    out.push(...split({ ...page, text: squash([...page.text, content].join(' ')) }));
     return out;
   }
 
@@ -156,9 +177,9 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
     }
     current.push(plain(node, notes));
   }
-  out.push({ ...page, text: clip(squash(page.text.join(' '))) });
+  out.push(...split({ ...page, text: squash(page.text.join(' ')) }));
   for (const s of sections) {
-    out.push({ kind: 'section', path: `${routePath}#${s.anchor}`, page: title, heading: s.heading, text: clip(squash(s.text.join(' '))) });
+    out.push(...split({ kind: 'section' as const, path: `${routePath}#${s.anchor}`, page: title, heading: s.heading, text: squash(s.text.join(' ')) }));
   }
   return out;
 }
@@ -170,15 +191,28 @@ export function docRecords(docs: DocFile[]): Omit<SearchRecord, 'id'>[] {
   );
 }
 
+/**
+ * An operation's searchable text: its summary, then its operation id and its
+ * tag where the summary does not already say them ("mailings.list" is often
+ * both the summary and the id).
+ */
+export function operationText(summary: string, operationId: string | undefined, tag: string): string {
+  const parts = [summary];
+  for (const extra of [operationId, tag]) {
+    if (extra && !parts.join(' ').toLowerCase().includes(extra.toLowerCase())) parts.push(extra);
+  }
+  return squash(parts.join(' '));
+}
+
 /** One record per operation of an API reference, linking to its card. */
 export function operationRecords(groups: OpenAPITagGroup[], basePath: string, label: string): Omit<SearchRecord, 'id'>[] {
   return groups.flatMap((group) =>
-    group.operations.map((op) => ({
+    group.operations.flatMap((op) => split({
       kind: 'operation' as const,
       path: `${basePath}#${operationAnchorId(group.tag, op.method, op.path)}`,
       page: label,
       heading: `${op.method} ${op.path}`,
-      text: clip(squash([op.summary, op.operationId ?? '', group.tag].join(' '))),
+      text: operationText(op.summary, op.operationId, group.tag),
     })),
   );
 }

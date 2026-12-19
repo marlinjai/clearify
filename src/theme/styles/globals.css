@@ -799,7 +799,9 @@ html:not(.dark) .clearify-only-dark {
   max-width: 620px;
   max-height: 76vh;
   overflow: hidden;
-  background-color: var(--clearify-surface-elevated);
+  /* The translucent surface laid over the page colour: opaque, so the page
+     behind never shows through the results. */
+  background: linear-gradient(var(--clearify-surface-elevated), var(--clearify-surface-elevated)), var(--clearify-bg);
   border: 1px solid var(--clearify-border-strong);
   border-radius: var(--clearify-radius-xl);
   box-shadow: var(--clearify-shadow-lg);

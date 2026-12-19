@@ -61,6 +61,8 @@ try {
       openapi: '3.0.0',
       info: { title: 'Example Shop API', version: '1.0.0' },
       paths: {
+        // Operations of a tag that sorts first, so the Orders card starts below the fold.
+        ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((x) => [`/accounts/${x}`, { get: { summary: `Read account ${x}`, tags: ['Accounts'], responses: { 200: { description: 'ok' } } } }])),
         '/orders': {
           get: {
             summary: 'List orders',
@@ -112,7 +114,7 @@ try {
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n[Use a package](#libraries-and-tools)\n\n<ProjectGrid />\n',
       // A generated reference marks its targets with empty HTML anchors.
       'docs/reference.md': '---\ntitle: Reference\n---\n# Reference\n\n| Property | Type |\n|---|---|\n| <a id="property-actions"></a> `actions?` | [`Actions`](#property-actions) |\n',
-      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
+      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n' + 'A line that pushes the first section below the fold.\n\n'.repeat(30) + '## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
     },
   );
   const out = join(ok.root, 'docs-dist');
@@ -244,6 +246,21 @@ try {
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage();
+    // A short window, so every target below starts out of view.
+    await page.setViewport({ width: 1024, height: 520 });
+    /** Where an element sits: in view and not under the sticky header. */
+    const placed = (id) =>
+      page.waitForFunction(
+        (id) => {
+          const el = document.getElementById(id);
+          const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0;
+          if (!el) return false;
+          const top = el.getBoundingClientRect().top;
+          return top >= header - 1 && top < innerHeight - 40 && scrollY > 0 ? { top, header, scrollY } : false;
+        },
+        { timeout: 5000 },
+        id,
+      ).then((h) => h.jsonValue(), () => page.evaluate((id) => ({ missing: !document.getElementById(id), top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom, scrollY, innerHeight }), id));
     const requested = [];
     page.on('request', (r) => requested.push(new URL(r.url()).pathname.replace('/assets/', '')));
     const errors = [];
@@ -294,6 +311,7 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.pathname.startsWith('/get-started'), { timeout: 5000 });
     expect('choosing a section opens its page at the anchor', (await page.evaluate(() => location.pathname + location.hash)) === '/get-started#install-pnpm' && (await page.$('[role="dialog"]')) === null);
+    { const at = await placed('install-pnpm'); expect('the section is scrolled into view below the header', !at.missing && at.top !== undefined && at.scrollY > 0, JSON.stringify(at) + ' ids ' + JSON.stringify(await page.$$eval('h2', (hs) => hs.map((h) => h.id)))); }
 
     await page.keyboard.down('Control');
     await page.keyboard.press('k');
@@ -308,6 +326,11 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.pathname.startsWith('/shop/api'), { timeout: 5000 });
     { const where = await page.evaluate(() => location.pathname + location.hash); const card = await page.waitForSelector('[id="tag/Orders/get/orders"]', { timeout: 5000 }).catch(() => null); expect('choosing an operation opens the reference at its card', where === '/shop/api#tag/Orders/get/orders' && card !== null, where + ' card ' + (card !== null)); }
+    { const at = await placed('tag/Orders/get/orders'); expect('the operation card is scrolled into view below the header', !at.missing && at.scrollY > 0, JSON.stringify(at)); }
+    // The reference's sidebar links to an operation the same way.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.click('a[href="/shop/api#tag/Accounts/get/accounts/f"]');
+    { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', !at.missing && at.scrollY > 0, JSON.stringify(at)); }
     expect('search raised no page error', errors.length === 0, errors.join('; '));
   } finally {
     await browser.close();

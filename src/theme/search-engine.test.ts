@@ -30,6 +30,15 @@ describe('searchShards', () => {
     expect(searchShards([shards[1]], 'cart')).toEqual([]);
   });
 
+  it('shows a section split into several records once', () => {
+    const split: SearchRecord[] = [
+      { id: 0, kind: 'section', path: '/c#options', page: 'Config', heading: 'Options', text: 'theme colour' },
+      { id: 1, kind: 'section', path: '/c#options', page: 'Config', heading: 'Options', text: 'theme mode' },
+    ];
+    const hits = searchShards([indexShard(FlexSearch as any, '', split)], 'theme');
+    expect(hits.map((h) => h.record.path)).toEqual(['/c#options']);
+  });
+
   it('returns nothing for an empty query', () => {
     expect(searchShards(shards, '   ')).toEqual([]);
   });

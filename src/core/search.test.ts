@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numbered, operationRecords, pageRecords } from './search.js';
+import { numbered, operationRecords, operationText, pageRecords, pieces } from './search.js';
 import { parseOpenAPISpec } from './openapi-parser.js';
 
 describe('pageRecords', () => {
@@ -48,5 +48,29 @@ describe('operationRecords', () => {
     expect(numbered(operationRecords(groups, '/shop/api', 'Shop API'))).toEqual([
       { id: 0, kind: 'operation', path: '/shop/api#tag/Order%20items/get/orders/id', page: 'Shop API', heading: 'GET /orders/{id}', text: 'Get an order getOrder Order items' },
     ]);
+  });
+});
+
+describe('long sections', () => {
+  it('split into records with the same address, so text past the limit is kept', () => {
+    const long = `${'word '.repeat(1200)}needle at the end.`;
+    const records = pageRecords(`## Options\n\n${long}\n`, '/c', 'C', false).filter((r) => r.kind === 'section');
+    expect(records.length).toBeGreaterThan(1);
+    expect(new Set(records.map((r) => r.path))).toEqual(new Set(['/c#options']));
+    expect(records.every((r) => r.text.length <= 4000)).toBe(true);
+    expect(records.map((r) => r.text).join(' ')).toContain('needle at the end.');
+  });
+
+  it('cut between words, and a word longer than the limit is cut inside', () => {
+    expect(pieces('a b')).toEqual(['a b']);
+    expect(pieces('x'.repeat(4001))).toEqual(['x'.repeat(4000), 'x']);
+  });
+});
+
+describe('operationText', () => {
+  it('adds the id and tag only where the summary does not say them', () => {
+    expect(operationText('mailings.list', 'mailings.list', 'mailings')).toBe('mailings.list');
+    expect(operationText('Get an order', 'getOrder', 'Orders')).toBe('Get an order getOrder Orders');
+    expect(operationText('List orders', undefined, 'Orders')).toBe('List orders');
   });
 });

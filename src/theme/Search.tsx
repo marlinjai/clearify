@@ -175,6 +175,11 @@ export function Search() {
     }
   };
 
+  // The pressed product stays in view in a long row of products.
+  useEffect(() => {
+    dialogRef.current?.querySelector('.clearify-search-scope[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [scope]);
+
   useEffect(() => {
     document.getElementById(`${ids}-opt-${selected}`)?.scrollIntoView({ block: 'nearest' });
   }, [selected, ids]);
