@@ -81,6 +81,37 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     return () => { cancelled = true; };
   }, [location.pathname]);
 
+  // An address with an anchor (a search result, a link to a section of
+  // another page) shows that section once the page has rendered.
+  useEffect(() => {
+    if (!page || !location.hash) return;
+    // Ids are matched as written (an API operation's id keeps its %20) and
+    // decoded (a heading's ü arrives as %C3%BC).
+    const raw = location.hash.slice(1);
+    let decoded = raw;
+    try { decoded = decodeURIComponent(raw); } catch { /* keep it as written */ }
+    // A part of the page may render a moment later (an API reference's
+    // operations); look for the target for about a second.
+    let frame = 0;
+    let tries = 0;
+    const show = () => {
+      const target = document.getElementById(raw) ?? document.getElementById(decoded);
+      if (!target) {
+        if (++tries < 60) frame = requestAnimationFrame(show);
+        return;
+      }
+      // Instant, not the page's smooth scrolling: a smooth scroll is cut short
+      // by any other scroll or layout change while it runs and stops short.
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      // Keyboard and screen reader users continue from the section, too.
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    };
+    frame = requestAnimationFrame(show);
+    return () => cancelAnimationFrame(frame);
+    // location.key: choosing the same section again shows it again.
+  }, [page, location.hash, location.key]);
+
   if (!page) {
     // If we're hydrating an SSR page, don't show loading — the HTML is already there.
     // The browser will display the server-rendered content until React hydrates.

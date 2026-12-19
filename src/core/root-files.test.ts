@@ -39,7 +39,7 @@ describe('root files are opt-in', () => {
     expect(paths).not.toContain('/changelog');
     expect(paths).not.toContain('/roadmap');
     expect(data.docs.some((d) => d.filePath.endsWith('ROADMAP.md') || d.filePath.endsWith('CHANGELOG.md'))).toBe(false);
-    expect(JSON.stringify(data.searchEntries)).not.toMatch(/roadmap|changelog/i);
+    expect(JSON.stringify(data.searchRecords)).not.toMatch(/roadmap|changelog/i);
     expect(JSON.stringify(data.navigation)).not.toMatch(/roadmap|changelog/i);
   });
 

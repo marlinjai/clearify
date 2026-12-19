@@ -4,7 +4,7 @@ import matter from 'gray-matter';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
-import { LAYOUTS, overviewProblems } from '../core/overview.js';
+import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewProblems } from '../core/overview.js';
 import { headingSlug } from '../core/heading-ids.js';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfm } from 'micromark-extension-gfm';
@@ -175,7 +175,7 @@ export function codeLines(lines: string[]): boolean[] {
 }
 
 /** Ids the overview template gives its own sections. */
-const OVERVIEW_IDS = new Set(['features', 'get-access']);
+const OVERVIEW_IDS = new Set<string>(Object.values(OVERVIEW_SECTION_IDS));
 
 function plainText(node: any): string {
   if (typeof node.value === 'string' && node.type !== 'mdxjsEsm') return node.value;

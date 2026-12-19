@@ -28,6 +28,7 @@
     "src/core/theme-css.ts",
     "src/core/heading-ids.ts",
     "src/core/overview.ts",
+    "src/core/openapi-anchors.ts",
     "!src/**/*.test.*"
   ],
   "scripts": {

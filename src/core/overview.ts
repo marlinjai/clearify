@@ -24,6 +24,9 @@ export interface Overview {
   reference: string;
 }
 
+/** Ids of the template's own sections; a heading of the body never gets one. */
+export const OVERVIEW_SECTION_IDS = { features: 'features', access: 'get-access' } as const;
+
 export const LAYOUTS = ['overview'] as const;
 
 const TEXT_FIELDS = ['title', 'summary', 'audience', 'access', 'quickstart', 'reference'] as const;

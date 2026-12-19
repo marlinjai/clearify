@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { OperationCard } from './OperationCard.js';
+import { operationAnchorId, tagAnchorId } from '../../../core/openapi-anchors.js';
 import { Description } from './Description.js';
 
 interface TagGroupProps {
@@ -10,11 +11,6 @@ interface TagGroupProps {
   baseUrl: string;
 }
 
-/** Build an anchor ID matching the sidebar navigation pattern */
-function operationAnchorId(tag: string, method: string, path: string): string {
-  const slug = `${method.toLowerCase()}${path.replace(/[{}]/g, '')}`;
-  return `tag/${encodeURIComponent(tag)}/${slug}`;
-}
 
 export function TagGroup({ tag, description, operations, baseUrl }: TagGroupProps) {
   const [expanded, setExpanded] = useState(true);
@@ -32,7 +28,7 @@ export function TagGroup({ tag, description, operations, baseUrl }: TagGroupProp
 
   return (
     <div
-      id={`tag/${encodeURIComponent(tag)}`}
+      id={tagAnchorId(tag)}
       style={{ marginBottom: '2rem' }}
     >
       {/* Tag header */}

@@ -7,8 +7,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs, loadApiSpec, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema, specFileUrl } from '../core/config.js';
 import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, SectionNavigation, NavigationItem } from '../types/index.js';
-import type { SearchEntry } from '../core/search.js';
+import { numbered, operationRecords, type SearchRecord } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
+import { operationAnchorId } from '../core/openapi-anchors.js';
 import { themeOverrideCss } from '../core/theme-css.js';
 import { withDescriptionHtml } from '../core/openapi-markdown.js';
 import { withThemeBootstrap } from '../core/theme-bootstrap.js';
@@ -23,8 +24,11 @@ const RESOLVED_VIRTUAL_ROUTES = '\0' + VIRTUAL_ROUTES;
 const VIRTUAL_NAVIGATION = 'virtual:clearify/navigation';
 const RESOLVED_VIRTUAL_NAVIGATION = '\0' + VIRTUAL_NAVIGATION;
 
-const VIRTUAL_SEARCH_INDEX = 'virtual:clearify/search-index';
+/** The list of search shards, each loaded on demand (`virtual:clearify/search/<n>`). */
+const VIRTUAL_SEARCH_INDEX = 'virtual:clearify/search';
 const RESOLVED_VIRTUAL_SEARCH_INDEX = '\0' + VIRTUAL_SEARCH_INDEX;
+const VIRTUAL_SEARCH_SHARD = 'virtual:clearify/search/';
+const RESOLVED_VIRTUAL_SEARCH_SHARD = '\0' + VIRTUAL_SEARCH_SHARD;
 
 const VIRTUAL_MERMAID_SVGS = 'virtual:clearify/mermaid-svgs';
 const RESOLVED_VIRTUAL_MERMAID_SVGS = '\0' + VIRTUAL_MERMAID_SVGS;
@@ -94,7 +98,8 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
   let sectionDataList: SectionData[];
   let allRoutes: RouteEntry[];
   let allSectionNavigations: SectionNavigation[];
-  let allSearchEntries: SearchEntry[];
+  /** Search records per shard: one per hub product, "" for the site's own sections. */
+  let searchShards: Map<string, Omit<SearchRecord, 'id'>[]>;
 
   // Mutable SVG data — starts with provided data or empty, updated in dev warm-up
   let mermaidSvgData: Record<string, { lightSvg: string; darkSvg: string }> =
@@ -102,6 +107,13 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
 
   function getRootFiles() {
     return resolveRootFiles(config, userRoot);
+  }
+
+  /** The shard list and every shard, after the pages or specs changed. */
+  function invalidateSearch(server: ViteDevServer) {
+    for (const mod of server.moduleGraph.idToModuleMap.values()) {
+      if (mod.id === RESOLVED_VIRTUAL_SEARCH_INDEX || mod.id?.startsWith(RESOLVED_VIRTUAL_SEARCH_SHARD)) server.moduleGraph.invalidateModule(mod);
+    }
   }
 
   async function refreshDocs() {
@@ -114,11 +126,15 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
     allRoutes = sectionDataList.flatMap((sd) => sd.routes);
     allSectionNavigations = sectionDataList.map((sd) => sd.navigation);
 
-    // Merge search entries with re-indexed IDs
-    let idCounter = 0;
-    allSearchEntries = sectionDataList.flatMap((sd) =>
-      sd.searchEntries.map((entry) => ({ ...entry, id: idCounter++ }))
-    );
+    // Search records, one shard per product, so a reader loads only what
+    // they search (the site's own sections are the shard "").
+    searchShards = new Map();
+    const shard = (key: string | undefined) => {
+      const k = key ?? '';
+      if (!searchShards.has(k)) searchShards.set(k, []);
+      return searchShards.get(k)!;
+    };
+    for (const sd of sectionDataList) shard(sd.section.product).push(...sd.searchRecords);
 
     // API references: the site's own spec and one per hub project
     apiSpecs = resolveApiSpecs(config, userRoot);
@@ -150,11 +166,8 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       const tagGroups = parseOpenAPISpec(specData);
       const sectionId = apiSpec.id;
 
-      // Scalar-compatible hash fragment for an operation: /basePath#tag/{tag}/{method}{path}
-      const opAnchor = (tag: string, method: string, opPath: string): string => {
-        const slug = `${method.toLowerCase()}${opPath.replace(/[{}]/g, '')}`;
-        return `${basePath}#tag/${encodeURIComponent(tag)}/${slug}`;
-      };
+      const opAnchor = (tag: string, method: string, opPath: string): string =>
+        `${basePath}#${operationAnchorId(tag, method, opPath)}`;
 
       const navItems: NavigationItem[] = tagGroups.map((group) => ({
         label: group.tag,
@@ -176,19 +189,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         sectionId,
       });
 
-      for (const group of tagGroups) {
-        for (const op of group.operations) {
-          allSearchEntries.push({
-            id: idCounter++,
-            path: opAnchor(group.tag, op.method, op.path),
-            title: `${op.method} ${op.path}`,
-            description: op.summary,
-            content: `${op.method} ${op.path} - ${op.summary}`,
-            sectionId,
-            sectionLabel: apiSpec.label,
-          });
-        }
-      }
+      shard(apiSpec.product).push(...operationRecords(tagGroups, basePath, apiSpec.label));
     }
 
     // Auto-redirect for sections without a route at their basePath
@@ -326,6 +327,7 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       if (id === VIRTUAL_ROUTES) return RESOLVED_VIRTUAL_ROUTES;
       if (id === VIRTUAL_NAVIGATION) return RESOLVED_VIRTUAL_NAVIGATION;
       if (id === VIRTUAL_SEARCH_INDEX) return RESOLVED_VIRTUAL_SEARCH_INDEX;
+      if (id.startsWith(VIRTUAL_SEARCH_SHARD)) return '\0' + id;
       if (id === VIRTUAL_MERMAID_SVGS) return RESOLVED_VIRTUAL_MERMAID_SVGS;
       if (id.startsWith(VIRTUAL_OPENAPI_PAGE)) return '\0' + id;
       if (id === VIRTUAL_HUB) return RESOLVED_VIRTUAL_HUB;
@@ -347,7 +349,17 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         return `export default ${JSON.stringify(allSectionNavigations)};`;
       }
       if (id === RESOLVED_VIRTUAL_SEARCH_INDEX) {
-        return `export default ${JSON.stringify(allSearchEntries)};`;
+        // Each shard is its own chunk, fetched when search needs it.
+        const entries = [...searchShards.keys()].map(
+          (key, n) => `{ key: ${JSON.stringify(key)}, load: () => import(${JSON.stringify(VIRTUAL_SEARCH_SHARD + n)}) }`,
+        );
+        return `export default [${entries.join(', ')}];`;
+      }
+      if (id.startsWith(RESOLVED_VIRTUAL_SEARCH_SHARD)) {
+        const n = Number(id.slice(RESOLVED_VIRTUAL_SEARCH_SHARD.length));
+        const records = [...searchShards.values()][n];
+        if (!records) throw new Error(`clearify: no search shard ${n} (there are ${searchShards.size})`);
+        return `export default ${JSON.stringify(numbered(records))};`;
       }
       if (id === RESOLVED_VIRTUAL_MERMAID_SVGS) {
         return `export default ${JSON.stringify(mermaidSvgData)};`;
@@ -413,10 +425,11 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
           for (const mod of server.moduleGraph.idToModuleMap.values()) {
             if (mod.id?.startsWith(RESOLVED_VIRTUAL_OPENAPI_PAGE)) server.moduleGraph.invalidateModule(mod);
           }
-          for (const id of [RESOLVED_VIRTUAL_ROUTES, RESOLVED_VIRTUAL_NAVIGATION, RESOLVED_VIRTUAL_SEARCH_INDEX]) {
+          for (const id of [RESOLVED_VIRTUAL_ROUTES, RESOLVED_VIRTUAL_NAVIGATION]) {
             const mod = server.moduleGraph.getModuleById(id);
             if (mod) server.moduleGraph.invalidateModule(mod);
           }
+          invalidateSearch(server);
           server.ws.send({ type: 'full-reload' });
         }, (err) => {
           console.error(`  ${err instanceof Error ? err.message : err}`);
@@ -562,10 +575,9 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
           refreshDocs().then(() => {
             const routesMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_ROUTES);
             const navMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_NAVIGATION);
-            const searchMod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_SEARCH_INDEX);
             if (routesMod) server.moduleGraph.invalidateModule(routesMod);
             if (navMod) server.moduleGraph.invalidateModule(navMod);
-            if (searchMod) server.moduleGraph.invalidateModule(searchMod);
+            invalidateSearch(server);
             // A page added or removed changes where relative links lead, so
             // every compiled page is compiled again.
             if (event !== 'change') {
@@ -589,11 +601,11 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
             RESOLVED_VIRTUAL_CONFIG,
             RESOLVED_VIRTUAL_ROUTES,
             RESOLVED_VIRTUAL_NAVIGATION,
-            RESOLVED_VIRTUAL_SEARCH_INDEX,
           ]) {
             const mod = server.moduleGraph.getModuleById(resolvedId);
             if (mod) server.moduleGraph.invalidateModule(mod);
           }
+          invalidateSearch(server);
           server.ws.send({ type: 'full-reload' });
         }
       });

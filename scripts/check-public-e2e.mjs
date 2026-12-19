@@ -144,6 +144,16 @@ try {
     });
     expect('a page of long words fits a 390 pixel screen', m.page <= 390 && m.h1 === 'createExampleShopSessionMiddlewareWithRetries', JSON.stringify(m));
     expect('a wide table still scrolls in its own frame', m.tableScrolls === true, JSON.stringify(m));
+    // Search on a site without products: one index, no product buttons.
+    await page.keyboard.press('/');
+    await page.waitForSelector('input[role="combobox"]');
+    await page.keyboard.type('createExample');
+    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 }).catch(() => {});
+    const found = await page.$$eval('[role="option"]', (els) => els.map((e) => e.textContent));
+    const scopes = await page.$$('.clearify-search-scope');
+    expect('search on a site without products finds a page and shows no product buttons', found.some((t) => t.includes('createExampleShopSessionMiddlewareWithRetries')) && scopes.length === 0, JSON.stringify(found));
+    const narrow = await page.evaluate(() => document.querySelector('[role="dialog"]').getBoundingClientRect().right <= 390);
+    expect('the search dialog fits a 390 pixel screen', narrow);
   } finally {
     await browser.close();
     server.close();

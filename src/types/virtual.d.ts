@@ -23,15 +23,11 @@ declare module 'virtual:clearify/navigation' {
   export default navigation;
 }
 
-declare module 'virtual:clearify/search-index' {
-  interface SearchEntry {
-    id: number;
-    title: string;
-    path: string;
-    content: string;
-  }
-  const entries: SearchEntry[];
-  export default entries;
+declare module 'virtual:clearify/search' {
+  import type { SearchRecord } from '../core/search.js';
+  /** One shard per product ("" for the site's own pages), loaded on demand. */
+  const shards: { key: string; load: () => Promise<{ default: SearchRecord[] }> }[];
+  export default shards;
 }
 
 declare module 'virtual:clearify/mermaid-svgs' {

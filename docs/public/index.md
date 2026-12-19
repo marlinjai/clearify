@@ -17,7 +17,7 @@ Clearify turns your markdown files into a beautiful documentation site.
 - **Zero config** — just drop markdown files in `docs/public/` and go
 - **MDX support** — use React components in your docs (Callout, Tabs, Steps, Cards, CodeGroup)
 - **Mermaid diagrams** — fenced `mermaid` code blocks render as SVG, theme-aware
-- **Built-in search** — instant full-text search across all pages
+- **Built-in search**: pages, their sections and API operations, built with the site and loaded only when a reader searches ([Search](./search.md))
 - **Dark mode** — automatic light/dark theme switching
 - **Syntax highlighting** — beautiful code blocks with Shiki
 - **Changelog page** (opt-in): set `includeChangelog: true` and the root `CHANGELOG.md` appears as `/changelog`

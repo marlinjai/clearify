@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'fs';
 import matter from 'gray-matter';
 import { globbySync } from 'globby';
 import type { ClearifyConfig, NavigationItem, PageFrontmatter, RouteEntry, ResolvedSection, SectionNavigation, DocType } from '../types/index.js';
-import { buildSearchIndex, type SearchEntry } from './search.js';
+import { docRecords, type SearchRecord } from './search.js';
 
 function toTitleCase(str: string): string {
   return str
@@ -209,7 +209,8 @@ export interface SectionData {
   docs: DocFile[];
   navigation: SectionNavigation;
   routes: RouteEntry[];
-  searchEntries: SearchEntry[];
+  /** Search records of the section's pages, numbered per shard by the plugin. */
+  searchRecords: Omit<SearchRecord, 'id'>[];
 }
 
 export interface RootFileOptions {
@@ -314,7 +315,7 @@ export function buildSectionData(
   };
 
   const routes = buildRoutes(docs, section.id);
-  const searchEntries = buildSearchIndex(docs, section.id, section.label);
+  const searchRecords = docRecords(docs);
 
-  return { section, docs, navigation, routes, searchEntries };
+  return { section, docs, navigation, routes, searchRecords };
 }

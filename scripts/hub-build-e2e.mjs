@@ -6,7 +6,9 @@
 //   2. a tab whose docs path is missing fails `clearify build` with a non-zero exit;
 //   3. the same tab marked `required: false` is left out and the build passes.
 // Every name here is invented.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import puppeteer from 'puppeteer';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -59,6 +61,8 @@ try {
       openapi: '3.0.0',
       info: { title: 'Example Shop API', version: '1.0.0' },
       paths: {
+        // Operations of a tag that sorts first, so the Orders card starts below the fold.
+        ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((x) => [`/accounts/${x}`, { get: { summary: `Read account ${x}`, tags: ['Accounts'], responses: { 200: { description: 'ok' } } } }])),
         '/orders': {
           get: {
             summary: 'List orders',
@@ -110,7 +114,7 @@ try {
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n[Use a package](#libraries-and-tools)\n\n<ProjectGrid />\n',
       // A generated reference marks its targets with empty HTML anchors.
       'docs/reference.md': '---\ntitle: Reference\n---\n# Reference\n\n| Property | Type |\n|---|---|\n| <a id="property-actions"></a> `actions?` | [`Actions`](#property-actions) |\n',
-      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
+      'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n' + 'A line that pushes the first section below the fold.\n\n'.repeat(30) + '## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
     },
   );
   const out = join(ok.root, 'docs-dist');
@@ -213,6 +217,125 @@ try {
   expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
   expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
   expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
+
+  // Search: the index is split per product and loaded only when search opens.
+  const assets = readdirSync(join(out, 'assets')).filter((f) => f.endsWith('.js'));
+  // A shard is a list of records: its text sits beside a "kind" of section.
+  const holding = (text) => assets.filter((f) => {
+    const js = readFileSync(join(out, 'assets', f), 'utf-8');
+    return js.includes(text) && /kind\\?"?:\\?"section/.test(js);
+  });
+  const entry = hubHome.match(/<script type="module" crossorigin src="\/assets\/([^"]+\.js)"/)?.[1];
+  const shopShards = holding('Lists come in pages.');
+  const hubShards = holding('Again. Then read the shop quickstart');
+  expect(
+    'each product has its own search shard, and the page script has none',
+    !!entry && shopShards.length === 1 && hubShards.length === 1 && shopShards[0] !== hubShards[0] && !shopShards.includes(entry) && !hubShards.includes(entry),
+    JSON.stringify({ entry, shopShards, hubShards }),
+  );
+  const server = createServer((req, res) => {
+    const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\.\.+/g, '');
+    let file = join(out, clean);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file)) { res.statusCode = 404; res.end(); return; }
+    res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream');
+    res.end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    // A short window, so every target below starts out of view.
+    await page.setViewport({ width: 1024, height: 520 });
+    /** Where an element sits: in view and not under the sticky header. */
+    const placed = (id) =>
+      page.waitForFunction(
+        (id) => {
+          const el = document.getElementById(id);
+          const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0;
+          if (!el) return false;
+          const top = el.getBoundingClientRect().top;
+          return top >= header - 1 && top < innerHeight - 40 && scrollY > 0 ? { placed: true, top, header, scrollY } : false;
+        },
+        { timeout: 5000 },
+        id,
+      ).then((h) => h.jsonValue(), () => page.evaluate((id) => ({ placed: false, missing: !document.getElementById(id), top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom, scrollY, innerHeight }), id));
+    const requested = [];
+    page.on('request', (r) => requested.push(new URL(r.url()).pathname.replace('/assets/', '')));
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${origin}/shop/quickstart/`, { waitUntil: 'networkidle0' });
+    expect('no search shard is fetched before search opens', !requested.some((f) => shopShards.includes(f) || hubShards.includes(f)), JSON.stringify(requested));
+
+    // The first fetch of the shop's part fails (offline): the dialog says so,
+    // and "Try again" loads it.
+    await page.setRequestInterception(true);
+    let failOnce = true;
+    page.on('request', (r) => {
+      const name = new URL(r.url()).pathname.replace('/assets/', '');
+      if (failOnce && shopShards.includes(name)) { failOnce = false; r.abort(); } else r.continue();
+    });
+    const options = () => page.$$eval('[role="option"]', (els) => els.map((e) => e.textContent));
+    // Keys go to the search field once it has focus.
+    const typeInSearch = async (text) => {
+      await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', { timeout: 5000 });
+      await page.keyboard.type(text);
+    };
+    const pressed = () => page.$$eval('.clearify-search-scope[aria-pressed="true"]', (els) => els.map((e) => e.textContent));
+    await page.keyboard.press('/');
+    await page.waitForSelector('[role="dialog"] input[role="combobox"]');
+    await page.waitForSelector('.clearify-search-scope[aria-pressed="true"]', { timeout: 5000 });
+    const scopes = await page.$$eval('.clearify-search-scope', (els) => els.map((e) => e.textContent));
+    expect('the product facet lists every product and starts in the one being read', JSON.stringify(scopes) === JSON.stringify(['All products', 'Example Hub', 'Example Shop']) && JSON.stringify(await pressed()) === '["Example Shop"]', JSON.stringify({ scopes, pressed: await pressed() }));
+    await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('could not load'), { timeout: 5000 }).catch(() => {});
+    const failedNote = await page.$eval('.clearify-search-note', (e) => e.textContent).catch(() => '');
+    expect('a part that fails to load says so and offers to try again', failedNote.includes('Search could not load.') && failedNote.includes('Try again'), failedNote);
+    await page.click('.clearify-search-note button');
+    await page.waitForFunction(() => !document.querySelector('.clearify-search-note'), { timeout: 5000 }).catch(() => {});
+    expect('trying again loads the part', (await page.$('.clearify-search-note')) === null);
+    await typeInSearch('pagi');
+    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
+    const paging = await options();
+    expect('a word prefix finds a section of a page', (paging[0] ?? '').startsWith('Paging'), JSON.stringify(paging));
+    expect('only the shop shard is fetched while searching the shop', requested.some((f) => shopShards.includes(f)) && !requested.some((f) => hubShards.includes(f)));
+
+    for (let i = 0; i < 'pagi'.length; i++) await page.keyboard.press('Backspace');
+    await typeInSearch('pnpm');
+    await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('No results'), { timeout: 5000 });
+    { const note = await page.$eval('.clearify-search-note', (e) => e.textContent); expect('no results says so, in the product searched', note.includes('No results for "pnpm" in Example Shop.'), note); }
+    await page.click('.clearify-search-note button');
+    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
+    const pnpm = await options();
+    expect('searching all products finds the hub\'s own page', (pnpm[0] ?? '').startsWith('Install pnpm') && JSON.stringify(await pressed()) === '["All products"]', JSON.stringify(pnpm));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname.startsWith('/get-started'), { timeout: 5000 });
+    expect('choosing a section opens its page at the anchor', (await page.evaluate(() => location.pathname + location.hash)) === '/get-started#install-pnpm' && (await page.$('[role="dialog"]')) === null);
+    { const at = await placed('install-pnpm'); expect('the section is scrolled into view below the header', at.placed === true, JSON.stringify(at) + ' ids ' + JSON.stringify(await page.$$eval('h2', (hs) => hs.map((h) => h.id)))); }
+
+    await page.keyboard.down('Control');
+    await page.keyboard.press('k');
+    await page.keyboard.up('Control');
+    await page.waitForSelector('input[role="combobox"]');
+    await typeInSearch('list orders');
+    await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes('/orders')), { timeout: 5000 });
+    const ops = await options();
+    const at = ops.findIndex((o) => o.startsWith('GET/orders'));
+    expect('an API operation is found by its summary', at !== -1, JSON.stringify(ops));
+    for (let i = 0; i < at; i++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.pathname.startsWith('/shop/api'), { timeout: 5000 });
+    { const where = await page.evaluate(() => location.pathname + location.hash); const card = await page.waitForSelector('[id="tag/Orders/get/orders"]', { timeout: 5000 }).catch(() => null); expect('choosing an operation opens the reference at its card', where === '/shop/api#tag/Orders/get/orders' && card !== null, where + ' card ' + (card !== null)); }
+    { const at = await placed('tag/Orders/get/orders'); expect('the operation card is scrolled into view below the header', at.placed === true, JSON.stringify(at)); }
+    // The reference's sidebar links to an operation the same way.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.click('a[href="/shop/api#tag/Accounts/get/accounts/f"]');
+    { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', at.placed === true, JSON.stringify(at)); }
+    expect('search raised no page error', errors.length === 0, errors.join('; '));
+  } finally {
+    await browser.close();
+    server.close();
+  }
 
   // The hub canary on this hub, committed to git (no baseline: no network).
   const canary = join(dirname(cli), '..', 'scripts', 'hub-canary.mjs');
