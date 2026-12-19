@@ -1,3 +1,10 @@
+# [2.16.0](https://github.com/marlinjai/clearify/compare/v2.15.0...v2.16.0) (2026-12-19)
+
+
+### Features
+
+* **search:** sections and API operations, loaded per product when search opens ([#42](https://github.com/marlinjai/clearify/issues/42)) ([36380df](https://github.com/marlinjai/clearify/commit/36380dfdfb6d6d5ed34278aef0e3a7e0cff0edcc))
+
 # [2.15.0](https://github.com/marlinjai/clearify/compare/v2.14.0...v2.15.0) (2026-12-16)
 
 
