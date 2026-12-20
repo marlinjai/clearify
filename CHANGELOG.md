@@ -1,3 +1,10 @@
+# [2.18.0](https://github.com/marlinjai/clearify/compare/v2.17.0...v2.18.0) (2026-12-20)
+
+
+### Features
+
+* **tabs:** synced code tabs and a page feedback widget, with list and hydration fixes ([#45](https://github.com/marlinjai/clearify/issues/45)) ([ff3d90e](https://github.com/marlinjai/clearify/commit/ff3d90ee3262eee5be2b015fd113d61c6ca7028f))
+
 # [2.17.0](https://github.com/marlinjai/clearify/compare/v2.16.1...v2.17.0) (2026-12-20)
 
 
