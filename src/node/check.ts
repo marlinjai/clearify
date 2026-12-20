@@ -4,7 +4,7 @@ import matter from 'gray-matter';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
-import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewProblems } from '../core/overview.js';
+import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewAnchors, overviewProblems } from '../core/overview.js';
 import { headingSlug } from '../core/heading-ids.js';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfm } from 'micromark-extension-gfm';
@@ -136,7 +136,8 @@ function validateFrontmatter(doc: DocFile, userRoot: string): FrontmatterIssue[]
       }
       // The template writes the title and the Features and Get access
       // sections: the body starts at a ## of its own and repeats neither.
-      for (const message of overviewBodyProblems(body, /\.mdx$/i.test(doc.filePath))) {
+      const aliases = overviewAnchors(rawFm);
+      for (const message of overviewBodyProblems(body, /\.mdx$/i.test(doc.filePath), [...aliases.features, ...aliases.access])) {
         issues.push({ file: rel, field: 'body', message, severity: 'error' });
       }
     }
@@ -274,9 +275,10 @@ function plainText(node: any): string {
  * tree, so setext headings, multi-line imports and comments read right:
  * content before its first ## section (it would read as part of Get access),
  * a # heading (the template writes the title), and a heading whose id would
- * be the template's own ("features", "get-access") at any level.
+ * be the template's own ("features", "get-access") or one of its `anchors`, at any level.
  */
-export function overviewBodyProblems(body: string, mdx: boolean): string[] {
+export function overviewBodyProblems(body: string, mdx: boolean, aliases: string[] = []): string[] {
+  const taken = new Set([...OVERVIEW_IDS, ...aliases]);
   let tree: any;
   try {
     tree = fromMarkdown(body, {
@@ -301,7 +303,7 @@ export function overviewBodyProblems(body: string, mdx: boolean): string[] {
     if (node.type === 'heading') {
       const text = plainText(node).trim();
       if (node.depth === 1) problems.push(`"# ${text}": an overview page's title comes from its frontmatter; start the body at ##`);
-      else if (OVERVIEW_IDS.has(headingSlug(text))) problems.push(`"${'#'.repeat(node.depth)} ${text}" would share an id with the overview's own section; name it differently`);
+      else if (taken.has(headingSlug(text))) problems.push(`"${'#'.repeat(node.depth)} ${text}" would share an id with the overview's own section; name it differently`);
     }
     if (Array.isArray(node.children)) node.children.forEach(visit);
   };

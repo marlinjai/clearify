@@ -288,6 +288,20 @@ describe('remarkRelativeLinks: overview links', () => {
     expect(tree.children[0].value).toContain('quickstart: ../other.mdx');
     expect(warnings).toEqual([]);
   });
+  it('resolves links in access, and reserves the anchors as heading ids', () => {
+    setLinkTargets({
+      routes: [{ filePath: join(root, 'docs/guide/setup.md'), path: '/studio/guide/setup' }, { filePath: join(root, 'docs/other.mdx'), path: '/studio/other' }],
+      apiBasePaths: [],
+      roots: [join(root, 'docs')],
+      modules: ['/studio'],
+    });
+    const tree: any = { type: 'root', children: [{ type: 'yaml', value: "layout: overview\naccess: 'Read [Other](../other.mdx).'\nanchors:\n  access: getting-access\n" }] };
+    const file: any = { path: join(root, 'docs/guide/setup.md') };
+    remarkRelativeLinks()(tree, file);
+    expect(exported(tree)).toEqual({ '../other.mdx': '/studio/other' });
+    expect(file.data.reservedHeadingIds).toEqual(['features', 'get-access', 'getting-access']);
+  });
+
   it('warns on a missing page and exports nothing for another page', () => {
     const tree = withYaml('layout: overview\nquickstart: ./nope.md\nreference: /x\n');
     expect(exported(tree)).toBeUndefined();

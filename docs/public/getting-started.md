@@ -136,9 +136,11 @@ features:
     href: ./guides/orders.md
   - title: Payments
     href: module:payments/quickstart
-access: Install the package, then create an API key in the dashboard.
+access: Install the package, then create an API key in the [dashboard](https://app.example.com).
 quickstart: ./quickstart.md
 reference: ./api
+anchors:
+  access: getting-access
 ---
 
 ## How it fits together
@@ -146,9 +148,10 @@ reference: ./api
 Your own sections follow here.
 ```
 
-The page shows the title, the `summary` as its lead, "For" with the `audience`, a **Quickstart** and a **Reference** button, a **Features** section with one linked card per feature (`description` is optional), and a **Get access** section with the `access` text (a blank line starts a new paragraph). `title` and the other fields are required. `summary` doubles as the page description when there is no `description`, and as the page's line in `llms.txt`; search and `llms-full.txt` read the template's text as well as the body.
+The page shows the title, the `summary` as its lead, "For" with the `audience`, a **Quickstart** and a **Reference** button, a **Features** section with one linked card per feature (`description` is optional), and a **Get access** section with the `access` text (a blank line starts a new paragraph; `[text](address)` is a link and `` `code` `` inline code, other Markdown stays as written). `title` and the other fields are required. `summary` doubles as the page description when there is no `description`, and as the page's line in `llms.txt`; search and `llms-full.txt` read the template's text as well as the body.
 
-- The addresses (`quickstart`, `reference` and each `href`) work like links in the text: relative to the file, a `module:` link, an absolute path or a full URL (see [Links and images](#links-and-images)).
+- The addresses (`quickstart`, `reference`, each `href` and the links in `access`) work like links in the text: relative to the file, a `module:` link, an absolute path or a full URL (see [Links and images](#links-and-images)).
+- `anchors` (optional) keeps links to a page's older sections working when it moves to the template: `features` and `access` each take an id or a list of ids, and a link to `#getting-access` then lands on Get access. Ids are lower case letters, digits and single hyphens; one that is the template's own, listed twice, or taken by a body heading fails `clearify check`.
 - The template writes the page's `# title` and its `## Features` and `## Get access` sections, so the body starts at `##` with other names. `clearify check` fails on a missing field, on anything but a `##` heading as the body's first content (text there would read as part of Get access; imports, comments and link definitions may come first), on a title heading in the body, and on a body heading at any level whose id would be `features` or `get-access`. The overview's addresses are checked with the rest of the site's links by `clearify check --built`.
 
 ## Configuration

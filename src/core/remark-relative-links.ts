@@ -3,7 +3,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { visit } from 'unist-util-visit';
 import type { Root } from 'mdast';
 import matter from 'gray-matter';
-import { overviewAddresses, OVERVIEW_SECTION_IDS } from './overview.js';
+import { overviewAddresses, OVERVIEW_SECTION_IDS, overviewAnchors } from './overview.js';
 
 /**
  * Relative links and images in Markdown, resolved against the file they are
@@ -412,7 +412,8 @@ export function remarkRelativeLinks() {
       // The template's section ids are reserved for rehypeHeadingIds.
       if (data.layout === 'overview') {
         file.data ??= {};
-        file.data.reservedHeadingIds = Object.values(OVERVIEW_SECTION_IDS);
+        const aliases = overviewAnchors(data);
+        file.data.reservedHeadingIds = [...Object.values(OVERVIEW_SECTION_IDS), ...aliases.features, ...aliases.access];
       }
       const resolvedLinks: [string, string][] = [];
       for (const written of overviewAddresses(data)) {

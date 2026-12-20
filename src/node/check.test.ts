@@ -82,3 +82,10 @@ describe('code spans in links and across lines', () => {
     expect(maskParagraphs(lines, [false, false, false])[2]).toContain('[y](./y.md)');
   });
 });
+
+describe('overviewBodyProblems: anchors', () => {
+  it('fails a body heading that would take one of the anchors', () => {
+    expect(overviewBodyProblems('## Getting access\n\nText.\n', false, ['getting-access'])[0]).toContain("would share an id with the overview's own section");
+    expect(overviewBodyProblems('## Getting access\n\nText.\n', false)).toEqual([]);
+  });
+});

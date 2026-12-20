@@ -12,6 +12,13 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.19 (2026-12-20)
+
+- **Links in an overview's Get access.** `access` on a `layout: overview` page may hold `[text](address)` links and `` `code` ``; the links resolve like the feature links, so a sign-in page, an install guide or an API key page is one click away. Other Markdown stays as written.
+- **Older anchors keep working on an overview page.** `anchors: { features: what-you-can-do, access: getting-access }` gives the template's sections the ids a page had before it moved to the template, so links written elsewhere still land on the right section. See [Overview pages](./getting-started.md#overview-pages).
+
+Upgrading: nothing to change. An `access` text that already contained `[` and `](` around an address now shows a link where it showed the brackets.
+
 ## 2.18 (2026-12-20)
 
 - **Tabs follow the reader's choice.** Choosing "pnpm" (or "TypeScript") in a `Tabs` or `CodeGroup` shows it in every group that offers it, on every page, and the browser remembers it for the next visit. The clicked tab stays in place while groups above it switch. `sync={false}` opts a group out. See [Tabs](./components.mdx#tabs).
