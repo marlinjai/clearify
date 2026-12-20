@@ -32,7 +32,9 @@ export function Tooltip({ children, content, position = 'top' }: TooltipProps) {
   const [shift, setShift] = useState(0);
   // Shown because of the pointer or focus: Escape must hide it either way
   // (WCAG 1.4.13), not only while the wrapper itself has focus.
-  const [active, setActive] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const active = hovered || focused;
 
   useEffect(() => {
     if (!active) return;
@@ -46,7 +48,6 @@ export function Tooltip({ children, content, position = 'top' }: TooltipProps) {
   // Above or below the text, a hint near the window's edge would be cut off:
   // measure where it sits unshifted and move it back inside.
   const place = () => {
-    setActive(true);
     const el = tip.current;
     if (!el || (position !== 'top' && position !== 'bottom')) return;
     const box = el.getBoundingClientRect();
@@ -61,17 +62,23 @@ export function Tooltip({ children, content, position = 'top' }: TooltipProps) {
       // Focusable, so a keyboard reaches the hint too.
       tabIndex={0}
       aria-describedby={id}
-      onFocus={place}
-      onMouseEnter={place}
+      onFocus={() => {
+        setFocused(true);
+        place();
+      }}
+      onMouseEnter={() => {
+        setHovered(true);
+        place();
+      }}
       onBlur={() => {
-        setDismissed(false);
-        setActive(false);
+        setFocused(false);
+        // The pointer is still over the word: the hover keeps the hint, and Escape.
+        if (!hovered) setDismissed(false);
       }}
       onMouseLeave={() => {
+        setHovered(false);
         // Still focused: stay dismissed until focus leaves too.
-        if (wrapper.current?.contains(document.activeElement)) return;
-        setDismissed(false);
-        setActive(false);
+        if (!focused) setDismissed(false);
       }}
     >
       {children}

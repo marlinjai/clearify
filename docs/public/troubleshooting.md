@@ -14,8 +14,8 @@ Each entry quotes the message as Clearify prints it, with names in angle bracket
 
 ## Links
 
-**`<page>: the link "<url>" names no file; it is left as written.`**
-A relative link points at a file that does not exist. The page still builds, with the link as written, so it will lead nowhere. Fix the path; `clearify check` lists every such link with its line and, where a page of a similar name exists, a suggestion. The same message with "image" names a missing image.
+**`<page>: the link "<url>" names no page or file of this site; it is left as written.`**
+A relative link points at a page or file that does not exist. The page still builds, with the link as written, so it will lead nowhere. Fix the path; `clearify check` lists every such link with its line and, where a page of a similar name exists, a suggestion. A missing image is reported as `<page>: the image "<url>" names no file; it is left as written.`
 
 **`Found <n> broken link(s):`** (from `clearify check`)
 The list below it gives each file, line and link. The command exits `1`, so continuous integration (CI) stops until they are fixed.
@@ -52,7 +52,7 @@ The clone worked, but the folder holds no pages. Check `source.path` (default `d
 **`<n> page(s) in <outDir> come from no public section:`** (from `clearify check --public`)
 The built output holds pages from a draft section or from outside any section, which must not be published. Usually the internal build was written to the public folder, or an old build is still in it: delete `outDir`, build again, and check again.
 
-**`<outDir> does not exist. Run \`clearify build\` first, then \`clearify check --public\`.`**
+**``<outDir> does not exist. Run `clearify build` first, then `clearify check --public`.``**
 `check --public` checks built output, so it runs after the build.
 
 **`<n> blocked term match(es) in <n> file(s):`** (from `check --public --deny-file`)

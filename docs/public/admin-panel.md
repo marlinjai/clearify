@@ -55,7 +55,7 @@ The project form includes:
 
 **Fields by source and placement:**
 
-- A **git** source asks for the repository (required), the ref (default `main`) and the docs path in it (default `docs/public`), and whether it is required (on by default: the build fails when it cannot be cloned or has no pages).
+- A **git** source asks for the repository (required), the ref (default `main`) and the docs path in it (default `docs/public`), and whether it is required (on by default: for a tab or nested placement the build fails when it cannot be cloned or has no pages; a card is never cloned, so this does not apply to it).
 - A **card** asks for the address it links to (required).
 - A **tab** asks which sections to pull (`public` or `all`), an optional base path (`/storage`), and an optional OpenAPI spec in the docs folder with its API base path.
 - **Nested** asks for the section label to nest into (required), the docs path in the cloned repository, and an optional group.

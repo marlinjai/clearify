@@ -177,7 +177,7 @@ This outputs a static site to \`docs-dist/\`.
         internalIndexPath,
         `---
 title: Internal Docs
-description: Internal documentation: design docs, roadmaps, and architecture
+description: "Internal documentation: design docs, roadmaps, and architecture"
 order: 0
 ---
 

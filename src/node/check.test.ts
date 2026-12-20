@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLines, overviewBodyProblems, withoutCodeSpans } from './check.js';
+import { codeLines, maskParagraphs, overviewBodyProblems, withoutCodeSpans } from './check.js';
 
 describe('codeLines', () => {
   it('follows CommonMark fences', () => {
@@ -60,5 +60,25 @@ describe('withoutCodeSpans', () => {
 
   it('keeps an unclosed backtick as text, so a link after it is still checked', () => {
     expect(withoutCodeSpans('a stray ` and [z](./z.md)')).toContain('[z](./z.md)');
+  });
+});
+
+describe('code spans in links and across lines', () => {
+  it('keeps backticks inside a link destination', () => {
+    expect(withoutCodeSpans('[Real](./`missing`.md)')).toBe('[Real](./`missing`.md)');
+  });
+  it('still blanks a span inside the link text', () => {
+    expect(withoutCodeSpans('[`a`](./x.md)')).toBe('[   ](./x.md)');
+  });
+  it('pairs a span across the lines of one paragraph', () => {
+    const lines = ['`first', 'end` [Real](./missing.md) `second', 'end`'];
+    const out = maskParagraphs(lines, lines.map(() => false));
+    expect(out[1]).toContain('[Real](./missing.md)');
+    expect(out[0].trim()).toBe('');
+    expect(out[2].trim()).toBe('');
+  });
+  it('does not pair spans over a blank line', () => {
+    const lines = ['`open', '', 'close` [y](./y.md)'];
+    expect(maskParagraphs(lines, [false, false, false])[2]).toContain('[y](./y.md)');
   });
 });

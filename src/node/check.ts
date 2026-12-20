@@ -154,7 +154,7 @@ function validateFrontmatter(doc: DocFile, userRoot: string): FrontmatterIssue[]
 }
 
 /**
- * A line with its inline code spans blanked out (CommonMark: a run of
+ * Text (one line, or a paragraph's lines joined by newlines) with its inline code spans blanked out (CommonMark: a run of
  * backticks opens a span that the next run of the same length closes; an
  * unclosed run is literal text, and an escaped backtick opens nothing; inside
  * a span a backslash is literal). Lengths are kept, so columns still match.
@@ -168,6 +168,17 @@ export function withoutCodeSpans(line: string): string {
       out += line.slice(i, i + 2);
       i += 2;
       continue;
+    }
+    // A link destination is not code: [x](./`a`.md) links to ./`a`.md.
+    if (line[i] === ']' && line[i + 1] === '(') {
+      const end = line.indexOf(')', i + 2);
+      const stop = end === -1 ? line.length : end + 1;
+      const destination = line.slice(i, stop);
+      if (!destination.includes('\n')) {
+        out += destination;
+        i = stop;
+        continue;
+      }
     }
     if (line[i] !== '`') {
       out += line[i++];
@@ -195,8 +206,36 @@ export function withoutCodeSpans(line: string): string {
       i += run;
       continue;
     }
-    out += ' '.repeat(close + run - i);
+    // Newlines stay, so a span across lines keeps every line's position.
+    out += line.slice(i, close + run).replace(/[^\n]/g, ' ');
     i = close + run;
+  }
+  return out;
+}
+
+/**
+ * Every line with its inline code spans blanked. A paragraph is the run of
+ * lines between blank lines, code fences, headings, list items and table rows,
+ * the lines a span cannot cross.
+ */
+export function maskParagraphs(lines: string[], code: boolean[]): string[] {
+  const out = [...lines];
+  const breaks = (line: string, i: number) =>
+    code[i] || line.trim() === '' || /^ {0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|\|)/.test(line);
+  let start = 0;
+  while (start < lines.length) {
+    if (breaks(lines[start], start)) {
+      // A heading, list item or table row opens its own paragraph.
+      if (code[start] || lines[start].trim() === '') {
+        start++;
+        continue;
+      }
+    }
+    let end = start + 1;
+    while (end < lines.length && !breaks(lines[end], end)) end++;
+    const masked = withoutCodeSpans(lines.slice(start, end).join('\n')).split('\n');
+    for (let k = 0; k < masked.length; k++) out[start + k] = masked[k];
+    start = end;
   }
   return out;
 }
@@ -416,6 +455,9 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     const stem = (doc.filePath.split(/[\\/]/).pop() ?? '').replace(/\.mdx?$/i, '');
     const folderPage = doc.routePath.split('/').pop()?.toLowerCase() !== stem.toLowerCase();
     const code = codeLines(lines);
+    // Inline code spans may run over several lines of one paragraph, so they
+    // are blanked per paragraph; the line breaks stay, so line numbers hold.
+    const masked = maskParagraphs(lines, code);
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -425,7 +467,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
       if (code[i]) continue;
 
       // A link written inside inline code (`[Setup](./setup.md)`) is an example, not a link.
-      const text = withoutCodeSpans(line);
+      const text = masked[i];
       for (const regex of [mdLinkRegex, hrefRegex]) {
         regex.lastIndex = 0;
         let match;
