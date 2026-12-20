@@ -1,6 +1,6 @@
 import { resolve, relative, posix } from 'path';
 import { readFileSync, existsSync } from 'fs';
-import matter from 'gray-matter';
+import { readMatter } from '../core/frontmatter.js';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
@@ -65,11 +65,13 @@ function validateFrontmatter(doc: DocFile, userRoot: string): FrontmatterIssue[]
   let rawFm: Record<string, unknown> = {};
   let body = '';
   try {
-    const parsed = matter(readFileSync(doc.filePath, 'utf-8'));
+    const parsed = readMatter(readFileSync(doc.filePath, 'utf-8'), rel);
     rawFm = parsed.data;
     body = parsed.content;
-  } catch {
-    rawFm = {};
+  } catch (error) {
+    // A frontmatter YAML cannot read is a problem of its own: the page would
+    // stop the build, so report it here rather than checking it as empty.
+    return [{ file: rel, field: 'frontmatter', message: (error as Error).message.slice(rel.length + 2), severity: 'error' }];
   }
 
   // --- Required field checks ------------------------------------------------
@@ -336,7 +338,7 @@ export async function checkFrontmatter(): Promise<{ errors: number; warnings: nu
 
   const allDocs: DocFile[] = [];
   for (const section of sections) {
-    const docs = scanDocs(section.docsDir, section.exclude, section.basePath);
+    const docs = scanDocs(section.docsDir, section.exclude, section.basePath, true);
     allDocs.push(...docs);
   }
 
@@ -433,7 +435,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
   const allDocs: { filePath: string; routePath: string }[] = [];
 
   for (const section of sections) {
-    const docs = scanDocs(section.docsDir, section.exclude, section.basePath);
+    const docs = scanDocs(section.docsDir, section.exclude, section.basePath, true);
     for (const doc of docs) {
       validRoutes.add(doc.routePath);
       allDocs.push(doc);
