@@ -1,7 +1,7 @@
 import { resolve, relative, posix } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import { readMatter } from '../core/frontmatter.js';
-import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
+import { loadUserConfig, resolveApiSpecs, resolveConfig, resolveSections } from '../core/config.js';
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
 import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewAnchors, overviewProblems } from '../core/overview.js';
@@ -452,6 +452,13 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     validRoutes.add('/roadmap');
   }
 
+  // The site's generated API reference: its overview, tag and operation pages
+  // and the published spec all live under its base path. They are not files,
+  // so any address there counts here; `clearify check --built` checks each.
+  // A reference at the site root would cover every address, so it covers none.
+  const apiBases = resolveApiSpecs(config, userRoot).map((spec) => spec.basePath.replace(/\/$/, '')).filter((base) => base !== '');
+  const inApiReference = (route: string) => apiBases.some((base) => route === base || route.startsWith(`${base}/`));
+
   // Also add routes without trailing slash and with trailing slash
   const expandedRoutes = new Set(validRoutes);
   for (const route of validRoutes) {
@@ -528,7 +535,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
           // Remove /index suffix
           const checkNoIndex = check.replace(/\/index$/, '') || '/';
 
-          if (!expandedRoutes.has(check) && !expandedRoutes.has(checkNoIndex)) {
+          if (!expandedRoutes.has(check) && !expandedRoutes.has(checkNoIndex) && !inApiReference(check)) {
             // Find closest match for suggestion
             const suggestion = findClosest(check, validRoutes);
             brokenLinks.push({
