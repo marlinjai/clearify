@@ -34,7 +34,7 @@ features:
     description: Publish the root CHANGELOG.md and ROADMAP.md, opt-in.
     href: ./changelog-and-roadmap.md
 access: |-
-  Clearify is free and open source, published on npm as `@marlinjai/clearify`. Add it with `pnpm add -D @marlinjai/clearify` (or npm or yarn, see [Installation](./installation.mdx)), then run `pnpm exec clearify init`. Node.js 22.18 or later, or 24.11 or later, is required.
+  Clearify is free and open source, published on npm as @marlinjai/clearify. Add it with pnpm add -D @marlinjai/clearify (or npm or yarn), then run pnpm exec clearify init. Node.js 22.18 or later in the 22 line, or 24.11 or later, is required (23 is not supported).
 quickstart: ./getting-started.md
 reference: ./configuration.md
 type: documentation
@@ -43,6 +43,8 @@ projects: [clearify]
 ---
 
 ## Quick Start
+
+See [Installation](./installation.mdx) for npm, yarn and the Node.js requirements.
 
 ```bash
 pnpm add -D @marlinjai/clearify
