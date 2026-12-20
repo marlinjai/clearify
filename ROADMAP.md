@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=db6c0ccae11a455583c2e54f6288aa28e0da8edc8935325a66951b4bc407be92: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=3c6288020d137dd2843c2be8899d4baa31581d6d27d3c08e51f83dece3ba5178: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -251,7 +251,7 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 - [ ] AI chat over docs — RAG-powered Q&A widget See [plan](docs/plans/2026-03-08-ai-integration-design.md). (2026-11-08) <!-- aos:LUM-965 -->
 - [ ] AI-generated summaries per page (2026-11-08) <!-- aos:LUM-966 -->
 - [ ] MCP server — expose docs to AI agents (2026-11-08) <!-- aos:LUM-967 -->
-- [ ] Markdown export endpoint for LLM consumption (2026-11-08) <!-- aos:LUM-968 -->
+- [x] Markdown for LLMs: a Markdown copy of every page at <route>.md (linked as View as Markdown), llms.txt linking the copies, and llms.txt plus llms-full.txt per hub product (static files, no endpoint needed) (2026-12-20) <!-- aos:LUM-968 -->
 
 ### i18n
 - [ ] Multi-language support with language switcher (2026-11-08) <!-- aos:LUM-969 -->
