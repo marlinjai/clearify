@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 
 /** What the endpoint receives, as JSON. */
 export interface FeedbackPayload {
@@ -43,21 +43,29 @@ export function PageFeedback({ endpoint, page: address, title }: { endpoint: str
   const [answer, setAnswer] = useState<Status>('idle');
   const [comment, setComment] = useState('');
   const [commentStatus, setCommentStatus] = useState<Status>('idle');
+  // Each answer starts a new round: a reply from an earlier round (a comment
+  // still on its way when the reader changed the answer) is ignored.
+  const round = useRef(0);
 
   const answerWith = async (value: boolean) => {
+    const mine = ++round.current;
     setHelpful(value);
     setAnswer('sending');
-    // A changed answer may come with a different comment.
+    // A changed answer asks for its own comment.
+    setComment('');
     setCommentStatus('idle');
-    setAnswer((await sendFeedback(endpoint, { page, title, helpful: value })) ? 'sent' : 'error');
+    const ok = await sendFeedback(endpoint, { page, title, helpful: value });
+    if (round.current === mine) setAnswer(ok ? 'sent' : 'error');
   };
 
   const sendComment = async (event: React.FormEvent) => {
     event.preventDefault();
     const text = comment.trim();
     if (!text || helpful === null) return;
+    const mine = round.current;
     setCommentStatus('sending');
-    setCommentStatus((await sendFeedback(endpoint, { page, title, helpful, comment: text })) ? 'sent' : 'error');
+    const ok = await sendFeedback(endpoint, { page, title, helpful, comment: text });
+    if (round.current === mine) setCommentStatus(ok ? 'sent' : 'error');
   };
 
   return (

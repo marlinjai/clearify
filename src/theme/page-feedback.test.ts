@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sendFeedback } from './PageFeedback.js';
-import { resolveConfig } from '../core/config.js';
+import { feedbackEndpointAllowed, resolveConfig } from '../core/config.js';
 
 describe('sendFeedback', () => {
   const payload = { page: '/shop/quickstart', title: 'Quickstart', helpful: false, comment: 'Step 3 fails.' };
@@ -38,5 +38,13 @@ describe('feedback config', () => {
     expect(() => resolveConfig({ ...base, feedback: { endpoint: 'http://feedback.example.com' } })).toThrow(/https/);
     expect(() => resolveConfig({ ...base, feedback: { endpoint: '//feedback.example.com' } })).toThrow(/https/);
     expect(() => resolveConfig({ ...base, feedback: { endpoint: '/f', secret: 'x' } as any })).toThrow();
+  });
+  it('refuses a path a browser reads as another site, spaces and credentials', () => {
+    for (const endpoint of ['/\\feedback.example.com/x', '/a\\b', 'https://a b', '/a b', 'https://user:pw@feedback.example.com', 'http://localhost.example.com', 'ftp://feedback.example.com']) {
+      expect(feedbackEndpointAllowed(endpoint), endpoint).toBe(false);
+    }
+    for (const endpoint of ['/api/feedback', 'https://feedback.example.com', 'http://127.0.0.1:8787/f']) {
+      expect(feedbackEndpointAllowed(endpoint), endpoint).toBe(true);
+    }
   });
 });

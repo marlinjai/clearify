@@ -136,7 +136,8 @@ try {
         '---\ntitle: Blocks\n---\n# Blocks\n',
         '- First bullet\n- Second bullet\n  - Nested bullet\n',
         '1. Step one\n2. Step two\n',
-        '<ProjectCard name="Example Shop" description="Orders for an online shop." href="/shop" repo="https://github.com/example/shop" status="beta" />\n',
+        '<ProjectCard name="Example Shop" description="Orders for an online shop." href="/shop" repo="https://github.com/example/shop" status="beta">\n\nCard extra text.\n\n</ProjectCard>\n',
+        '<Tabs>\n<Tab label="npm">\n\ndup-a\n\n</Tab>\n<Tab label="npm">\n\ndup-b\n\n</Tab>\n<Tab label=" ">\n\nblank-c\n\n</Tab>\n</Tabs>\n',
         '```mermaid\ngraph TD\n  A[Write] --> B[Build]\n```\n',
       ].join('\n'),
       // Two package-manager groups, a language group, one that opts out, and
@@ -319,6 +320,7 @@ try {
     // The feedback endpoint: records each answer; `feedbackFails` refuses one.
     const feedback = [];
     let feedbackFails = 0;
+    let commentDelay = 0;
     const server = createServer((req, res) => {
       if (req.method === 'POST' && req.url === '/feedback') {
         let body = '';
@@ -330,9 +332,12 @@ try {
             res.end();
             return;
           }
-          feedback.push({ type: req.headers['content-type'], body: JSON.parse(body) });
-          res.statusCode = 204;
-          res.end();
+          const parsed = JSON.parse(body);
+          feedback.push({ type: req.headers['content-type'], body: parsed });
+          setTimeout(() => {
+            res.statusCode = 204;
+            res.end();
+          }, parsed.comment ? commentDelay : 0);
         });
         return;
       }
@@ -546,6 +551,14 @@ try {
         await tabs.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         const heightAfter = await tabs.evaluate(() => document.querySelector('.clearify-tabs').offsetHeight);
         expect('the clicked tab keeps its place on screen while a group above shrinks', heightBefore - heightAfter > 40 && Math.abs((await lastTab()) - was) < 2, JSON.stringify({ was, now: await lastTab(), heightBefore, heightAfter }));
+        // The same with the keyboard: ArrowLeft picks pnpm, the first group grows.
+        const wasKey = await lastTab();
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].focus({ preventScroll: true }));
+        await tabs.keyboard.press('ArrowLeft');
+        await tabs.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const keyTab = () => tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[0].getBoundingClientRect().top);
+        expect('a tab chosen with the keyboard keeps its place too', Math.abs((await keyTab()) - wasKey) < 2, JSON.stringify({ wasKey, now: await keyTab() }));
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].click());
         await tabs.reload({ waitUntil: 'networkidle0' });
         expect(
           'the choices are remembered on the next visit',
@@ -572,6 +585,13 @@ try {
           return tab.getAttribute('aria-controls') === panel.id && panel.getAttribute('aria-labelledby') === tab.id;
         });
         expect('each panel is labelled by its tab', wired);
+        const dangling = await tabs.evaluate(() => [...document.querySelectorAll('[role=tab][aria-controls]')].filter((t) => !document.getElementById(t.getAttribute('aria-controls'))).length);
+        expect('every aria-controls names a panel on the page', dangling === 0, String(dangling));
+        const beforeAlt = await tabs.evaluate(() => document.activeElement?.textContent);
+        await tabs.keyboard.down('Alt');
+        await tabs.keyboard.press('ArrowLeft');
+        await tabs.keyboard.up('Alt');
+        expect('Alt with an arrow key is left to the browser', (await tabs.evaluate(() => document.activeElement?.textContent)) === beforeAlt, beforeAlt);
         // A long row of tabs scrolls inside the group on a phone.
         await tabs.setViewport({ width: 390, height: 700 });
         expect('at 390 px the tabs do not widen the page', (await tabs.evaluate(() => document.documentElement.scrollWidth)) <= 390);
@@ -598,6 +618,22 @@ try {
             const r = document.querySelector('.clearify-project-card').getBoundingClientRect();
             return { x: r.left + r.width / 2, y: r.bottom - 8 };
           });
+          // Duplicate and blank labels still select the clicked tab, even with
+          // npm remembered.
+          const dup = async (i) => {
+            await tabs.evaluate((i) => document.querySelectorAll('.clearify-tabs')[0].querySelectorAll('[role=tab]')[i].click(), i);
+            return tabs.evaluate(() => document.querySelector('.clearify-tabs-panel').textContent.trim());
+          };
+          const picks = [await dup(1), await dup(2), await dup(0)];
+          expect('a tab with a repeated or blank label can be selected', JSON.stringify(picks) === '["dup-b","blank-c","dup-a"]', JSON.stringify(picks));
+          const extra = await tabs.evaluate(() => {
+            const r = document.querySelector('.clearify-project-card-children').getBoundingClientRect();
+            return { x: r.left + 10, y: r.top + r.height / 2 };
+          });
+          await tabs.mouse.click(extra.x, extra.y);
+          await tabs.waitForFunction(() => location.pathname.startsWith('/shop'), { timeout: 5000 }).catch(() => {});
+          expect("clicking a card's own text opens its page too", (await tabs.evaluate(() => location.pathname)).startsWith('/shop'), await tabs.evaluate(() => location.pathname));
+          await tabs.goto(`${origin}/blocks/`, { waitUntil: 'networkidle0' });
           await tabs.mouse.click(box.x, box.y);
           await tabs.waitForFunction(() => location.pathname.startsWith('/shop'), { timeout: 5000 }).catch(() => {});
           expect('clicking anywhere on a linked card opens its page', (await tabs.evaluate(() => location.pathname)).startsWith('/shop'), await tabs.evaluate(() => location.pathname));
@@ -645,6 +681,29 @@ try {
           'a refused answer says so and "Try again" sends it',
           /Could not send your answer/.test(failed.error) && !failed.form && retried.error === '' && /Thanks/.test(retried.status) && feedback.length === 4 && feedback[3].body.helpful === false,
           JSON.stringify({ failed, retried, n: feedback.length }),
+        );
+        // A comment still on its way when the reader changes the answer: the
+        // late reply does not end the new answer's round, and the form is empty.
+        await answer('Yes');
+        await settle();
+        await tabs.waitForFunction(() => document.querySelector('.clearify-feedback-form'), { timeout: 5000 });
+        await tabs.type('.clearify-feedback-comment', 'Clear steps.');
+        commentDelay = 800;
+        await tabs.click('.clearify-feedback-send');
+        await answer('No');
+        await settle();
+        await new Promise((r) => setTimeout(r, 1200));
+        commentDelay = 0;
+        const late = await tabs.evaluate(() => ({
+          form: !!document.querySelector('.clearify-feedback-form'),
+          text: document.querySelector('.clearify-feedback-comment')?.value,
+          label: document.querySelector('.clearify-feedback-label')?.textContent,
+          status: document.querySelector('.clearify-feedback-status')?.textContent,
+        }));
+        expect(
+          'a late comment reply does not close the form of a changed answer',
+          late.form && late.text === '' && /missing or wrong/.test(late.label) && !/comment was sent/.test(late.status),
+          JSON.stringify(late),
         );
         await tabs.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
         await tabs.waitForFunction(() => location.pathname === '/' && document.querySelector('.clearify-feedback'), { timeout: 5000 });

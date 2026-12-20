@@ -1692,9 +1692,6 @@ html:not(.dark) .clearify-only-dark {
   box-shadow: var(--clearify-shadow);
   transform: translateY(-1px);
 }
-.clearify-project-card--linked:focus-within {
-  border-color: var(--clearify-primary);
-}
 .clearify-project-card-top {
   display: flex;
   justify-content: space-between;
@@ -1737,8 +1734,9 @@ html:not(.dark) .clearify-only-dark {
   letter-spacing: -0.01em;
   color: var(--clearify-text);
 }
-.clearify-prose .clearify-project-card-link,
-.clearify-project-card-link {
+a.clearify-project-card-link,
+a.clearify-project-card-link:hover,
+.clearify-prose a.clearify-project-card-link {
   color: inherit;
   text-decoration: none;
 }
@@ -1767,10 +1765,14 @@ html:not(.dark) .clearify-only-dark {
   color: var(--clearify-text-secondary);
 }
 .clearify-project-card-children {
-  position: relative;
-  z-index: 1;
   margin-top: 0.625rem;
   font-size: 0.8125rem;
+}
+/* Links and buttons in the card's own content stay clickable above the
+   card's link; the rest of the card opens the card's page. */
+.clearify-project-card-children :is(a, button, input, select, textarea, summary) {
+  position: relative;
+  z-index: 1;
 }
 .clearify-project-card-tags {
   display: flex;
