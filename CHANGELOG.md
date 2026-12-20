@@ -1,3 +1,10 @@
+## [2.19.2](https://github.com/marlinjai/clearify/compare/v2.19.1...v2.19.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **check:** a frontmatter YAML cannot read is reported with its page and line ([#50](https://github.com/marlinjai/clearify/issues/50)) ([abde8cc](https://github.com/marlinjai/clearify/commit/abde8cc08d9684ef1197b2d5d9f5cae03f231955))
+
 ## [2.19.1](https://github.com/marlinjai/clearify/compare/v2.19.0...v2.19.1) (2026-12-20)
 
 
