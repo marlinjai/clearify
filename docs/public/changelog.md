@@ -12,6 +12,17 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.18 (2026-12-20)
+
+- **Tabs follow the reader's choice.** Choosing "pnpm" (or "TypeScript") in a `Tabs` or `CodeGroup` shows it in every group that offers it, on every page, and the browser remembers it for the next visit. The clicked tab stays in place while groups above it switch. `sync={false}` opts a group out. See [Tabs](./components.mdx#tabs).
+- **Tabs work with the keyboard and screen readers:** tab roles, arrow keys, Home and End, one tab stop per group. A long row of tabs scrolls sideways on a phone instead of widening the page.
+- **New: "Was this page helpful?"** at the end of every page, with an optional comment, sent as JSON to `feedback.endpoint`. Off unless you set it. See [Feedback](./configuration.md#feedback).
+
+- **Fixed: lists showed no bullets or numbers.** Markdown lists were indented but had no markers at any width; bullets, numbers and nested levels are back, and task lists show only their checkboxes.
+- **Fixed: a page with a project card or a Mermaid diagram rebuilt itself after loading.** A linked `ProjectCard` (as on a hub home) with a repository link nested one link in another, and a diagram rendered differently on the server and in the browser; the browser threw the pre-rendered page away. The whole card stays clickable, and a diagram shows its source until it is drawn.
+
+Upgrading: nothing to change. If your pages have `Tabs` whose labels should not be shared across pages, add `sync={false}` to them.
+
 ## 2.17 (2026-12-20)
 
 - **New: a Markdown copy of every page.** The build publishes each page's Markdown at its address plus `.md` (`/guide/setup.md`, and `/index.md` for the home page), and each page written in Markdown links it at the top as **View as Markdown**. In the copy, links, `module:` links and images are absolute addresses, so it works wherever it is read; MDX imports, exports and `{expressions}` are left out. `clearify dev` serves the copies too. See [Markdown copies and llms.txt](./llms-txt.md).

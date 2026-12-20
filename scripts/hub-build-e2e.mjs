@@ -130,6 +130,15 @@ try {
       'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
       'assets/icons/ledger.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="ledger-icon"/>',
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n[Use a package](#libraries-and-tools)\n\n<ProjectGrid />\n',
+      // Lists, a linked card with a repository link, and a diagram: each once
+      // broke hydration or lost its markers.
+      'docs/blocks.mdx': [
+        '---\ntitle: Blocks\n---\n# Blocks\n',
+        '- First bullet\n- Second bullet\n  - Nested bullet\n',
+        '1. Step one\n2. Step two\n',
+        '<ProjectCard name="Example Shop" description="Orders for an online shop." href="/shop" repo="https://github.com/example/shop" status="beta" />\n',
+        '```mermaid\ngraph TD\n  A[Write] --> B[Build]\n```\n',
+      ].join('\n'),
       // Two package-manager groups, a language group, one that opts out, and
       // a code group: a choice in one shows in every group that offers it.
       'docs/install.mdx': [
@@ -567,6 +576,34 @@ try {
         await tabs.setViewport({ width: 390, height: 700 });
         expect('at 390 px the tabs do not widen the page', (await tabs.evaluate(() => document.documentElement.scrollWidth)) <= 390);
         expect('tabs raised no page or hydration error', tabErrors.length === 0, tabErrors.join('; '));
+
+        // Lists keep their markers, and a page with a linked card and a
+        // diagram hydrates without an error.
+        {
+          const blocksHtml = readFileSync(join(out, 'blocks', 'index.html'), 'utf-8');
+          const card = blocksHtml.slice(blocksHtml.indexOf('clearify-project-card'), blocksHtml.indexOf('clearify-project-card') + 4000);
+          expect('a linked card holds no link inside a link', !/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /.test(card) && card.includes('href="https://github.com/example/shop"') && card.includes('href="/shop"'));
+          const blockErrors = [];
+          const onError = (e) => blockErrors.push(e.message ?? e.text());
+          tabs.on('pageerror', onError);
+          for (const width of [1024, 390]) {
+            await tabs.setViewport({ width, height: 700 });
+            await tabs.goto(`${origin}/blocks/`, { waitUntil: 'networkidle0' });
+            const markers = await tabs.evaluate(() => [...document.querySelectorAll('.clearify-prose ul, .clearify-prose ol')].map((l) => getComputedStyle(l).listStyleType));
+            expect(`at ${width} px bullet and numbered lists show their markers`, JSON.stringify(markers) === '["disc","circle","decimal"]', JSON.stringify(markers));
+          }
+          await new Promise((r) => setTimeout(r, 500));
+          expect('a page with a linked card and a diagram hydrates without an error', blockErrors.length === 0, blockErrors.join('; '));
+          const box = await tabs.evaluate(() => {
+            const r = document.querySelector('.clearify-project-card').getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.bottom - 8 };
+          });
+          await tabs.mouse.click(box.x, box.y);
+          await tabs.waitForFunction(() => location.pathname.startsWith('/shop'), { timeout: 5000 }).catch(() => {});
+          expect('clicking anywhere on a linked card opens its page', (await tabs.evaluate(() => location.pathname)).startsWith('/shop'), await tabs.evaluate(() => location.pathname));
+          tabs.off('pageerror', onError);
+          await tabs.setViewport({ width: 1024, height: 700 });
+        }
 
         // "Was this page helpful?": off the page's headings, answer, comment,
         // change of answer, and a failed send that can be retried.

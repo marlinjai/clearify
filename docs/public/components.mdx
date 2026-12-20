@@ -54,6 +54,19 @@ Use tabs to show alternative content side by side.
   </Tab>
 </Tabs>
 
+**Tabs follow the reader's choice.** Choosing a tab, say "npm", shows "npm" in every group of tabs and code groups that offers it, on this page and every other, and the choice is remembered for the next visit (in the browser's `localStorage`). Each group shows the most recent choice it offers, so a package manager choice and a language choice ("TypeScript") both hold. Labels match without regard to case. The clicked tab stays where it is on screen while groups above it switch.
+
+Tabs whose labels are not a choice worth remembering ("Before" and "After") can opt out:
+
+```mdx
+<Tabs sync={false}>
+  <Tab label="Before">...</Tab>
+  <Tab label="After">...</Tab>
+</Tabs>
+```
+
+The tabs are keyboard accessible: <kbd>Tab</kbd> reaches the active tab, the arrow keys move between tabs and select them, <kbd>Home</kbd> and <kbd>End</kbd> jump to the first and last, and <kbd>Tab</kbd> again moves into the panel. A row too long for a phone scrolls sideways.
+
 ## Steps
 
 Use steps for sequential instructions.
@@ -91,7 +104,7 @@ Use cards to link to related pages or highlight features.
 
 ## CodeGroup
 
-Use code groups to show the same concept in multiple languages.
+Use code groups to show the same concept in multiple languages. Each tab is labelled with its block's language, and the choice is shared with `Tabs` (see above): choosing "typescript" here shows "typescript" in every code group that has it. `sync={false}` opts a group out.
 
 <CodeGroup>
 ```javascript
