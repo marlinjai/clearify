@@ -194,9 +194,7 @@ export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: 
     // Small delay to allow render to complete
     const timer = setTimeout(() => {
       const activeEl = sidebar.querySelector('[data-active="true"]');
-      if (activeEl) {
-        activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
+      if (activeEl) revealInSidebar(sidebar, activeEl);
     }, 100);
     return () => clearTimeout(timer);
   }, [location.pathname]);
@@ -556,64 +554,35 @@ function NavItem({ item, depth, onNavigate, expandedGroups, onToggleGroup, group
         onNavigate();
         window.scrollTo(0, 0);
       }}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.375rem',
-        padding: '0.4rem 0.75rem',
-        paddingLeft: `${0.75 + depth * 0.75}rem`,
-        fontSize: '0.8125rem',
-        fontWeight: isActive ? 600 : 400,
-        color: isActive ? 'var(--clearify-primary)' : 'var(--clearify-text-secondary)',
-        backgroundColor: isActive ? 'var(--clearify-primary-soft)' : 'transparent',
-        borderRadius: 'var(--clearify-radius-sm)',
-        textDecoration: 'none',
-        transition: 'all 0.15s ease',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
+      style={depth > 0 ? { paddingLeft: `${0.75 + depth * 0.75}rem` } : undefined}
       className="clearify-nav-link"
     >
-      {isActive && (
-        <span
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: '15%',
-            bottom: '15%',
-            width: 3,
-            borderRadius: '0 2px 2px 0',
-            background: 'var(--clearify-gradient)',
-          }}
-        />
-      )}
-      {item.icon && <span style={{ flexShrink: 0, fontSize: '1rem', lineHeight: 1 }}>{item.icon}</span>}
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+      {isActive && <span className="clearify-nav-link-marker" />}
+      {item.icon && <span className="clearify-nav-link-icon">{item.icon}</span>}
+      <span className="clearify-nav-link-label">{item.label}</span>
       {item.badge && (
-        <span style={{
-          fontSize: '0.5625rem',
-          fontWeight: 700,
-          fontFamily: 'var(--font-mono)',
-          padding: '0.0625rem 0.3rem',
-          borderRadius: '3px',
-          backgroundColor: item.badgeColor ?? 'var(--clearify-primary)',
-          color: item.badgeColor ? '#fff' : 'var(--clearify-on-primary)',
-          marginLeft: 'auto',
-          flexShrink: 0,
-          textTransform: 'uppercase',
-          letterSpacing: '0.02em',
-          lineHeight: '1.4',
-        }}>
+        <span
+          className="clearify-nav-badge"
+          style={item.badgeColor ? { backgroundColor: item.badgeColor, color: '#fff' } : undefined}
+        >
           {item.badge}
         </span>
       )}
-
-      <style>{`
-        .clearify-nav-link:hover {
-          color: var(--clearify-text) !important;
-          background-color: var(--clearify-bg-secondary) !important;
-        }
-      `}</style>
     </Link>
   );
+}
+
+/**
+ * Scrolls the sidebar, and only the sidebar, so the active link is in view.
+ * `scrollIntoView` would also scroll the window: on a page opened at an anchor
+ * that moved the page away from the section the address names.
+ */
+export function revealInSidebar(sidebar: HTMLElement, link: Element): void {
+  const box = sidebar.getBoundingClientRect();
+  const item = link.getBoundingClientRect();
+  const margin = 8;
+  let delta = 0;
+  if (item.top < box.top) delta = item.top - box.top - margin;
+  else if (item.bottom > box.bottom) delta = item.bottom - box.bottom + margin;
+  if (delta !== 0) sidebar.scrollTop += delta;
 }

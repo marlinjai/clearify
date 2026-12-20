@@ -15,8 +15,21 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { brokenLinksOf } from './hub-canary.mjs';
 
+// HUB_E2E_PART=site, canary or baseline runs one part (CI runs them as
+// parallel jobs, to stay within its time budget); unset runs all of them. Each
+// part builds the fixture hub. canary: the canary against no baseline;
+// baseline: against a baseline, a broken hub, and check --public.
+const part = process.env.HUB_E2E_PART ?? 'all';
+if (!['all', 'site', 'canary', 'baseline'].includes(part)) {
+  console.error(`HUB_E2E_PART must be site, canary or baseline, not ${part}`);
+  process.exit(2);
+}
+const runSite = part === 'all' || part === 'site';
+const runCanary = part !== 'site'; // canary and baseline share the git setup
+
 const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'clearify.js');
 const work = mkdtempSync(join(tmpdir(), 'clearify-hub-e2e-'));
+
 let failed = false;
 
 function expect(label, ok, detail = '') {
@@ -68,6 +81,8 @@ try {
             summary: 'List orders',
             description: 'Pages with `cursor`. See [paging](/shop#paging).\n\n- newest first\n- <script>alert(1)</script>',
             tags: ['Orders'],
+            // Long values, which must wrap inside the card on a phone.
+            parameters: [{ name: 'status', in: 'query', schema: { type: 'string', enum: ['waiting-for-the-payment-provider-to-confirm', 'notification-delivery-scheduled', 'sent'] } }],
             // A recursive schema (a filter whose children are filters) once failed the build.
             requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/OrderFilter' } } } },
             responses: { 200: { description: 'ok' } },
@@ -119,295 +134,381 @@ try {
   );
   const out = join(ok.root, 'docs-dist');
   expect('hub build with a tab passes', ok.code === 0, ok.out.slice(-1500));
-  expect('tab home is pre-rendered at /shop', existsSync(join(out, 'shop', 'index.html')));
-  expect('tab page is pre-rendered at /shop/quickstart', existsSync(join(out, 'shop', 'quickstart', 'index.html')));
-  const quick = existsSync(join(out, 'shop', 'quickstart', 'index.html')) ? readFileSync(join(out, 'shop', 'quickstart', 'index.html'), 'utf-8') : '';
-  const shot = quick.match(/<img src="(\/assets\/create-[\w-]+\.svg)" alt="Create a project"\/>/)?.[1];
-  expect('an image beside the Markdown is copied and its src rewritten', !!shot && readFileSync(join(out, shot), 'utf-8').includes('create-shot'), quick.match(/<img[^>]*>/g)?.join(' '));
-  const sheet = quick.match(/<a href="(\/assets\/sheet-[\w-]+\.txt)">a sheet<\/a>/)?.[1];
-  expect('a linked file beside the Markdown is copied', !!sheet && existsSync(join(out, sheet)), quick.match(/<a href="[^"]*">a sheet/)?.[0]);
-  expect('a relative page link becomes the route under the tab prefix', quick.includes('href="/shop#orders"'), quick.match(/<a href="[^"]*">the overview/)?.[0]);
-  const brokenInHub = await brokenLinksOf(out);
-  expect('every internal link of the hub build names a built page or file', brokenInHub.length === 0, JSON.stringify(brokenInHub.slice(0, 5)));
-  const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
-  expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
-  expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
-  expect('the version badge prefixes a numeric version once', api.includes('>v1.0.0<') && !api.includes('>vv'));
-  expect('operation descriptions render as Markdown', api.includes('<code>cursor</code>') && api.includes('<a href="/shop#paging">paging</a>') && api.includes('<li>newest first</li>'));
-  expect('raw HTML in a description is dropped', !api.includes('<script>alert(1)'));
-  const specCopy = existsSync(join(out, 'shop', 'api', 'openapi.json')) ? readFileSync(join(out, 'shop', 'api', 'openapi.json'), 'utf-8') : '';
-  expect('the spec file is published at <basePath>/openapi.json as written', specCopy === readFileSync(join(repo, 'docs', 'public', 'openapi.json'), 'utf-8'));
-  expect('the reference links the spec for download', api.includes('href="/shop/api/openapi.json" download=""') && api.includes('Download OpenAPI spec'));
-  const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
-  expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
-  const llms = existsSync(join(out, 'llms.txt')) ? readFileSync(join(out, 'llms.txt'), 'utf-8') : '';
-  expect('llms.txt lists the tab pages', llms.includes('/shop/quickstart'));
-  const home = readFileSync(join(out, 'index.html'), 'utf-8');
-  expect('the home title is the site name, not repeated', home.includes('<title>Example Hub</title>'), home.match(/<title>[^<]*<\/title>/)?.[0]);
-  const themeStyle = home.match(/<style data-clearify-theme>([^<]*)<\/style>/)?.[1] ?? '';
-  expect('theme.primaryColor is applied to the accents', themeStyle.includes('--clearify-primary: #52ffa5;'), themeStyle);
-  const ink = themeStyle.match(/--clearify-on-primary: (#[0-9a-f]{6})/)?.[1];
-  expect('text on a mint fill is a dark ink', !!ink && ink !== '#ffffff', ink);
-  const logoSrc = home.match(/<img src="(\/_clearify\/logo-[0-9a-f]{8}\.svg)"/)?.[1];
-  expect('the logo is referenced at its shipped path', !!logoSrc, home.match(/<img[^>]*>/)?.[0]);
-  expect('the logo file is in the output', !!logoSrc && readFileSync(join(out, logoSrc), 'utf-8').includes('example-mark'));
-  // Site chrome: favicon from the logo, no theme toggle in a fixed mode, SVG project icons, 404.html.
-  const favicon = home.match(/<link rel="icon"[^>]*>/g) ?? [];
-  expect('React resource hints sit in the head, not inside the page root', !/<div id="root"[^>]*><link/.test(home) && home.includes(`<link rel="preload" as="image" href="${logoSrc}"/>`));
-  expect('the favicon defaults to the logo', favicon.length === 1 && favicon[0] === `<link rel="icon" type="image/svg+xml" href="${logoSrc}" />`, favicon.join(' '));
-  expect('a dark-only site paints dark before any script', home.includes('<html lang="en" class="dark" style="color-scheme: dark">'));
-  expect('the logo has a fixed height, so a viewBox-only SVG cannot stretch', /<img src="\/_clearify\/logo-[0-9a-f]{8}\.svg" alt="Example Hub" style="height:28px;width:auto;max-width:160px/.test(home), home.match(/<img[^>]*>/)?.[0]);
-  expect('a dark-only site shows no theme toggle', !home.includes('Switch to light mode') && !home.includes('Switch to dark mode'));
-  const iconSrc = home.match(/mask-image:\s*url\(&quot;(\/_clearify\/icon-[0-9a-f]{8}\.svg)&quot;\)/)?.[1];
-  expect('an SVG project icon is drawn as a mask at its shipped path', !!iconSrc, home.match(/data-clearify-icon[^>]*>/)?.[0]);
-  expect('the project icon file is in the output', !!iconSrc && readFileSync(join(out, iconSrc), 'utf-8').includes('ledger-icon'));
-  const notFound = existsSync(join(out, '404.html')) ? readFileSync(join(out, '404.html'), 'utf-8') : '';
-  expect('the build writes 404.html with the site chrome', notFound.includes('This page could not be found.') && notFound.includes('Search the docs') && notFound.includes('clearify-header'));
-  expect('404.html is titled, kept out of search engines and has no canonical address', notFound.includes('<title>Page not found | Example Hub</title>') && notFound.includes('<meta name="robots" content="noindex" />') && !notFound.includes('rel="canonical"') && !notFound.includes('og:url'));
-  const grid = home.slice(home.indexOf('</aside>'));
-  expect('project groups follow hub.groups', grid.indexOf('>Apps<') > -1 && grid.indexOf('>Apps<') < grid.indexOf('>Libraries and tools<'));
-  // Product switcher: a closed disclosure in the header and in the sidebar,
-  // its links in the pre-rendered page; only built tabs are products.
-  const switcherPanel = (html, variant) => {
-    const at = html.indexOf(`clearify-product-switcher--${variant}`);
-    return at === -1 ? '' : html.slice(at, html.indexOf('</nav>', at));
-  };
-  const homeSwitcher = switcherPanel(home, 'header');
-  expect('the header has a closed product switcher', homeSwitcher.includes('aria-expanded="false"') && /<nav id="[^"]+" aria-label="Products" hidden=""/.test(homeSwitcher), homeSwitcher.slice(0, 400));
-  expect('the switcher links each built tab under its group, not a card', homeSwitcher.includes('>Libraries and tools<') && homeSwitcher.includes('href="/shop"') && !homeSwitcher.includes('Ledger'));
-  expect('the sidebar carries the same switcher for narrow screens', switcherPanel(home, 'sidebar').includes('href="/shop"'));
-  expect('on the hub home only the hub itself is current', (homeSwitcher.match(/aria-current=/g) ?? []).length === 1 && /aria-current="page" href="\/"/.test(homeSwitcher));
-  const shopHome = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
-  const shopSwitcher = switcherPanel(shopHome, 'header');
-  expect('on a product page the switcher names and marks it', shopSwitcher.includes('clearify-product-switcher-name">Example Shop<') && /aria-current="page" href="\/shop"/.test(shopSwitcher), shopSwitcher.slice(0, 600));
-  const sidebarOf = (html) => html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
-  const shopSidebar = sidebarOf(shopHome);
-  expect('a product sidebar ends in an API reference link, not an API pill', shopSidebar.includes('href="/shop/api"') && shopSidebar.includes('>API reference<') && !shopSidebar.includes('>Example Shop API<'), shopSidebar.slice(-1200));
-  expect('a product sidebar leaves out the hub pages', !shopSidebar.includes('href="/get-started"'));
-  expect('a product guide page does not list every operation', !shopSidebar.includes('List orders'));
-  const apiSidebar = sidebarOf(api);
-  expect('the API page opens its entry with the overview and tags', apiSidebar.includes('>API reference<') && apiSidebar.includes('>Overview<') && apiSidebar.includes('>Orders<'), apiSidebar.slice(-1500));
-  expect('the API page keeps its product in the switcher', switcherPanel(api, 'header').includes('clearify-product-switcher-name">Example Shop<'));
-  const homeSidebar = sidebarOf(home);
-  expect('the hub home sidebar shows the hub pages, not a product', homeSidebar.includes('href="/get-started"') && !homeSidebar.includes('href="/shop/api"'));
-  const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
-  expect('module: links resolve to the product pages, anchors kept', started.includes('href="/shop/quickstart"') && started.includes('href="/shop#orders"'), started.match(/<a href="[^"]*">(the shop quickstart|its orders)/g)?.join(' '));
-  const builtCheck = spawnSync(process.execPath, [cli, 'check', '--built'], { cwd: ok.root, encoding: 'utf-8' });
-  expect('clearify check --built passes on the hub build, anchors included', builtCheck.status === 0 && /none broken/.test(builtCheck.stdout), builtCheck.stdout + builtCheck.stderr);
-  const overviewHtml = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
-  expect(
-    'an overview page renders the template with resolved links, before its Markdown',
-    /<h1>Example Shop<\/h1><p class="clearify-overview-summary">Orders and carts for an online shop\.<\/p>/.test(overviewHtml) &&
-      overviewHtml.includes('Developers who add a shop to their site.') &&
-      /class="clearify-overview-action clearify-overview-action--primary" href="\/shop\/quickstart"|href="\/shop\/quickstart"[^>]*class="clearify-overview-action clearify-overview-action--primary"/.test(overviewHtml) &&
-      overviewHtml.includes('href="/shop/api"') &&
-      overviewHtml.includes('href="/shop#orders"') &&
-      overviewHtml.includes('href="/shop#paging"') &&
-      overviewHtml.includes('<h2 id="features">Features</h2>') &&
-      overviewHtml.includes('<h2 id="get-access">Get access</h2>') &&
-      overviewHtml.indexOf('id="get-access"') < overviewHtml.indexOf('id="orders"'),
-    overviewHtml.match(/<div class="clearify-overview">[\s\S]{0,1500}/)?.[0],
-  );
-  expect('an overview page has one h1', (overviewHtml.match(/<h1[ >]/g) ?? []).length === 1);
-  const reference = readFileSync(join(out, 'reference', 'index.html'), 'utf-8');
-  expect('an empty HTML anchor in a Markdown table is kept', reference.includes('<a id="property-actions"></a>') && reference.includes('href="#property-actions"'), reference.match(/<td>.{0,120}/)?.[0]);
-  const hubHome = readFileSync(join(out, 'index.html'), 'utf-8');
-  expect('a project group heading has the id a Markdown heading would', hubHome.includes('id="libraries-and-tools"'));
-  expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
-  expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
-  expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
-  expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
-
-  // Search: the index is split per product and loaded only when search opens.
-  const assets = readdirSync(join(out, 'assets')).filter((f) => f.endsWith('.js'));
-  // A shard is a list of records: its text sits beside a "kind" of section.
-  const holding = (text) => assets.filter((f) => {
-    const js = readFileSync(join(out, 'assets', f), 'utf-8');
-    return js.includes(text) && /kind\\?"?:\\?"section/.test(js);
-  });
-  const entry = hubHome.match(/<script type="module" crossorigin src="\/assets\/([^"]+\.js)"/)?.[1];
-  const shopShards = holding('Lists come in pages.');
-  const hubShards = holding('Again. Then read the shop quickstart');
-  expect(
-    'each product has its own search shard, and the page script has none',
-    !!entry && shopShards.length === 1 && hubShards.length === 1 && shopShards[0] !== hubShards[0] && !shopShards.includes(entry) && !hubShards.includes(entry),
-    JSON.stringify({ entry, shopShards, hubShards }),
-  );
-  const server = createServer((req, res) => {
-    const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\.\.+/g, '');
-    let file = join(out, clean);
-    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-    if (!existsSync(file)) { res.statusCode = 404; res.end(); return; }
-    res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream');
-    res.end(readFileSync(file));
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const origin = `http://127.0.0.1:${server.address().port}`;
-  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
-  try {
-    const page = await browser.newPage();
-    // A short window, so every target below starts out of view.
-    await page.setViewport({ width: 1024, height: 520 });
-    /** Where an element sits: in view and not under the sticky header. */
-    const placed = (id) =>
-      page.waitForFunction(
-        (id) => {
-          const el = document.getElementById(id);
-          const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0;
-          if (!el) return false;
-          const top = el.getBoundingClientRect().top;
-          return top >= header - 1 && top < innerHeight - 40 && scrollY > 0 ? { placed: true, top, header, scrollY } : false;
-        },
-        { timeout: 5000 },
-        id,
-      ).then((h) => h.jsonValue(), () => page.evaluate((id) => ({ placed: false, missing: !document.getElementById(id), top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom, scrollY, innerHeight }), id));
-    const requested = [];
-    page.on('request', (r) => requested.push(new URL(r.url()).pathname.replace('/assets/', '')));
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${origin}/shop/quickstart/`, { waitUntil: 'networkidle0' });
-    expect('no search shard is fetched before search opens', !requested.some((f) => shopShards.includes(f) || hubShards.includes(f)), JSON.stringify(requested));
-
-    // The first fetch of the shop's part fails (offline): the dialog says so,
-    // and "Try again" loads it.
-    await page.setRequestInterception(true);
-    let failOnce = true;
-    page.on('request', (r) => {
-      const name = new URL(r.url()).pathname.replace('/assets/', '');
-      if (failOnce && shopShards.includes(name)) { failOnce = false; r.abort(); } else r.continue();
-    });
-    const options = () => page.$$eval('[role="option"]', (els) => els.map((e) => e.textContent));
-    // Keys go to the search field once it has focus.
-    const typeInSearch = async (text) => {
-      await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', { timeout: 5000 });
-      await page.keyboard.type(text);
+  if (runSite) {
+    expect('tab home is pre-rendered at /shop', existsSync(join(out, 'shop', 'index.html')));
+    expect('tab page is pre-rendered at /shop/quickstart', existsSync(join(out, 'shop', 'quickstart', 'index.html')));
+    const quick = existsSync(join(out, 'shop', 'quickstart', 'index.html')) ? readFileSync(join(out, 'shop', 'quickstart', 'index.html'), 'utf-8') : '';
+    const shot = quick.match(/<img src="(\/assets\/create-[\w-]+\.svg)" alt="Create a project"\/>/)?.[1];
+    expect('an image beside the Markdown is copied and its src rewritten', !!shot && readFileSync(join(out, shot), 'utf-8').includes('create-shot'), quick.match(/<img[^>]*>/g)?.join(' '));
+    const sheet = quick.match(/<a href="(\/assets\/sheet-[\w-]+\.txt)">a sheet<\/a>/)?.[1];
+    expect('a linked file beside the Markdown is copied', !!sheet && existsSync(join(out, sheet)), quick.match(/<a href="[^"]*">a sheet/)?.[0]);
+    expect('a relative page link becomes the route under the tab prefix', quick.includes('href="/shop#orders"'), quick.match(/<a href="[^"]*">the overview/)?.[0]);
+    const brokenInHub = await brokenLinksOf(out);
+    expect('every internal link of the hub build names a built page or file', brokenInHub.length === 0, JSON.stringify(brokenInHub.slice(0, 5)));
+    const api = existsSync(join(out, 'shop', 'api', 'index.html')) ? readFileSync(join(out, 'shop', 'api', 'index.html'), 'utf-8') : '';
+    expect('a recursive schema renders as a reference to itself', api.includes('Recursive: the same OrderFilter as above.'));
+    expect('per-project API reference is pre-rendered at /shop/api with its operations', api.includes('List orders'));
+    expect('the version badge prefixes a numeric version once', api.includes('>v1.0.0<') && !api.includes('>vv'));
+    expect('operation descriptions render as Markdown', api.includes('<code>cursor</code>') && api.includes('<a href="/shop#paging">paging</a>') && api.includes('<li>newest first</li>'));
+    expect('raw HTML in a description is dropped', !api.includes('<script>alert(1)'));
+    const specCopy = existsSync(join(out, 'shop', 'api', 'openapi.json')) ? readFileSync(join(out, 'shop', 'api', 'openapi.json'), 'utf-8') : '';
+    expect('the spec file is published at <basePath>/openapi.json as written', specCopy === readFileSync(join(repo, 'docs', 'public', 'openapi.json'), 'utf-8'));
+    // Weight: a large reference repeats its rows thousands of times, so the
+    // rows carry classes, not inline styles, and no part repeats a <style> tag.
+    {
+      // Each card runs to the next one; the last ends where the page footer starts.
+      const cards = api.split('class="clearify-operation-card"').slice(1).map((c) => c.split('<footer')[0]);
+      const styled = cards.reduce((n, c) => n + (c.match(/ style="/g) ?? []).length, 0);
+      const styleTags = (api.match(/<style[\s>]/g) ?? []).length;
+      const links = (api.match(/class="clearify-nav-link"/g) ?? []).length;
+      expect('operation cards carry no inline styles, and <style> tags do not grow with the sidebar', cards.length === 7 && styled === 0 && links > 7 && styleTags <= 6, JSON.stringify({ cards: cards.length, styled, styleTags, links }));
+    }
+    expect('the reference links the spec for download', api.includes('href="/shop/api/openapi.json" download=""') && api.includes('Download OpenAPI spec'));
+    const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
+    expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
+    const llms = existsSync(join(out, 'llms.txt')) ? readFileSync(join(out, 'llms.txt'), 'utf-8') : '';
+    expect('llms.txt lists the tab pages', llms.includes('/shop/quickstart'));
+    const home = readFileSync(join(out, 'index.html'), 'utf-8');
+    expect('the home title is the site name, not repeated', home.includes('<title>Example Hub</title>'), home.match(/<title>[^<]*<\/title>/)?.[0]);
+    const themeStyle = home.match(/<style data-clearify-theme>([^<]*)<\/style>/)?.[1] ?? '';
+    expect('theme.primaryColor is applied to the accents', themeStyle.includes('--clearify-primary: #52ffa5;'), themeStyle);
+    const ink = themeStyle.match(/--clearify-on-primary: (#[0-9a-f]{6})/)?.[1];
+    expect('text on a mint fill is a dark ink', !!ink && ink !== '#ffffff', ink);
+    const logoSrc = home.match(/<img src="(\/_clearify\/logo-[0-9a-f]{8}\.svg)"/)?.[1];
+    expect('the logo is referenced at its shipped path', !!logoSrc, home.match(/<img[^>]*>/)?.[0]);
+    expect('the logo file is in the output', !!logoSrc && readFileSync(join(out, logoSrc), 'utf-8').includes('example-mark'));
+    // Site chrome: favicon from the logo, no theme toggle in a fixed mode, SVG project icons, 404.html.
+    const favicon = home.match(/<link rel="icon"[^>]*>/g) ?? [];
+    expect('React resource hints sit in the head, not inside the page root', !/<div id="root"[^>]*><link/.test(home) && home.includes(`<link rel="preload" as="image" href="${logoSrc}"/>`));
+    expect('the favicon defaults to the logo', favicon.length === 1 && favicon[0] === `<link rel="icon" type="image/svg+xml" href="${logoSrc}" />`, favicon.join(' '));
+    expect('a dark-only site paints dark before any script', home.includes('<html lang="en" class="dark" style="color-scheme: dark">'));
+    expect('the logo has a fixed height, so a viewBox-only SVG cannot stretch', /<img src="\/_clearify\/logo-[0-9a-f]{8}\.svg" alt="Example Hub" style="height:28px;width:auto;max-width:160px/.test(home), home.match(/<img[^>]*>/)?.[0]);
+    expect('a dark-only site shows no theme toggle', !home.includes('Switch to light mode') && !home.includes('Switch to dark mode'));
+    const iconSrc = home.match(/mask-image:\s*url\(&quot;(\/_clearify\/icon-[0-9a-f]{8}\.svg)&quot;\)/)?.[1];
+    expect('an SVG project icon is drawn as a mask at its shipped path', !!iconSrc, home.match(/data-clearify-icon[^>]*>/)?.[0]);
+    expect('the project icon file is in the output', !!iconSrc && readFileSync(join(out, iconSrc), 'utf-8').includes('ledger-icon'));
+    const notFound = existsSync(join(out, '404.html')) ? readFileSync(join(out, '404.html'), 'utf-8') : '';
+    expect('the build writes 404.html with the site chrome', notFound.includes('This page could not be found.') && notFound.includes('Search the docs') && notFound.includes('clearify-header'));
+    expect('404.html is titled, kept out of search engines and has no canonical address', notFound.includes('<title>Page not found | Example Hub</title>') && notFound.includes('<meta name="robots" content="noindex" />') && !notFound.includes('rel="canonical"') && !notFound.includes('og:url'));
+    const grid = home.slice(home.indexOf('</aside>'));
+    expect('project groups follow hub.groups', grid.indexOf('>Apps<') > -1 && grid.indexOf('>Apps<') < grid.indexOf('>Libraries and tools<'));
+    // Product switcher: a closed disclosure in the header and in the sidebar,
+    // its links in the pre-rendered page; only built tabs are products.
+    const switcherPanel = (html, variant) => {
+      const at = html.indexOf(`clearify-product-switcher--${variant}`);
+      return at === -1 ? '' : html.slice(at, html.indexOf('</nav>', at));
     };
-    const pressed = () => page.$$eval('.clearify-search-scope[aria-pressed="true"]', (els) => els.map((e) => e.textContent));
-    await page.keyboard.press('/');
-    await page.waitForSelector('[role="dialog"] input[role="combobox"]');
-    await page.waitForSelector('.clearify-search-scope[aria-pressed="true"]', { timeout: 5000 });
-    const scopes = await page.$$eval('.clearify-search-scope', (els) => els.map((e) => e.textContent));
-    expect('the product facet lists every product and starts in the one being read', JSON.stringify(scopes) === JSON.stringify(['All products', 'Example Hub', 'Example Shop']) && JSON.stringify(await pressed()) === '["Example Shop"]', JSON.stringify({ scopes, pressed: await pressed() }));
-    await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('could not load'), { timeout: 5000 }).catch(() => {});
-    const failedNote = await page.$eval('.clearify-search-note', (e) => e.textContent).catch(() => '');
-    expect('a part that fails to load says so and offers to try again', failedNote.includes('Search could not load.') && failedNote.includes('Try again'), failedNote);
-    await page.click('.clearify-search-note button');
-    await page.waitForFunction(() => !document.querySelector('.clearify-search-note'), { timeout: 5000 }).catch(() => {});
-    expect('trying again loads the part', (await page.$('.clearify-search-note')) === null);
-    await typeInSearch('pagi');
-    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
-    const paging = await options();
-    expect('a word prefix finds a section of a page', (paging[0] ?? '').startsWith('Paging'), JSON.stringify(paging));
-    expect('only the shop shard is fetched while searching the shop', requested.some((f) => shopShards.includes(f)) && !requested.some((f) => hubShards.includes(f)));
+    const homeSwitcher = switcherPanel(home, 'header');
+    expect('the header has a closed product switcher', homeSwitcher.includes('aria-expanded="false"') && /<nav id="[^"]+" aria-label="Products" hidden=""/.test(homeSwitcher), homeSwitcher.slice(0, 400));
+    expect('the switcher links each built tab under its group, not a card', homeSwitcher.includes('>Libraries and tools<') && homeSwitcher.includes('href="/shop"') && !homeSwitcher.includes('Ledger'));
+    expect('the sidebar carries the same switcher for narrow screens', switcherPanel(home, 'sidebar').includes('href="/shop"'));
+    expect('on the hub home only the hub itself is current', (homeSwitcher.match(/aria-current=/g) ?? []).length === 1 && /aria-current="page" href="\/"/.test(homeSwitcher));
+    const shopHome = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
+    const shopSwitcher = switcherPanel(shopHome, 'header');
+    expect('on a product page the switcher names and marks it', shopSwitcher.includes('clearify-product-switcher-name">Example Shop<') && /aria-current="page" href="\/shop"/.test(shopSwitcher), shopSwitcher.slice(0, 600));
+    const sidebarOf = (html) => html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
+    const shopSidebar = sidebarOf(shopHome);
+    expect('a product sidebar ends in an API reference link, not an API pill', shopSidebar.includes('href="/shop/api"') && shopSidebar.includes('>API reference<') && !shopSidebar.includes('>Example Shop API<'), shopSidebar.slice(-1200));
+    expect('a product sidebar leaves out the hub pages', !shopSidebar.includes('href="/get-started"'));
+    expect('a product guide page does not list every operation', !shopSidebar.includes('List orders'));
+    const apiSidebar = sidebarOf(api);
+    expect('the API page opens its entry with the overview and tags', apiSidebar.includes('>API reference<') && apiSidebar.includes('>Overview<') && apiSidebar.includes('>Orders<'), apiSidebar.slice(-1500));
+    expect('the API page keeps its product in the switcher', switcherPanel(api, 'header').includes('clearify-product-switcher-name">Example Shop<'));
+    const homeSidebar = sidebarOf(home);
+    expect('the hub home sidebar shows the hub pages, not a product', homeSidebar.includes('href="/get-started"') && !homeSidebar.includes('href="/shop/api"'));
+    const started = readFileSync(join(out, 'get-started', 'index.html'), 'utf-8');
+    expect('module: links resolve to the product pages, anchors kept', started.includes('href="/shop/quickstart"') && started.includes('href="/shop#orders"'), started.match(/<a href="[^"]*">(the shop quickstart|its orders)/g)?.join(' '));
+    const builtCheck = spawnSync(process.execPath, [cli, 'check', '--built'], { cwd: ok.root, encoding: 'utf-8' });
+    expect('clearify check --built passes on the hub build, anchors included', builtCheck.status === 0 && /none broken/.test(builtCheck.stdout), builtCheck.stdout + builtCheck.stderr);
+    const overviewHtml = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
+    expect(
+      'an overview page renders the template with resolved links, before its Markdown',
+      /<h1>Example Shop<\/h1><p class="clearify-overview-summary">Orders and carts for an online shop\.<\/p>/.test(overviewHtml) &&
+        overviewHtml.includes('Developers who add a shop to their site.') &&
+        /class="clearify-overview-action clearify-overview-action--primary" href="\/shop\/quickstart"|href="\/shop\/quickstart"[^>]*class="clearify-overview-action clearify-overview-action--primary"/.test(overviewHtml) &&
+        overviewHtml.includes('href="/shop/api"') &&
+        overviewHtml.includes('href="/shop#orders"') &&
+        overviewHtml.includes('href="/shop#paging"') &&
+        overviewHtml.includes('<h2 id="features">Features</h2>') &&
+        overviewHtml.includes('<h2 id="get-access">Get access</h2>') &&
+        overviewHtml.indexOf('id="get-access"') < overviewHtml.indexOf('id="orders"'),
+      overviewHtml.match(/<div class="clearify-overview">[\s\S]{0,1500}/)?.[0],
+    );
+    expect('an overview page has one h1', (overviewHtml.match(/<h1[ >]/g) ?? []).length === 1);
+    const reference = readFileSync(join(out, 'reference', 'index.html'), 'utf-8');
+    expect('an empty HTML anchor in a Markdown table is kept', reference.includes('<a id="property-actions"></a>') && reference.includes('href="#property-actions"'), reference.match(/<td>.{0,120}/)?.[0]);
+    const hubHome = readFileSync(join(out, 'index.html'), 'utf-8');
+    expect('a project group heading has the id a Markdown heading would', hubHome.includes('id="libraries-and-tools"'));
+    expect('the page title joins page and site', started.includes('<title>Get started | Example Hub</title>'));
+    expect('a Markdown table scrolls inside its own frame', started.includes('<div class="clearify-table-wrap" tabindex="0" role="region" aria-label="Table: Option, Meaning"><table>'));
+    expect('headings have ids in the pre-rendered HTML, repeated ones numbered', started.includes('id="install-pnpm"') && started.includes('id="install-pnpm-1"'));
+    expect('the breadcrumb uses the page title', />Get started</.test(started.replace(/<title>[^<]*<\/title>/, '')) && !started.includes('>Get Started<'));
 
-    for (let i = 0; i < 'pagi'.length; i++) await page.keyboard.press('Backspace');
-    await typeInSearch('pnpm');
-    await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('No results'), { timeout: 5000 });
-    { const note = await page.$eval('.clearify-search-note', (e) => e.textContent); expect('no results says so, in the product searched', note.includes('No results for "pnpm" in Example Shop.'), note); }
-    await page.click('.clearify-search-note button');
-    await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
-    const pnpm = await options();
-    expect('searching all products finds the hub\'s own page', (pnpm[0] ?? '').startsWith('Install pnpm') && JSON.stringify(await pressed()) === '["All products"]', JSON.stringify(pnpm));
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => location.pathname.startsWith('/get-started'), { timeout: 5000 });
-    expect('choosing a section opens its page at the anchor', (await page.evaluate(() => location.pathname + location.hash)) === '/get-started#install-pnpm' && (await page.$('[role="dialog"]')) === null);
-    { const at = await placed('install-pnpm'); expect('the section is scrolled into view below the header', at.placed === true, JSON.stringify(at) + ' ids ' + JSON.stringify(await page.$$eval('h2', (hs) => hs.map((h) => h.id)))); }
+    // Search: the index is split per product and loaded only when search opens.
+    const assets = readdirSync(join(out, 'assets')).filter((f) => f.endsWith('.js'));
+    // A shard is a list of records: its text sits beside a "kind" of section.
+    const holding = (text) => assets.filter((f) => {
+      const js = readFileSync(join(out, 'assets', f), 'utf-8');
+      return js.includes(text) && /kind\\?"?:\\?"section/.test(js);
+    });
+    const entry = hubHome.match(/<script type="module" crossorigin src="\/assets\/([^"]+\.js)"/)?.[1];
+    const shopShards = holding('Lists come in pages.');
+    const hubShards = holding('Again. Then read the shop quickstart');
+    expect(
+      'each product has its own search shard, and the page script has none',
+      !!entry && shopShards.length === 1 && hubShards.length === 1 && shopShards[0] !== hubShards[0] && !shopShards.includes(entry) && !hubShards.includes(entry),
+      JSON.stringify({ entry, shopShards, hubShards }),
+    );
+    const server = createServer((req, res) => {
+      const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\.\.+/g, '');
+      let file = join(out, clean);
+      if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+      if (!existsSync(file)) { res.statusCode = 404; res.end(); return; }
+      res.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'application/octet-stream');
+      res.end(readFileSync(file));
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
+    try {
+      const page = await browser.newPage();
+      // A short window, so every target below starts out of view.
+      await page.setViewport({ width: 1024, height: 520 });
+      /** Where an element sits: in view and not under the sticky header. */
+      const placed = (id) =>
+        page.waitForFunction(
+          (id) => {
+            const el = document.getElementById(id);
+            const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0;
+            if (!el) return false;
+            const top = el.getBoundingClientRect().top;
+            return top >= header - 1 && top < innerHeight - 40 && scrollY > 0 ? { placed: true, top, header, scrollY } : false;
+          },
+          { timeout: 5000 },
+          id,
+        ).then((h) => h.jsonValue(), () => page.evaluate((id) => ({ placed: false, missing: !document.getElementById(id), top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom, scrollY, innerHeight }), id));
+      const requested = [];
+      page.on('request', (r) => requested.push(new URL(r.url()).pathname.replace('/assets/', '')));
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${origin}/shop/quickstart/`, { waitUntil: 'networkidle0' });
+      expect('no search shard is fetched before search opens', !requested.some((f) => shopShards.includes(f) || hubShards.includes(f)), JSON.stringify(requested));
 
-    await page.keyboard.down('Control');
-    await page.keyboard.press('k');
-    await page.keyboard.up('Control');
-    await page.waitForSelector('input[role="combobox"]');
-    await typeInSearch('list orders');
-    await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes('/orders')), { timeout: 5000 });
-    const ops = await options();
-    const at = ops.findIndex((o) => o.startsWith('GET/orders'));
-    expect('an API operation is found by its summary', at !== -1, JSON.stringify(ops));
-    for (let i = 0; i < at; i++) await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => location.pathname.startsWith('/shop/api'), { timeout: 5000 });
-    { const where = await page.evaluate(() => location.pathname + location.hash); const card = await page.waitForSelector('[id="tag/Orders/get/orders"]', { timeout: 5000 }).catch(() => null); expect('choosing an operation opens the reference at its card', where === '/shop/api#tag/Orders/get/orders' && card !== null, where + ' card ' + (card !== null)); }
-    { const at = await placed('tag/Orders/get/orders'); expect('the operation card is scrolled into view below the header', at.placed === true, JSON.stringify(at)); }
-    // The reference's sidebar links to an operation the same way.
-    await page.evaluate(() => scrollTo(0, 0));
-    await page.click('a[href="/shop/api#tag/Accounts/get/accounts/f"]');
-    { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', at.placed === true, JSON.stringify(at)); }
-    expect('search raised no page error', errors.length === 0, errors.join('; '));
-  } finally {
-    await browser.close();
-    server.close();
+      // The first fetch of the shop's part fails (offline): the dialog says so,
+      // and "Try again" loads it.
+      await page.setRequestInterception(true);
+      let failOnce = true;
+      page.on('request', (r) => {
+        const name = new URL(r.url()).pathname.replace('/assets/', '');
+        if (failOnce && shopShards.includes(name)) { failOnce = false; r.abort(); } else r.continue();
+      });
+      const options = () => page.$$eval('[role="option"]', (els) => els.map((e) => e.textContent));
+      // Keys go to the search field once it has focus.
+      const typeInSearch = async (text) => {
+        await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', { timeout: 5000 });
+        await page.keyboard.type(text);
+      };
+      const pressed = () => page.$$eval('.clearify-search-scope[aria-pressed="true"]', (els) => els.map((e) => e.textContent));
+      await page.keyboard.press('/');
+      await page.waitForSelector('[role="dialog"] input[role="combobox"]');
+      await page.waitForSelector('.clearify-search-scope[aria-pressed="true"]', { timeout: 5000 });
+      const scopes = await page.$$eval('.clearify-search-scope', (els) => els.map((e) => e.textContent));
+      expect('the product facet lists every product and starts in the one being read', JSON.stringify(scopes) === JSON.stringify(['All products', 'Example Hub', 'Example Shop']) && JSON.stringify(await pressed()) === '["Example Shop"]', JSON.stringify({ scopes, pressed: await pressed() }));
+      await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('could not load'), { timeout: 5000 }).catch(() => {});
+      const failedNote = await page.$eval('.clearify-search-note', (e) => e.textContent).catch(() => '');
+      expect('a part that fails to load says so and offers to try again', failedNote.includes('Search could not load.') && failedNote.includes('Try again'), failedNote);
+      await page.click('.clearify-search-note button');
+      await page.waitForFunction(() => !document.querySelector('.clearify-search-note'), { timeout: 5000 }).catch(() => {});
+      expect('trying again loads the part', (await page.$('.clearify-search-note')) === null);
+      await typeInSearch('pagi');
+      await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
+      const paging = await options();
+      expect('a word prefix finds a section of a page', (paging[0] ?? '').startsWith('Paging'), JSON.stringify(paging));
+      expect('only the shop shard is fetched while searching the shop', requested.some((f) => shopShards.includes(f)) && !requested.some((f) => hubShards.includes(f)));
+
+      for (let i = 0; i < 'pagi'.length; i++) await page.keyboard.press('Backspace');
+      await typeInSearch('pnpm');
+      await page.waitForFunction(() => document.querySelector('.clearify-search-note')?.textContent?.includes('No results'), { timeout: 5000 });
+      { const note = await page.$eval('.clearify-search-note', (e) => e.textContent); expect('no results says so, in the product searched', note.includes('No results for "pnpm" in Example Shop.'), note); }
+      await page.click('.clearify-search-note button');
+      await page.waitForFunction(() => document.querySelectorAll('[role="option"]').length > 0, { timeout: 5000 });
+      const pnpm = await options();
+      expect('searching all products finds the hub\'s own page', (pnpm[0] ?? '').startsWith('Install pnpm') && JSON.stringify(await pressed()) === '["All products"]', JSON.stringify(pnpm));
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => location.pathname.startsWith('/get-started'), { timeout: 5000 });
+      expect('choosing a section opens its page at the anchor', (await page.evaluate(() => location.pathname + location.hash)) === '/get-started#install-pnpm' && (await page.$('[role="dialog"]')) === null);
+      { const at = await placed('install-pnpm'); expect('the section is scrolled into view below the header', at.placed === true, JSON.stringify(at) + ' ids ' + JSON.stringify(await page.$$eval('h2', (hs) => hs.map((h) => h.id)))); }
+
+      await page.keyboard.down('Control');
+      await page.keyboard.press('k');
+      await page.keyboard.up('Control');
+      await page.waitForSelector('input[role="combobox"]');
+      await typeInSearch('list orders');
+      await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent.includes('/orders')), { timeout: 5000 });
+      const ops = await options();
+      const at = ops.findIndex((o) => o.startsWith('GET/orders'));
+      expect('an API operation is found by its summary', at !== -1, JSON.stringify(ops));
+      for (let i = 0; i < at; i++) await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => location.pathname.startsWith('/shop/api'), { timeout: 5000 });
+      { const where = await page.evaluate(() => location.pathname + location.hash); const card = await page.waitForSelector('[id="tag/Orders/get/orders"]', { timeout: 5000 }).catch(() => null); expect('choosing an operation opens the reference at its card', where === '/shop/api#tag/Orders/get/orders' && card !== null, where + ' card ' + (card !== null)); }
+      { const at = await placed('tag/Orders/get/orders'); expect('the operation card is scrolled into view below the header', at.placed === true, JSON.stringify(at)); }
+      // The reference's sidebar links to an operation the same way.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.click('a[href="/shop/api#tag/Accounts/get/accounts/f"]');
+      { const at = await placed('tag/Accounts/get/accounts/f'); expect('a sidebar operation link scrolls to its card', at.placed === true, JSON.stringify(at)); }
+
+      // An operation address opened directly (a shared link): the card stays
+      // below the header once the page has settled. Live, the browser's own
+      // smooth jump to the anchor (and the sidebar revealing its active link)
+      // kept scrolling after the card was placed and left it 292 px too far;
+      // the scroll below stands in for that late scroll.
+      const openAt = async (id) => {
+        const direct = await browser.newPage();
+        direct.on('pageerror', (e) => errors.push(e.message));
+        await direct.setViewport({ width: 1024, height: 520 });
+        await direct.goto(`${origin}/shop/api#${id}`, { waitUntil: 'domcontentloaded' });
+        await direct.waitForFunction((id) => { const el = document.getElementById(id); const header = document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0; return el && scrollY > 0 && Math.abs(el.getBoundingClientRect().top - header - 24) < 30 && document.activeElement === el; }, { timeout: 8000 }, id).catch(() => {});
+        return direct;
+      };
+      const cardTop = (p, id) => p.evaluate((id) => ({ top: document.getElementById(id)?.getBoundingClientRect().top, header: document.querySelector('.clearify-header')?.getBoundingClientRect().bottom ?? 0, scrollY }), id);
+      {
+        const id = 'tag/Accounts/get/accounts/a';
+        const direct = await openAt(id);
+        // Live, the late scroll came 130 ms and more after the card was placed.
+      await new Promise((r) => setTimeout(r, 300));
+      await direct.evaluate(() => scrollBy({ top: 292, behavior: 'instant' }));
+        await new Promise((r) => setTimeout(r, 1200));
+        const at = await cardTop(direct, id);
+        expect('an operation address opened directly keeps its card below the header after a late scroll', typeof at.top === 'number' && at.top >= at.header - 1 && at.top <= at.header + 40, JSON.stringify(at));
+        await direct.close();
+      }
+      {
+        const id = 'tag/Accounts/get/accounts/a';
+        const direct = await openAt(id);
+        await direct.mouse.move(600, 300);
+        await direct.mouse.wheel({ deltaY: 400 });
+        await new Promise((r) => setTimeout(r, 1200));
+        const at = await cardTop(direct, id);
+        expect("the reader's own scrolling is not pulled back to the anchor", typeof at.top === 'number' && at.top < at.header - 200, JSON.stringify(at));
+        await direct.close();
+      }
+
+      // On a phone nothing in an operation card is wider than the card: long
+      // values wrap, and code scrolls inside its own box.
+      for (const width of [390, 1024]) {
+        const narrow = await browser.newPage();
+        await narrow.setViewport({ width, height: 844 });
+        await narrow.goto(`${origin}/shop/api/`, { waitUntil: 'networkidle0' });
+        const fit = await narrow.evaluate(() => {
+          const wide = [];
+          for (const card of document.querySelectorAll('.clearify-operation-card')) {
+            const edge = card.getBoundingClientRect().right;
+            for (const el of card.querySelectorAll('*')) {
+              // Inside a box that scrolls on its own (code, the example tabs) is fine.
+            let scroller = el.parentElement;
+            while (scroller && scroller !== card && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+            if (scroller && scroller !== card) continue;
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.right > edge + 0.5) wide.push(`${card.id} ${el.tagName}.${el.getAttribute('class') ?? ''} +${Math.round(r.right - edge)}`);
+            }
+          }
+          const code = [...document.querySelectorAll('.clearify-oa-code')];
+          return { cards: document.querySelectorAll('.clearify-operation-card').length, wide: wide.slice(0, 5), page: document.documentElement.scrollWidth, scrolls: code.filter((p) => p.scrollWidth > p.clientWidth && getComputedStyle(p).overflowX === 'auto').length };
+        });
+        expect(`at ${width} px no operation card content is wider than its card`, fit.cards > 0 && fit.wide.length === 0 && fit.page <= width, JSON.stringify(fit));
+        if (width === 390) expect('at 390 px a long code example scrolls inside its own box', fit.scrolls > 0, JSON.stringify(fit));
+        await narrow.close();
+      }
+      expect('search raised no page error', errors.length === 0, errors.join('; '));
+    } finally {
+      await browser.close();
+      server.close();
+    }
+
   }
 
-  // The hub canary on this hub, committed to git (no baseline: no network).
-  const canary = join(dirname(cli), '..', 'scripts', 'hub-canary.mjs');
-  write(join(ok.root, '.gitignore'), 'docs-dist\nnode_modules\n');
-  const gitIn = (dir, ...args) =>
-    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir, stdio: 'pipe' });
-  gitIn(ok.root, 'init', '-q', '-b', 'main');
-  gitIn(ok.root, 'add', '-A');
-  gitIn(ok.root, 'commit', '-q', '-m', 'hub');
-  // An installed node_modules in the hub checkout: the canary must write nothing into it.
-  write(join(ok.root, 'node_modules', 'example-pkg', 'index.js'), '');
-  // The fixture's own build above filled node_modules/.cache; start clean.
-  rmSync(join(ok.root, 'node_modules', '.cache'), { recursive: true, force: true });
-  const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
-  expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
-  // --prebuild runs what the hub's CI runs before the build (a generated page).
-  const pagesOf = (out) => Number(out.match(/info {2}(\d+) pages;/)?.[1] ?? NaN);
-  const canaryPre = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "printf -- '---\\ntitle: Generated\\n---\\n# Generated\\n' > docs/generated.md"], { encoding: 'utf-8' });
-  expect('the canary runs --prebuild in its snapshot before the build', canaryPre.status === 0 && pagesOf(canaryPre.stdout) === pagesOf(canaryOk.stdout) + 1, `${canaryPre.stdout}\n${canaryPre.stderr}`.slice(-1500));
-  const canaryPreFail = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', 'echo generator broke; exit 3'], { encoding: 'utf-8' });
-  expect('a failing --prebuild fails the canary, with its output', canaryPreFail.status !== 0 && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('the prebuild command failed in the candidate snapshot') && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('generator broke'), `${canaryPreFail.stdout}\n${canaryPreFail.stderr}`.slice(-1500));
-  const canaryPreLoud = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "head -c 2000000 /dev/zero | tr '\\0' x"], { encoding: 'utf-8' });
-  expect('a --prebuild with more than 1 MiB of output runs to its end', canaryPreLoud.status === 0, `${canaryPreLoud.stdout}\n${canaryPreLoud.stderr}`.slice(-1500));
-  expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
-  // A baseline that builds one page more: the canary reports it as dropped.
-  const fakeBaseline = join(work, 'baseline-cli.mjs');
-  write(
-    fakeBaseline,
-    `import { spawnSync } from 'node:child_process';\nimport { mkdirSync, writeFileSync } from 'node:fs';\n` +
-      `const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\n` +
-      `mkdirSync('docs-dist/retired', { recursive: true });\nwriteFileSync('docs-dist/retired/index.html', '');\nprocess.exit(r.status ?? 1);\n`,
-  );
-  const dropped = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline], { encoding: 'utf-8' });
-  expect('the canary fails on a page the baseline builds and the candidate drops', dropped.status === 1 && dropped.stdout.includes('- /retired') && /hub canary: FAILED, \d+ pages, compared with .*: 0 added, 1 dropped/.test(dropped.stdout), dropped.stdout.slice(-1500));
-  const allowed = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline, '--allow-removed', 'the retired page moved'], { encoding: 'utf-8' });
-  expect('--allow-removed accepts dropped pages with a reason', allowed.status === 0 && allowed.stdout.includes('dropped pages accepted: the retired page moved'), allowed.stdout.slice(-1500));
-  const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
-  broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
-  write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);
-  gitIn(ok.root, 'commit', '-q', '-am', 'break the tab');
-  const canaryBroken = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
-  expect('the hub canary fails when the candidate cannot build the hub', canaryBroken.status === 1 && canaryBroken.stdout.includes('the candidate cannot build the hub'), canaryBroken.stdout.slice(-1500));
-  gitIn(ok.root, 'reset', '-q', '--hard', 'HEAD~1');
+  if (runCanary) {
+    // The hub canary on this hub, committed to git (no baseline: no network).
+    const canary = join(dirname(cli), '..', 'scripts', 'hub-canary.mjs');
+    write(join(ok.root, '.gitignore'), 'docs-dist\nnode_modules\n');
+    const gitIn = (dir, ...args) =>
+      execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: dir, stdio: 'pipe' });
+    gitIn(ok.root, 'init', '-q', '-b', 'main');
+    gitIn(ok.root, 'add', '-A');
+    gitIn(ok.root, 'commit', '-q', '-m', 'hub');
+    // An installed node_modules in the hub checkout: the canary must write nothing into it.
+    write(join(ok.root, 'node_modules', 'example-pkg', 'index.js'), '');
+    // The fixture's own build above filled node_modules/.cache; start clean.
+    rmSync(join(ok.root, 'node_modules', '.cache'), { recursive: true, force: true });
+    if (part !== 'baseline') {
+      const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+      expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
+      // --prebuild runs what the hub's CI runs before the build (a generated page).
+      const pagesOf = (out) => Number(out.match(/info {2}(\d+) pages;/)?.[1] ?? NaN);
+      const canaryPre = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "printf -- '---\\ntitle: Generated\\n---\\n# Generated\\n' > docs/generated.md"], { encoding: 'utf-8' });
+      expect('the canary runs --prebuild in its snapshot before the build', canaryPre.status === 0 && pagesOf(canaryPre.stdout) === pagesOf(canaryOk.stdout) + 1, `${canaryPre.stdout}\n${canaryPre.stderr}`.slice(-1500));
+      const canaryPreFail = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', 'echo generator broke; exit 3'], { encoding: 'utf-8' });
+      expect('a failing --prebuild fails the canary, with its output', canaryPreFail.status !== 0 && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('the prebuild command failed in the candidate snapshot') && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('generator broke'), `${canaryPreFail.stdout}\n${canaryPreFail.stderr}`.slice(-1500));
+      const canaryPreLoud = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "head -c 2000000 /dev/zero | tr '\\0' x"], { encoding: 'utf-8' });
+      expect('a --prebuild with more than 1 MiB of output runs to its end', canaryPreLoud.status === 0, `${canaryPreLoud.stdout}\n${canaryPreLoud.stderr}`.slice(-1500));
+      expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
+    }
 
-  const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
-  expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
-  // A page outside every section and hub tab must still be reported: the wider
-  // scan may not hide a stray page.
-  write(join(out, 'stray-page', 'index.html'), '<html><body>stray</body></html>');
-  write(join(out, 'shop-extra', 'index.html'), '<html><body>stray beside a tab</body></html>');
-  const stray = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
-  const strayOut = `${stray.stdout}\n${stray.stderr}`;
-  expect('check --public still fails on a page outside every section and hub tab', stray.status !== 0 && strayOut.includes('/stray-page'), strayOut.slice(-1200));
-  expect('a stray page whose path only starts like a tab path is reported too', strayOut.includes('/shop-extra'), strayOut.slice(-1200));
+    if (part !== 'canary') {
+      // A baseline that builds one page more: the canary reports it as dropped.
+      const fakeBaseline = join(work, 'baseline-cli.mjs');
+      write(
+        fakeBaseline,
+        `import { spawnSync } from 'node:child_process';\nimport { mkdirSync, writeFileSync } from 'node:fs';\n` +
+          `const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\n` +
+          `mkdirSync('docs-dist/retired', { recursive: true });\nwriteFileSync('docs-dist/retired/index.html', '');\nprocess.exit(r.status ?? 1);\n`,
+      );
+      const dropped = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline], { encoding: 'utf-8' });
+      expect('the canary fails on a page the baseline builds and the candidate drops', dropped.status === 1 && dropped.stdout.includes('- /retired') && /hub canary: FAILED, \d+ pages, compared with .*: 0 added, 1 dropped/.test(dropped.stdout), dropped.stdout.slice(-1500));
+      const allowed = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline, '--allow-removed', 'the retired page moved'], { encoding: 'utf-8' });
+      expect('--allow-removed accepts dropped pages with a reason', allowed.status === 0 && allowed.stdout.includes('dropped pages accepted: the retired page moved'), allowed.stdout.slice(-1500));
+      const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
+      broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
+      write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);
+      gitIn(ok.root, 'commit', '-q', '-am', 'break the tab');
+      const canaryBroken = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+      expect('the hub canary fails when the candidate cannot build the hub', canaryBroken.status === 1 && canaryBroken.stdout.includes('the candidate cannot build the hub'), canaryBroken.stdout.slice(-1500));
+      gitIn(ok.root, 'reset', '-q', '--hard', 'HEAD~1');
 
-  const missing = { ...shop, name: 'Missing Module', source: { ...shop.source, path: 'docs/nowhere' }, placement: { kind: 'tab', basePath: '/missing' }, openapi: undefined };
-  const fails = hub('missing', [shop, missing]);
-  expect('a tab with a missing docs path fails the build', fails.code !== 0 && /Hub tab "Missing Module"/.test(fails.out), `exit ${fails.code}`);
-  expect('the failed build names the fix', /required": false/.test(fails.out));
-  const failsCheck = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: fails.root, encoding: 'utf-8' });
-  expect('check --public on the same hub exits non-zero with the reason', failsCheck.status !== 0 && /Check failed: Hub tab "Missing Module"/.test(`${failsCheck.stdout}${failsCheck.stderr}`));
+      const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+      expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
+      // A page outside every section and hub tab must still be reported: the wider
+      // scan may not hide a stray page.
+      write(join(out, 'stray-page', 'index.html'), '<html><body>stray</body></html>');
+      write(join(out, 'shop-extra', 'index.html'), '<html><body>stray beside a tab</body></html>');
+      const stray = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+      const strayOut = `${stray.stdout}\n${stray.stderr}`;
+      expect('check --public still fails on a page outside every section and hub tab', stray.status !== 0 && strayOut.includes('/stray-page'), strayOut.slice(-1200));
+      expect('a stray page whose path only starts like a tab path is reported too', strayOut.includes('/shop-extra'), strayOut.slice(-1200));
 
-  const siteSpec = hub('site-spec', [shop], { openapi: { spec: './missing-openapi.json' } });
-  expect("a site's own openapi.spec that is missing fails the build", siteSpec.code !== 0 && /OpenAPI spec of openapi\.spec .* not found/.test(siteSpec.out), siteSpec.out.slice(-800));
+    }
+  }
 
-  const optional = hub('optional', [shop, { ...missing, required: false }]);
-  expect('the same tab with required: false is left out and the build passes', optional.code === 0 && /left out \(required: false\)/.test(optional.out), optional.out.slice(-800));
-  expect('the left-out tab has no pages', !existsSync(join(optional.root, 'docs-dist', 'missing')));
+  if (runSite) {
+    const missing = { ...shop, name: 'Missing Module', source: { ...shop.source, path: 'docs/nowhere' }, placement: { kind: 'tab', basePath: '/missing' }, openapi: undefined };
+    const fails = hub('missing', [shop, missing]);
+    expect('a tab with a missing docs path fails the build', fails.code !== 0 && /Hub tab "Missing Module"/.test(fails.out), `exit ${fails.code}`);
+    expect('the failed build names the fix', /required": false/.test(fails.out));
+    const failsCheck = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: fails.root, encoding: 'utf-8' });
+    expect('check --public on the same hub exits non-zero with the reason', failsCheck.status !== 0 && /Check failed: Hub tab "Missing Module"/.test(`${failsCheck.stdout}${failsCheck.stderr}`));
+
+    const siteSpec = hub('site-spec', [shop], { openapi: { spec: './missing-openapi.json' } });
+    expect("a site's own openapi.spec that is missing fails the build", siteSpec.code !== 0 && /OpenAPI spec of openapi\.spec .* not found/.test(siteSpec.out), siteSpec.out.slice(-800));
+
+    const optional = hub('optional', [shop, { ...missing, required: false }]);
+    expect('the same tab with required: false is left out and the build passes', optional.code === 0 && /left out \(required: false\)/.test(optional.out), optional.out.slice(-800));
+    expect('the left-out tab has no pages', !existsSync(join(optional.root, 'docs-dist', 'missing')));
+  }
 } finally {
   // KEEP_E2E=1 keeps the built hubs, to serve one for a browser check.
   if (!process.env.KEEP_E2E) rmSync(work, { recursive: true, force: true });
 }
 
 if (failed) process.exit(1);
-console.log('hub build e2e: all checks passed');
+console.log(`hub build e2e${part === 'all' ? '' : ` (${part})`}: all checks passed`);

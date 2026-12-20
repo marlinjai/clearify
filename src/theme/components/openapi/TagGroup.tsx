@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { OperationCard } from './OperationCard.js';
 import { operationAnchorId, tagAnchorId } from '../../../core/openapi-anchors.js';
 import { Description } from './Description.js';
+import { Chevron } from './SchemaViewer.js';
 
 interface TagGroupProps {
   tag: string;
@@ -27,72 +28,21 @@ export function TagGroup({ tag, description, operations, baseUrl }: TagGroupProp
   }, []);
 
   return (
-    <div
-      id={tagAnchorId(tag)}
-      style={{ marginBottom: '2rem' }}
-    >
+    <div id={tagAnchorId(tag)} className="clearify-oa-tag">
       {/* Tag header */}
-      <button
-        onClick={() => setExpanded(!expanded)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.625rem',
-          width: '100%',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          padding: '0.5rem 0',
-          textAlign: 'left',
-          fontFamily: 'var(--font-sans)',
-        }}
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{
-            flexShrink: 0,
-            transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-            transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-            color: 'var(--clearify-text-secondary)',
-          }}
-        >
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
-        <span style={{
-          fontSize: '1.25rem',
-          fontWeight: 700,
-          color: 'var(--clearify-text)',
-          letterSpacing: '-0.02em',
-        }}>
-          {tag}
-        </span>
-        <span style={{
-          fontSize: '0.75rem',
-          color: 'var(--clearify-text-tertiary)',
-          fontFamily: 'var(--font-mono)',
-        }}>
+      <button type="button" onClick={() => setExpanded(!expanded)} className="clearify-oa-tag-toggle" aria-expanded={expanded}>
+        <Chevron open={expanded} size={18} tag />
+        <span className="clearify-oa-tag-name">{tag}</span>
+        <span className="clearify-oa-tag-count">
           {operations.length} endpoint{operations.length !== 1 ? 's' : ''}
         </span>
       </button>
 
-      <Description of={description} style={{
-        fontSize: '0.875rem',
-        color: 'var(--clearify-text-secondary)',
-        marginBottom: '0.75rem',
-        paddingLeft: '2.125rem',
-        lineHeight: 1.6,
-      }} />
+      <Description of={description} className="clearify-oa-tag-desc" />
 
       {/* Operations */}
       {expanded && (
-        <div style={{ animation: 'clearify-fade-in 0.2s ease-out' }}>
+        <div className="clearify-oa-tag-ops">
           {operations.map(({ method, path, operation }) => (
             <OperationCard
               key={`${method}-${path}`}

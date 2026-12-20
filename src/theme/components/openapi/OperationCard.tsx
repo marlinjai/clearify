@@ -26,63 +26,18 @@ export function OperationCard({ method, path, operation, baseUrl, anchorId }: Op
   const bodySchema = requestBody?.content?.['application/json']?.schema;
 
   return (
-    <div
-      id={anchorId}
-      style={{
-        border: '1px solid var(--clearify-border)',
-        borderRadius: 'var(--clearify-radius)',
-        overflow: 'hidden',
-        marginBottom: '1rem',
-        transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
-      }}
-      className="clearify-operation-card"
-    >
-      {/* Two-column layout */}
-      <div className="clearify-operation-layout" style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: 0,
-      }}>
-        {/* Left column — documentation */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderRight: '1px solid var(--clearify-border)',
-        }}>
+    <div id={anchorId} className="clearify-operation-card">
+      {/* Two columns: documentation, then code examples */}
+      <div className="clearify-operation-layout">
+        <div className="clearify-oa-doc-col">
           {/* Method + Path header */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
+          <div className="clearify-oa-op-head">
             <MethodBadge method={method} />
-            <span style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              color: deprecated ? 'var(--clearify-text-tertiary)' : 'var(--clearify-text)',
-              textDecoration: deprecated ? 'line-through' : undefined,
-              letterSpacing: '-0.01em',
-            }}>
-              {path}
-            </span>
-            {deprecated && (
-              <span style={{
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                textTransform: 'uppercase' as const,
-                color: '#d97706',
-                background: 'rgba(217, 119, 6, 0.1)',
-                padding: '0.1rem 0.4rem',
-                borderRadius: '4px',
-              }}>
-                Deprecated
-              </span>
-            )}
+            <span className={deprecated ? 'clearify-oa-path clearify-oa-deprecated-text' : 'clearify-oa-path'}>{path}</span>
+            {deprecated && <span className="clearify-oa-deprecated">Deprecated</span>}
             {security && security.length > 0 && (
-              <span style={{
-                fontSize: '0.6875rem',
-                color: 'var(--clearify-text-tertiary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-              }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <span className="clearify-oa-auth">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
@@ -91,80 +46,29 @@ export function OperationCard({ method, path, operation, baseUrl, anchorId }: Op
             )}
           </div>
 
-          {/* Summary */}
-          <div style={{
-            fontSize: '0.9375rem',
-            fontWeight: 600,
-            color: 'var(--clearify-text)',
-            marginTop: '0.625rem',
-            letterSpacing: '-0.01em',
-          }}>
-            {summary}
-          </div>
+          <div className="clearify-oa-summary">{summary}</div>
 
-          {/* Description */}
-          {description && (
-            <Description of={operation} style={{
-              fontSize: '0.8125rem',
-              color: 'var(--clearify-text-secondary)',
-              marginTop: '0.375rem',
-              lineHeight: 1.6,
-            }} />
-          )}
+          {description && <Description of={operation} className="clearify-oa-op-desc" />}
 
-          {/* Parameters */}
           {parameters.length > 0 && <ParameterTable parameters={parameters} />}
 
-          {/* Request Body */}
           {bodySchema && (
-            <div style={{ marginTop: '0.75rem' }}>
-              <div style={{
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                textTransform: 'uppercase' as const,
-                letterSpacing: '0.05em',
-                color: 'var(--clearify-text-tertiary)',
-                marginBottom: '0.375rem',
-              }}>
+            <div className="clearify-oa-block">
+              <div className="clearify-oa-label">
                 Request Body
-                {requestBody?.required && (
-                  <span className="clearify-required-badge" style={{
-                    marginLeft: '0.5rem',
-                    color: '#d97706',
-                  }}>
-                    required
-                  </span>
-                )}
+                {requestBody?.required && <span className="clearify-required-badge clearify-required-badge--label">required</span>}
               </div>
-              <div style={{
-                border: '1px solid var(--clearify-border)',
-                borderRadius: 'var(--clearify-radius)',
-                padding: '0.625rem 0.875rem',
-              }}>
+              <div className="clearify-oa-body-box">
                 <SchemaViewer schema={bodySchema} />
               </div>
             </div>
           )}
 
-          {/* Responses */}
           <ResponseList responses={responses} />
         </div>
 
-        {/* Right column — code examples */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          background: 'var(--clearify-bg-secondary)',
-        }}>
-          <div style={{
-            fontSize: '0.6875rem',
-            fontWeight: 600,
-            textTransform: 'uppercase' as const,
-            letterSpacing: '0.05em',
-            color: 'var(--clearify-text-tertiary)',
-            marginBottom: '0.625rem',
-          }}>
-            Examples
-          </div>
+        <div className="clearify-oa-code-col">
+          <div className="clearify-oa-label clearify-oa-label--examples">Examples</div>
           <CodeExamples
             method={method}
             path={path}
@@ -175,23 +79,6 @@ export function OperationCard({ method, path, operation, baseUrl, anchorId }: Op
           />
         </div>
       </div>
-
-      <style>{`
-        .clearify-operation-card:hover {
-          border-color: var(--clearify-border-strong) !important;
-          box-shadow: var(--clearify-shadow-sm);
-        }
-        @media (max-width: 900px) {
-          .clearify-operation-layout {
-            grid-template-columns: 1fr !important;
-          }
-          .clearify-operation-layout > div:first-child {
-            border-right: none !important;
-            border-bottom: 1px solid var(--clearify-border) !important;
-          }
-        }
-        .dark .clearify-required-badge { color: #fbbf24 !important; }
-      `}</style>
     </div>
   );
 }
