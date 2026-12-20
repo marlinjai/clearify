@@ -14,6 +14,9 @@ jobs:
         with:
           max-age: 30
 
+  # `pnpm verify` runs all of this in one go locally. In CI it is cut into
+  # three parallel jobs so a pull request reports back within ten minutes:
+  # the hub end-to-end run alone took over seven.
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -26,5 +29,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # pnpm does not run puppeteer's download script; the Mermaid render test needs a real Chrome
       - run: pnpm exec puppeteer browsers install chrome
-      # typecheck, unit tests, build, then the check --public end-to-end run
-      - run: pnpm verify
+      # typecheck, unit tests, release notes, build, then the check --public end-to-end run
+      - run: pnpm typecheck && pnpm test && pnpm check:release-notes && pnpm build && node scripts/check-public-e2e.mjs
+
+  hub-e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [site, canary]
+    name: hub-e2e (${{ matrix.part }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec puppeteer browsers install chrome
+      - run: pnpm build
+      - run: node scripts/hub-build-e2e.mjs
+        env:
+          HUB_E2E_PART: ${{ matrix.part }}
