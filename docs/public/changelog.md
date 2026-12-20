@@ -20,6 +20,8 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 
 - **Fixed: lists showed no bullets or numbers.** Markdown lists were indented but had no markers at any width; bullets, numbers and nested levels are back, and task lists show only their checkboxes.
 - **Fixed: a page with a project card or a Mermaid diagram rebuilt itself after loading.** A linked `ProjectCard` (as on a hub home) with a repository link nested one link in another, and a diagram rendered differently on the server and in the browser; the browser threw the pre-rendered page away. The whole card stays clickable, and a diagram shows its source until it is drawn.
+- **Faster hub builds from large repositories.** A hub tab pulled from git now clones without file contents and fetches only its docs folder's files. A large repository's clone could exceed the 60 second limit on a slow connection and fail the build.
+
 
 Upgrading: nothing to change. If your pages have `Tabs` whose labels should not be shared across pages, add `sync={false}` to them.
 
