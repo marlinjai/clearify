@@ -340,6 +340,32 @@ a:hover {
   border-radius: var(--clearify-radius);
 }
 
+/* A table wider than its column scrolls in this box. Shadows at the edges
+   show that there is more: each "cover" moves with the content (local) and
+   hides its shadow once that edge is reached. */
+.clearify-prose .clearify-table-wrap {
+  background:
+    linear-gradient(to right, var(--clearify-bg) 40%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--clearify-bg) 40%, transparent) right center / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--clearify-text) 40%, transparent), transparent) left center / 1rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--clearify-text) 40%, transparent), transparent) right center / 1rem 100% no-repeat scroll;
+  background-color: var(--clearify-bg);
+}
+
+/* On a phone a column is never squeezed to a word per line: each takes the
+   width its content needs, prose wrapping at about 18rem, and the table
+   scrolls instead. */
+@media (max-width: 640px) {
+  .clearify-prose .clearify-table-wrap > table {
+    width: max-content;
+    min-width: 100%;
+  }
+  .clearify-prose .clearify-table-wrap :is(th, td) {
+    min-width: 6rem;
+    max-width: 18rem;
+  }
+}
+
 .clearify-prose .clearify-table-wrap:focus-visible {
   outline: 2px solid var(--clearify-primary);
   outline-offset: 2px;

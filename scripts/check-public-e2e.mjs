@@ -50,6 +50,14 @@ try {
       '- A link [https://shop.example.org/a/very/long/address/without/any/break/opportunity](https://shop.example.org/)\n\n' +
       '| Name | Value |\n|---|---|\n| `averyveryveryverylongidentifierwithoutanybreakopportunityinatable` | `another_long_unbreakable_value_in_a_table_cell` |\n',
   );
+  // A table of prose with a long address, as a product overview has.
+  writeFileSync(
+    join(root, 'docs', 'public', 'parts.md'),
+    '---\ntitle: Parts\n---\n# Parts\n\n| Part | For | Where |\n| --- | --- | --- |\n' +
+      '| **The dashboard** | People who write and send mail | [app.example.com](https://app.example.com) |\n' +
+      '| **The API** | Developers whose backend sends mail or keeps contacts in sync | `https://api.example.com/v1`, with `@example/sdk` |\n' +
+      '| **The packages** | Developers who want the editor inside their own app | `@example/editor` on npm |\n',
+  );
   writeFileSync(join(root, 'docs', 'internal', 'notes.md'), '---\ntitle: Notes\nsummary: Invented internal notes.\n---\n# Notes\n\nQuuxcorp is the pilot.\n');
   writeFileSync(
     join(root, 'clearify.config.mjs'),
@@ -151,6 +159,31 @@ try {
     });
     expect('a page of long words fits a 390 pixel screen', m.page <= 390 && m.h1 === 'createExampleShopSessionMiddlewareWithRetries', JSON.stringify(m));
     expect('a wide table still scrolls in its own frame', m.tableScrolls === true, JSON.stringify(m));
+    // A table of prose at 390: no column is squeezed to a word per line, the
+    // table scrolls in its frame, and an edge shadow shows that it does.
+    const tableAt = async (width) => {
+      await page.setViewport({ width, height: 844 });
+      await page.goto(`http://127.0.0.1:${server.address().port}/parts/`, { waitUntil: 'networkidle0' });
+      return page.evaluate(() => {
+        const wrap = document.querySelector('.clearify-table-wrap');
+        const cells = [...wrap.querySelectorAll('th, td')].map((c) => c.getBoundingClientRect().width);
+        return {
+          page: document.documentElement.scrollWidth,
+          scrolls: wrap.scrollWidth > wrap.clientWidth,
+          narrowest: Math.round(Math.min(...cells)),
+          // The "For" column: prose, which must not wrap a word per line.
+          prose: Math.round(wrap.querySelector('tbody td:nth-child(2)').getBoundingClientRect().width),
+          shadows: (getComputedStyle(wrap).backgroundImage.match(/gradient/g) || []).length,
+        };
+      });
+    };
+    const phone = await tableAt(390);
+    expect('a prose table at 390: columns keep a readable width and the frame scrolls', phone.page <= 390 && phone.scrolls && phone.narrowest >= 90 && phone.prose >= 200, JSON.stringify(phone));
+    expect('a scrolling table shows edge shadows', phone.shadows === 4, JSON.stringify(phone));
+    const desk = await tableAt(1440);
+    expect('the same table fits at 1440 without scrolling', !desk.scrolls, JSON.stringify(desk));
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(`http://127.0.0.1:${server.address().port}/long-words/`, { waitUntil: 'networkidle0' });
     // Search on a site without products: one index, no product buttons.
     await page.keyboard.press('/');
     await page.waitForSelector('input[role="combobox"]');
