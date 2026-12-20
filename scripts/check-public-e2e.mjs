@@ -279,6 +279,29 @@ try {
   rmSync(root, { recursive: true, force: true });
 }
 
+// Links into the site's own API reference are not files, but they are not
+// broken; an address that only starts like the reference's still is.
+{
+  const api = mkdtempSync(join(tmpdir(), 'clearify-api-links-e2e-'));
+  try {
+    mkdirSync(join(api, 'docs', 'public'), { recursive: true });
+    writeFileSync(join(api, 'package.json'), '{"name":"example-shop","private":true}\n');
+    writeFileSync(join(api, 'docs', 'public', 'openapi.json'), '{"openapi":"3.0.0","info":{"title":"Example Shop","version":"1"},"paths":{}}\n');
+    writeFileSync(join(api, 'clearify.config.mjs'), "export default { name: 'Example Shop', generateLlmsTxt: false, openapi: { spec: './docs/public/openapi.json', basePath: '/shop/api-reference' } };\n");
+    writeFileSync(
+      join(api, 'docs', 'public', 'index.md'),
+      '---\ntitle: Example Shop\n---\n# Example Shop\n\nSee the [API reference](/shop/api-reference), [an operation](/shop/api-reference/orders/list-orders), ' +
+        'the [spec](/shop/api-reference/openapi.json) and [a wrong one](/shop/api-referencex).\n',
+    );
+    const r = spawnSync(process.execPath, [cli, 'check'], { cwd: api, encoding: 'utf-8' });
+    const out = `${r.stdout}\n${r.stderr}`;
+    expect('links into the site API reference are not reported broken', out.includes('Found 1 broken link') && !/\/shop\/api-reference(\/|\)|\s|$)/m.test(out.split('broken link')[1] ?? ''), out.slice(-1200));
+    expect('an address that only starts like the reference is still broken', r.status !== 0 && out.includes('/shop/api-referencex'), out.slice(-1200));
+  } finally {
+    rmSync(api, { recursive: true, force: true });
+  }
+}
+
 // A new project: `clearify init` and then `clearify build` must work as the
 // quick start says, and init's --no-* options must be honoured.
 for (const flags of [[], ['--no-internal', '--no-claude-rules']]) {
