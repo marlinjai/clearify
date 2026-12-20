@@ -10,7 +10,7 @@ projects: [clearify]
 
 # Admin Panel
 
-Clearify ships with a built-in admin panel — a visual interface for managing your site's configuration without editing files by hand. It's designed for developers and technical writers who prefer a UI over JSON.
+Clearify ships with a built-in admin panel: a visual interface for managing your site's configuration without editing files by hand. It's designed for developers and technical writers who prefer a UI over JSON.
 
 > The admin panel is **development-mode only**. It is not included in production builds.
 
@@ -30,7 +30,7 @@ The admin panel has three pages accessible from the sidebar: **Projects**, **Sec
 
 **Route:** `/admin/projects`
 
-Manage hub projects — the entries that appear on your Hub Mode dashboard.
+Manage hub projects: the entries that appear on your Hub Mode dashboard.
 
 ### Manual projects
 
@@ -47,20 +47,24 @@ The project form includes:
 | Name | Project identifier (required) |
 | Description | Short project summary (required) |
 | Icon | An emoji, or a path to an image file such as `./assets/icons/shop.svg` |
-| Mode | `link`, `embed`, or `inject` — determines which additional fields appear |
 | Status | `active`, `beta`, `planned`, or `deprecated` |
 | Group | Logical grouping for the hub grid |
+| Source | `none` (nothing is pulled) or `git` (a sparse clone of the project's docs folder) |
+| Placement | `card` (a grid entry that links out), `tab` (the project's own tab in the hub) or `nested` (folded into an existing section) |
 | Tags | Comma-separated category tags |
 
-**Mode-conditional fields:**
+**Fields by source and placement:**
 
-- **Link** mode shows a URL (`href`) field
-- **Embed** mode shows Git repo/ref fields and an embed-sections selector (`all` or `public`)
-- **Inject** mode shows Git repo/ref fields, an "inject into" section ID, and a docs path
+- A **git** source asks for the repository (required), the ref (default `main`) and the docs path in it (default `docs/public`), and whether it is required (on by default: for a tab or nested placement the build fails when it cannot be cloned or has no pages; a card is never cloned, so this does not apply to it).
+- A **card** asks for the address it links to (required).
+- A **tab** asks which sections to pull (`public` or `all`), an optional base path (`/storage`), and an optional OpenAPI spec in the docs folder with its API base path.
+- **Nested** asks for the section label to nest into (required), the docs path in the cloned repository, and an optional group.
+
+The fields match the `hub.projects` options in [Configuration](./configuration.md).
 
 ### Auto-discovered projects
 
-Projects found via `hub.scan` appear in a separate read-only table below the manual list. These are managed by their respective child config files — edit the child `clearify.config.ts` to change them.
+Projects found via `hub.scan` appear in a separate read-only table below the manual list. These are managed by their respective child config files: edit the child `clearify.config.ts` to change them.
 
 ### Diff preview
 
@@ -70,7 +74,7 @@ Before any save or delete, the admin panel shows a diff preview of the changes t
 
 **Route:** `/admin/sections`
 
-Manage documentation sections — the top-level content areas of your site.
+Manage documentation sections: the top-level content areas of your site.
 
 ### Section list
 
@@ -89,7 +93,7 @@ Sections are displayed as an ordered list. Each entry shows its label, docs dire
 | Field | Description |
 |-------|-------------|
 | Label | Display name in the section switcher (required) |
-| Docs Directory | Path to the section's markdown files (required) — includes a directory browser |
+| Docs Directory | Path to the section's markdown files (required), with a folder browser |
 | Base Path | URL prefix (auto-generated from the label if left empty) |
 | Draft | Toggle to hide the section from public navigation |
 
@@ -103,18 +107,18 @@ Configure global site properties.
 
 ### General
 
-- **Site name** — displayed in the header and footer
-- **Site URL** — production URL for canonical links and SEO
+- **Site name**: displayed in the header and footer
+- **Site URL**: production URL for canonical links and SEO
 
 ### Theme
 
-- **Primary color** — pick from a color wheel or enter a hex value
-- **Color mode** — choose between Light, Dark, or Auto using toggle pills
+- **Primary color**: pick from a color wheel or enter a hex value
+- **Color mode**: choose between Light, Dark, or Auto using toggle pills
 
 ### Logo
 
-- **Light logo path** — logo image for light mode
-- **Dark logo path** — logo image for dark mode
+- **Light logo path**: logo image for light mode
+- **Dark logo path**: logo image for dark mode
 
 ### Links
 
@@ -126,7 +130,7 @@ All changes show a diff preview before saving.
 
 The admin panel is a React UI that communicates with a REST API served by the Vite dev server.
 
-- **Data file:** All admin changes read from and write to `clearify.data.json` in your project root. This file is merged with `clearify.config.ts` at runtime — manual config entries take precedence, and the data file provides a layer that the admin UI can safely edit.
+- **Data file:** All admin changes read from and write to `clearify.data.json` in your project root. This file is merged with `clearify.config.ts` at runtime, and a value in `clearify.data.json` wins over the same field in `clearify.config.ts`, so what the admin panel saves is what the site shows.
 - **Auto-reload:** When `clearify.data.json` is updated, Vite's file watcher detects the change and triggers a hot reload automatically.
 - **Dev-only:** The API endpoints are only available on the Vite dev server. They are not included in production builds.
 

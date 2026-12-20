@@ -10,7 +10,7 @@ projects: [clearify]
 
 # Configuration
 
-Clearify works with zero configuration. But when you need control, create a `clearify.config.ts`:
+Clearify needs little configuration: `clearify init` writes a `clearify.config.ts` you can extend. A site that is published sets `siteUrl` (see [SEO](#seo)):
 
 ```typescript
 import { defineConfig } from '@marlinjai/clearify';
@@ -28,7 +28,7 @@ export default defineConfig({
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `name` | `string` | `'Documentation'` | Site name shown in header and footer |
+| `name` | `string` | the `package.json` name without its scope, else the folder name, title-cased (`example-shop` becomes "Example Shop") | Site name shown in header and footer |
 | `docsDir` | `string` | `'./docs'` | Path to docs folder (used when no `sections` defined) |
 | `outDir` | `string` | `'./docs-dist'` | Build output directory |
 | `port` | `number` | `4747` | Dev server port |
@@ -99,7 +99,7 @@ When both files exist, they are merged automatically. **JSON values win** for an
 
 ```json
 {
-  "$schema": "node_modules/@marlinjai/clearify/schema.json",
+  "$schema": "node_modules/@marlinjai/clearify/dist/config-schema.json",
   "name": "My Project",
   "siteUrl": "https://docs.example.com",
   "theme": {
@@ -170,7 +170,7 @@ export default defineConfig({
       label: 'Design System',
       docsDir: './docs/design-system',
       git: {
-        repo: 'https://github.com/acme/design-system.git',
+        repo: 'https://github.com/example-org/design-system.git',
         ref: 'main',
         path: 'docs',
         sparse: true,
@@ -188,8 +188,8 @@ When `git` is present, Clearify clones the repository at build/dev time and uses
 |-------|------|---------|-------------|
 | `repo` | `string` | - | Git repository URL (required) |
 | `ref` | `string` | `'main'` | Branch, tag, or commit to check out |
-| `path` | `string` | - | Subdirectory within the repo to use (enables sparse checkout) |
-| `sparse` | `boolean` | `false` | Use sparse checkout to clone only the specified `path` |
+| `path` | `string` | - | The folder to check out (enables sparse checkout) |
+| `sparse` | `boolean` | `true` when `path` is set | `false` clones the whole repository even with a `path` |
 
 ## Heading anchors
 
@@ -226,7 +226,7 @@ Each hub project has two fields (`source` and `placement`) that together control
 | External link card | `none` | `card` | No |
 | First-party tab | `git` | `tab` | Yes |
 | Nested under an existing section | `git` | `nested` | No |
-| Cloned for search, card links out | `git` | `card` | No |
+| Card that links out (the `git` source is not cloned today) | `git` | `card` | No |
 
 ### Manual project list
 
@@ -234,25 +234,25 @@ List projects explicitly in `hub.projects`:
 
 ```typescript
 export default defineConfig({
-  name: 'ERP Suite',
+  name: 'Example Docs',
   hub: {
     projects: [
       {
-        name: 'Storage Brain',
+        name: 'Example Storage',
         description: 'File storage & processing service',
         status: 'active',
         icon: '🧠',
         tags: ['cloudflare', 'r2'],
         source: { kind: 'none' },
-        placement: { kind: 'card', href: 'https://storage-brain.example.com' },
+        placement: { kind: 'card', href: 'https://storage.example.com' },
       },
       {
-        name: 'Data Table',
+        name: 'Example Tables',
         description: 'Notion-like database component',
         status: 'beta',
         tags: ['react', 'component'],
         source: { kind: 'none' },
-        placement: { kind: 'card', href: 'https://data-table.example.com' },
+        placement: { kind: 'card', href: 'https://example-tables.example.com' },
       },
     ],
   },
@@ -267,19 +267,19 @@ Instead of listing every project manually, point `hub.scan` at child config file
 
 ```typescript
 export default defineConfig({
-  name: 'ERP Suite',
+  name: 'Example Docs',
   hub: {
     scan: './projects/*/clearify.config.ts',
   },
 });
 ```
 
-**Child config (e.g. `projects/storage-brain/clearify.config.ts`):**
+**Child config (e.g. `projects/storage/clearify.config.ts`):**
 
 ```typescript
 export default defineConfig({
-  name: 'Storage Brain',
-  siteUrl: 'https://storage-brain.example.com',
+  name: 'Example Storage',
+  siteUrl: 'https://storage.example.com',
   hubProject: {
     description: 'File storage & processing service',
     status: 'active',
@@ -317,8 +317,8 @@ Required on every entry: `name`, `description`, `source`, `placement`.
 | `icon` | `string` | - | An emoji, or a path to an image file relative to the hub root (`./assets/icons/shop.svg`) or a URL. A file is copied into the build like the logo and drawn at 20 pixels in the text colour, so a one-colour SVG follows light and dark mode. A missing file fails the build. In a scanned project's `hubProject.icon` the path is relative to that project. |
 | `tags` | `string[]` | - | Category tags shown on the card |
 | `group` | `string` | - | Group name for organizing projects in the hub grid and the product switcher |
-| `hubUrl` | `string` | - | URL of the parent hub site (enables sidebar backlink; `module:` links in the project's own site resolve against it, see [Links and images](./getting-started.md#links-and-images)) |
-| `hubName` | `string` | `'Hub'` | Display name for the hub backlink (e.g. `'ERP Suite'`) |
+| `hubUrl` (in `hubProject`, not here) | `string` | - | URL of the parent hub site (enables sidebar backlink; `module:` links in the project's own site resolve against it, see [Links and images](./getting-started.md#links-and-images)) |
+| `hubName` (in `hubProject`, not here) | `string` | `'Hub'` | Display name for the hub backlink (e.g. `'Example Docs'`) |
 
 #### `source` shape
 
@@ -353,11 +353,11 @@ When a sub-project declares `hubProject.hubUrl`, a `← Hub Name` link appears a
 
 ```typescript
 export default defineConfig({
-  name: 'Storage Brain',
+  name: 'Example Storage',
   hubProject: {
     description: 'File storage & processing service',
     hubUrl: 'https://docs.example.com',
-    hubName: 'ERP Suite',
+    hubName: 'Example Docs',
   },
 });
 ```
@@ -368,13 +368,13 @@ Clones a remote project's repository and imports its Clearify sections as new ta
 
 ```typescript
 export default defineConfig({
-  name: 'ERP Suite',
+  name: 'Example Docs',
   hub: {
     projects: [
       {
-        name: 'Storage Brain',
+        name: 'Example Storage',
         description: 'File storage & processing service',
-        source: { kind: 'git', repo: 'https://github.com/acme/storage-brain.git' },
+        source: { kind: 'git', repo: 'https://github.com/example-org/storage.git' },
         placement: { kind: 'tab', sections: 'public' },
       },
     ],
@@ -458,22 +458,22 @@ Clones a remote project's docs and symlinks them into an existing section's navi
 
 ```typescript
 export default defineConfig({
-  name: 'ERP Suite',
+  name: 'Example Docs',
   sections: [
     { label: 'Projects', docsDir: './docs/projects', basePath: '/projects' },
   ],
   hub: {
     projects: [
       {
-        name: 'Storage Brain',
+        name: 'Example Storage',
         description: 'File storage & processing service',
-        source: { kind: 'git', repo: 'https://github.com/acme/storage-brain.git' },
+        source: { kind: 'git', repo: 'https://github.com/example-org/storage.git' },
         placement: { kind: 'nested', into: 'Projects', docsPath: 'docs/public', group: 'Services' },
       },
       {
-        name: 'Data Table',
+        name: 'Example Tables',
         description: 'Notion-like database component',
-        source: { kind: 'git', repo: 'https://github.com/acme/data-table.git' },
+        source: { kind: 'git', repo: 'https://github.com/example-org/example-tables.git' },
         placement: { kind: 'nested', into: 'Projects', docsPath: 'docs', group: 'Components' },
       },
     ],
@@ -489,15 +489,15 @@ The schema accepts it, but the build does not clone a card's repository today: t
 
 ```typescript
 {
-  name: 'Receipt OCR App',
-  description: 'Receipt scanning & expense tracking with AI chat',
+  name: 'Example Receipts',
+  description: 'Receipt scanning and expense tracking',
   source: {
     kind: 'git',
-    repo: 'https://github.com/marlinjai/receipt-ocr-app.git',
+    repo: 'https://github.com/example-org/receipts.git',
     ref: 'main',
     path: 'docs/public',
   },
-  placement: { kind: 'card', href: 'https://docs.receipts.lumitra.co' },
+  placement: { kind: 'card', href: 'https://receipts-docs.example.com' },
 }
 ```
 

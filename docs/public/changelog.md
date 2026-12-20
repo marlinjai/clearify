@@ -22,8 +22,15 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 - **Fixed: a page with a project card or a Mermaid diagram rebuilt itself after loading.** A linked `ProjectCard` (as on a hub home) with a repository link nested one link in another, and a diagram rendered differently on the server and in the browser; the browser threw the pre-rendered page away. The whole card stays clickable, and a diagram shows its source until it is drawn.
 - **Faster hub builds from large repositories.** A hub tab pulled from git now clones without file contents and fetches only its docs folder's files. A large repository's clone could exceed the 60 second limit on a slow connection and fail the build.
 
+- **2.18.1: a new project builds.** The config `clearify init` writes had no `siteUrl`, so the first `clearify build` (or `dev`) stopped with an error. It now writes `generateLlmsTxt: false` and a commented `siteUrl` line: set your docs address and remove that line to publish `llms.txt` and the Markdown copies.
+- **2.18.1: `clearify init --no-internal` and `--no-claude-rules` work.** Both were ignored, so `docs/internal/` and the agent rules file were always created.
+- **2.18.1: re-running `clearify init --hub` keeps the hub's entry.** It replaced the project's entry in the hub's `clearify.data.json` with defaults, dropping its base path, group, icon and API reference. That made it unsafe for rotating the dispatch secret, which is what `--secret-mode=auto --rotate-secret` is for; see the [hub model](./hub-model.md#rotation).
+- **2.18.1: `clearify openapi:generate --api-version`** sets the spec's version. The old `--version` printed Clearify's own version instead; a failed generation now says why and exits `1`.
+- **2.18.1: `clearify check` skips links written as inline code,** such as `` `[Setup](./setup.md)` `` in a sentence about link syntax, instead of reporting them as broken.
+- **2.18.1: accordions and tooltips work with the keyboard.** An `Accordion` is the browser's own disclosure, so screen readers announce it and find-in-page opens it; a `Tooltip` shows on keyboard focus, hides with Escape, is read as its word's description, and stays inside a phone's screen. `Columns` with long content no longer overflow.
+- **2.18.1: new pages** for the [command line](./cli.md) and [troubleshooting](./troubleshooting.md), and the components page documents `Accordion`, `Columns`, `Frame`, `Badge`, `Tooltip` and `OpenAPI`.
 
-Upgrading: nothing to change. If your pages have `Tabs` whose labels should not be shared across pages, add `sync={false}` to them.
+Upgrading: nothing to change. If your pages have `Tabs` whose labels should not be shared across pages, add `sync={false}` to them. From 2.18.1, `openapi:generate --version` is `--api-version`.
 
 ## 2.17 (2026-12-20)
 
@@ -115,7 +122,7 @@ When you upgrade:
 - If you set `theme.primaryColor`, your site now uses it. Without it nothing changes. A value that is not a hex colour (`red`, `rgb(...)`) now fails the build: write it as `#rrggbb`.
 - A `clearify.data.json` that does not match the config schema now fails the build with the field named, instead of being ignored silently.
 - A `logo.light` or `logo.dark` that is a relative path to a missing file, or a path outside the project root, now fails the build.
-- `clearify init`, `clearify hub register` and the admin panel no longer write a `primaryColor` you did not choose. A config that `clearify init` created with `primaryColor: '#3B82F6'` now turns blue: delete that line to keep the built-in indigo.
+- `clearify init`, `clearify init --hub` and the admin panel no longer write a `primaryColor` you did not choose. A config that `clearify init` created with `primaryColor: '#3B82F6'` now turns blue: delete that line to keep the built-in indigo.
 - Heading ids follow GitHub's rule. A link written against the old rule (a heading's punctuation turned into `-`, as in `#node-js-setup` for "Node.js setup") now needs the GitHub form (`#nodejs-setup`). Underscores are now kept (`snake_case` was `snake-case`). Headings made only of letters, digits and single spaces keep their ids.
 
 ## 2.7 (2026-12-15)

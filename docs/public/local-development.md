@@ -29,7 +29,7 @@ This makes the `clearify` package available globally on your machine.
 In the project where you want to use Clearify:
 
 ```bash
-cd projects/data-table
+cd projects/example-tables
 pnpm link --global @marlinjai/clearify
 ```
 
@@ -37,7 +37,7 @@ Now you can create a `docs/` folder and run the dev server:
 
 ```bash
 mkdir -p docs
-echo "# Data Table Docs" > docs/index.md
+echo "# Example Tables Docs" > docs/index.md
 pnpm exec clearify dev
 ```
 
@@ -51,7 +51,7 @@ Create a `clearify.config.ts` in the project root to customize behavior:
 import { defineConfig } from '@marlinjai/clearify';
 
 export default defineConfig({
-  name: 'Data Table',
+  name: 'Example Tables',
   exclude: ['**/design-*.md'],
 });
 ```
@@ -61,7 +61,7 @@ export default defineConfig({
 To remove the link when you're done:
 
 ```bash
-cd projects/data-table
+cd projects/example-tables
 pnpm unlink @marlinjai/clearify
 ```
 
@@ -74,4 +74,4 @@ cd projects/clearify
 pnpm run build
 ```
 
-The link persists across rebuilds — no need to re-link.
+The link persists across rebuilds, so there is no need to link again.

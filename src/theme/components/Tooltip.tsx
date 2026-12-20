@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 interface TooltipProps {
   children: React.ReactNode;
@@ -6,103 +6,91 @@ interface TooltipProps {
   position?: 'top' | 'bottom' | 'left' | 'right';
 }
 
-const positionStyles: Record<string, React.CSSProperties> = {
-  top: {
-    bottom: '100%',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    marginBottom: '6px',
-  },
-  bottom: {
-    top: '100%',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    marginTop: '6px',
-  },
-  left: {
-    right: '100%',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    marginRight: '6px',
-  },
-  right: {
-    left: '100%',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    marginLeft: '6px',
-  },
-};
+/** The gap kept between a tooltip and the edge of the window. */
+const EDGE = 8;
 
-const arrowStyles: Record<string, React.CSSProperties> = {
-  top: {
-    bottom: '-4px',
-    left: '50%',
-    transform: 'translateX(-50%) rotate(45deg)',
-  },
-  bottom: {
-    top: '-4px',
-    left: '50%',
-    transform: 'translateX(-50%) rotate(45deg)',
-  },
-  left: {
-    right: '-4px',
-    top: '50%',
-    transform: 'translateY(-50%) rotate(45deg)',
-  },
-  right: {
-    left: '-4px',
-    top: '50%',
-    transform: 'translateY(-50%) rotate(45deg)',
-  },
-};
+/**
+ * How far to move a tooltip sideways so it stays inside the window, given
+ * where it would sit without moving and the window's width.
+ */
+export function tooltipShift(left: number, right: number, viewportWidth: number): number {
+  if (right - left > viewportWidth - 2 * EDGE) return EDGE - left;
+  if (left < EDGE) return EDGE - left;
+  if (right > viewportWidth - EDGE) return viewportWidth - EDGE - right;
+  return 0;
+}
 
+/**
+ * A short hint shown while the pointer is over the text or it has keyboard
+ * focus; Escape hides it. Screen readers read it as the text's description.
+ */
 export function Tooltip({ children, content, position = 'top' }: TooltipProps) {
+  const id = useId();
+  const tip = useRef<HTMLSpanElement>(null);
+  const wrapper = useRef<HTMLSpanElement>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [shift, setShift] = useState(0);
+  // Shown because of the pointer or focus: Escape must hide it either way
+  // (WCAG 1.4.13), not only while the wrapper itself has focus.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const active = hovered || focused;
+
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDismissed(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+
+  // Above or below the text, a hint near the window's edge would be cut off:
+  // measure where it sits unshifted and move it back inside.
+  const place = () => {
+    const el = tip.current;
+    if (!el || (position !== 'top' && position !== 'bottom')) return;
+    const box = el.getBoundingClientRect();
+    const unshifted = { left: box.left - shift, right: box.right - shift };
+    setShift(tooltipShift(unshifted.left, unshifted.right, document.documentElement.clientWidth));
+  };
+
   return (
     <span
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        alignItems: 'center',
+      ref={wrapper}
+      className={`clearify-tooltip-wrapper${dismissed ? ' clearify-tooltip-wrapper--dismissed' : ''}`}
+      // Focusable, so a keyboard reaches the hint too.
+      tabIndex={0}
+      aria-describedby={id}
+      onFocus={() => {
+        setFocused(true);
+        place();
       }}
-      className="clearify-tooltip-wrapper"
+      onMouseEnter={() => {
+        setHovered(true);
+        place();
+      }}
+      onBlur={() => {
+        setFocused(false);
+        // The pointer is still over the word: the hover keeps the hint, and Escape.
+        if (!hovered) setDismissed(false);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        // Still focused: stay dismissed until focus leaves too.
+        if (!focused) setDismissed(false);
+      }}
     >
       {children}
       <span
-        className="clearify-tooltip"
-        style={{
-          position: 'absolute',
-          ...positionStyles[position],
-          padding: '0.375rem 0.625rem',
-          borderRadius: 'var(--clearify-radius-sm)',
-          fontSize: '0.75rem',
-          fontWeight: 500,
-          lineHeight: 1.4,
-          whiteSpace: 'nowrap',
-          backgroundColor: 'var(--clearify-text)',
-          color: 'var(--clearify-bg)',
-          pointerEvents: 'none',
-          opacity: 0,
-          transition: 'opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
-          zIndex: 50,
-        }}
+        ref={tip}
+        id={id}
+        role="tooltip"
+        className={`clearify-tooltip clearify-tooltip--${position}`}
+        style={shift ? ({ '--clearify-tooltip-shift': `${shift}px` } as React.CSSProperties) : undefined}
       >
         {content}
-        <span
-          style={{
-            position: 'absolute',
-            width: '8px',
-            height: '8px',
-            backgroundColor: 'var(--clearify-text)',
-            ...arrowStyles[position],
-          }}
-        />
       </span>
-
-      <style>{`
-        .clearify-tooltip-wrapper:hover .clearify-tooltip {
-          opacity: 1 !important;
-        }
-      `}</style>
     </span>
   );
 }

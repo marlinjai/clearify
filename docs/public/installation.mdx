@@ -12,28 +12,32 @@ projects: [clearify]
 
 ## Requirements
 
-- Node.js 22 or later
+- Node.js 22.18 or later in the 22 line, or 24.11 or later (23 is not supported)
 - npm, pnpm, or yarn
 
-## Package Managers
+## Install
 
-### pnpm (recommended)
+Add Clearify as a development dependency. The tab you pick is remembered for every install command on the site.
 
-```bash
-pnpm add -D @marlinjai/clearify
-```
+<Tabs>
+  <Tab label="pnpm">
+    ```bash
+    pnpm add -D @marlinjai/clearify
+    ```
+  </Tab>
+  <Tab label="npm">
+    ```bash
+    npm install --save-dev @marlinjai/clearify
+    ```
+  </Tab>
+  <Tab label="yarn">
+    ```bash
+    yarn add -D @marlinjai/clearify
+    ```
+  </Tab>
+</Tabs>
 
-### npm
-
-```bash
-npm install @marlinjai/clearify --save-dev
-```
-
-### yarn
-
-```bash
-yarn add -D @marlinjai/clearify
-```
+Then run `pnpm exec clearify init` (with npm: `npx clearify init`; with yarn: `yarn clearify init`) to create the starter pages and config; see [Getting Started](./getting-started.md).
 
 ## Prerequisites for Hub Mode
 
@@ -46,7 +50,7 @@ Hub mode aggregates docs from many repos into one site. Onboarding a sub-repo re
 | Path | Extra prerequisites |
 |------|---------------------|
 | Manual (GitHub UI) | None. Good for one-off onboarding. |
-| CLI-assisted (`clearify init --hub --auto-secret`, planned) | A GitHub OAuth App with `repo` scope. Export `CLEARIFY_GITHUB_CLIENT_ID`. |
+| CLI-assisted (`clearify init --hub --secret-mode=auto`) | A GitHub OAuth App with `repo` scope (export `CLEARIFY_GITHUB_CLIENT_ID`), or a personal access token passed as `--hub-token`. |
 | Terraform (`github_actions_secret`) | Terraform 1.6+, `integrations/github` provider, secret manager (Infisical, Vault, etc) for the raw PAT. |
 
 Next: follow the [Hub onboarding walkthrough](./getting-started.md#hub-onboarding).

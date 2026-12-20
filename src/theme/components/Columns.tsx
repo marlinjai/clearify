@@ -10,7 +10,7 @@ export function Columns({ cols = 2, children }: ColumnsProps) {
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(${cols}, 1fr)`,
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gap: '1.5rem',
         marginBottom: '1.5rem',
       }}

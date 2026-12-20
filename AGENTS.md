@@ -1,7 +1,9 @@
 # Clearify: notes for agents
 
 - **One check command:** `pnpm verify` runs the typecheck, the unit tests, the release-notes
-  check, the build and the end-to-end runs (`scripts/check-public-e2e.mjs`, `scripts/hub-build-e2e.mjs`).
+  check, the build, `clearify check` on these docs (`pnpm check:docs`) and the end-to-end runs
+  (`scripts/check-public-e2e.mjs`, which also builds a project fresh from `clearify init`, and
+  `scripts/hub-build-e2e.mjs`).
   CI runs the same checks as four parallel jobs (`.github/workflows/verify.yml`) to stay under ten
   minutes; `HUB_E2E_PART=site`, `canary` or `baseline` runs one part of the hub run. Run the focused part
   locally before a push.

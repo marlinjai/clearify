@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLines, overviewBodyProblems } from './check.js';
+import { codeLines, maskParagraphs, overviewBodyProblems, withoutCodeSpans } from './check.js';
 
 describe('codeLines', () => {
   it('follows CommonMark fences', () => {
@@ -32,5 +32,53 @@ describe('overviewBodyProblems', () => {
       '"## Get access?" would share an id with the overview\'s own section; name it differently',
       '"## Features!" would share an id with the overview\'s own section; name it differently',
     ]);
+  });
+});
+
+describe('withoutCodeSpans', () => {
+  it('blanks a link written as inline code, keeping the line length', () => {
+    const line = 'A link (`[Setup](./setup.md)`) becomes [Real](./real.md).';
+    const out = withoutCodeSpans(line);
+    expect(out).toHaveLength(line.length);
+    expect(out).not.toContain('./setup.md');
+    expect(out).toContain('[Real](./real.md)');
+  });
+
+  it('closes a span only on a run of the same length', () => {
+    expect(withoutCodeSpans('``a ` [x](./x.md) ``, then [y](./y.md)')).not.toContain('./x.md');
+    expect(withoutCodeSpans('``a ` [x](./x.md) ``, then [y](./y.md)')).toContain('[y](./y.md)');
+  });
+
+  it('treats an escaped backtick as text, so the link after it is still checked', () => {
+    expect(withoutCodeSpans('\\`[x](./gone.md)\\`')).toContain('[x](./gone.md)');
+  });
+
+  it('keeps a backslash inside a span literal, so the span still closes', () => {
+    expect(withoutCodeSpans('`a\\` [y](./y.md)')).toContain('[y](./y.md)');
+    expect(withoutCodeSpans('`a\\` [y](./y.md)')).not.toContain('a\\');
+  });
+
+  it('keeps an unclosed backtick as text, so a link after it is still checked', () => {
+    expect(withoutCodeSpans('a stray ` and [z](./z.md)')).toContain('[z](./z.md)');
+  });
+});
+
+describe('code spans in links and across lines', () => {
+  it('keeps backticks inside a link destination', () => {
+    expect(withoutCodeSpans('[Real](./`missing`.md)')).toBe('[Real](./`missing`.md)');
+  });
+  it('still blanks a span inside the link text', () => {
+    expect(withoutCodeSpans('[`a`](./x.md)')).toBe('[   ](./x.md)');
+  });
+  it('pairs a span across the lines of one paragraph', () => {
+    const lines = ['`first', 'end` [Real](./missing.md) `second', 'end`'];
+    const out = maskParagraphs(lines, lines.map(() => false));
+    expect(out[1]).toContain('[Real](./missing.md)');
+    expect(out[0].trim()).toBe('');
+    expect(out[2].trim()).toBe('');
+  });
+  it('does not pair spans over a blank line', () => {
+    const lines = ['`open', '', 'close` [y](./y.md)'];
+    expect(maskParagraphs(lines, [false, false, false])[2]).toContain('[y](./y.md)');
   });
 });
