@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLines, maskParagraphs, overviewBodyProblems, withoutCodeSpans } from './check.js';
+import { codeLines, routeInApiReference, maskParagraphs, overviewBodyProblems, withoutCodeSpans } from './check.js';
 
 describe('codeLines', () => {
   it('follows CommonMark fences', () => {
@@ -94,5 +94,19 @@ describe('overviewBodyProblems: anchors', () => {
     expect(overviewBodyProblems('## Setup\n\nA.\n', false, ['setup-1'])).toEqual([]);
     expect(overviewBodyProblems('## Start\n\n<h3 id="getting-access">Old</h3>\n', true, ['getting-access'])[0]).toContain('<h3 id="getting-access">');
     expect(overviewBodyProblems('## Start\n\n<h3 id="getting-access">Old</h3>\n', false, ['getting-access'])[0]).toContain('<h3 id="getting-access">');
+  });
+});
+
+describe('routeInApiReference', () => {
+  const bases = ['/shop/api-reference'];
+  it('accepts the base, its descendants and addresses with a query string', () => {
+    expect(routeInApiReference('/shop/api-reference', bases)).toBe(true);
+    expect(routeInApiReference('/shop/api-reference/orders', bases)).toBe(true);
+    expect(routeInApiReference('/shop/api-reference?view=all', bases)).toBe(true);
+  });
+  it('rejects addresses that leave the reference, encoded dot segments included', () => {
+    expect(routeInApiReference('/shop/api-reference/%2e%2e/missing', bases)).toBe(false);
+    expect(routeInApiReference('/shop/api-reference/../missing', bases)).toBe(false);
+    expect(routeInApiReference('/shop/api-referencex', bases)).toBe(false);
   });
 });

@@ -244,6 +244,17 @@ export function maskParagraphs(lines: string[], code: boolean[]): string[] {
 }
 
 /**
+ * Whether an address lies inside one of the generated API reference bases,
+ * read as a browser would: no query string, and encoded dots (%2e) are dot
+ * segments, so `/api/%2e%2e/x` leaves the reference.
+ */
+export function routeInApiReference(route: string, bases: string[]): boolean {
+  const pathname = route.split('?')[0].replace(/%2e/gi, '.');
+  const path = posix.normalize(pathname).replace(/\/$/, '');
+  return bases.some((base) => path === base || path.startsWith(`${base}/`));
+}
+
+/**
  * Which lines belong to a fenced code block, fence lines included (CommonMark:
  * up to three spaces of indent; a backtick fence's info string has no
  * backtick; a closing fence is the same character, at least as long, bare).
@@ -457,7 +468,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
   // so any address there counts here; `clearify check --built` checks each.
   // A reference at the site root would cover every address, so it covers none.
   const apiBases = resolveApiSpecs(config, userRoot).map((spec) => spec.basePath.replace(/\/$/, '')).filter((base) => base !== '');
-  const inApiReference = (route: string) => apiBases.some((base) => route === base || route.startsWith(`${base}/`));
+  const inApiReference = (route: string) => routeInApiReference(route, apiBases);
 
   // Also add routes without trailing slash and with trailing slash
   const expandedRoutes = new Set(validRoutes);
