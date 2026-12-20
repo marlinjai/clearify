@@ -81,6 +81,8 @@ try {
   mkdirSync(join(root, 'docs', 'public', 'sub', 'index', 'classes'), { recursive: true });
   writeFileSync(join(root, 'docs', 'public', 'sub', 'index', 'index.md'), '---\ntitle: Package\n---\n# Package\n\n[Client](classes/Client.md)\n');
   writeFileSync(join(root, 'docs', 'public', 'sub', 'index', 'classes', 'Client.md'), '---\ntitle: Client\n---\n# Client\n');
+  // A README.md in that folder is a page of its own (/sub/index/README), so its links start in the folder too.
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'index', 'README.md'), '---\ntitle: Package readme\n---\n# Package readme\n\n[Client](./classes/Client.md)\n');
   // README.md is a page of its own (/sub/README), so its links start in /sub
   // like any page's. A ```` fence holds a ``` line; a ```js line inside a
   // fence does not close it; a ~~~ fence holds ``` too.

@@ -77,6 +77,14 @@ describe('inlineParts', () => {
     ]);
   });
 
+  it('leaves an image, a link with parentheses in its address and backticks in link text as they are', () => {
+    expect(inlineParts('![logo](./logo.png)')).toEqual([{ kind: 'text', value: '![logo](./logo.png)' }]);
+    expect(inlineParts('[x](https://example.org/a_(b))')).toEqual([{ kind: 'text', value: '[x](https://example.org/a_(b))' }]);
+    expect(inlineParts('[`npm` guide](./npm.md)')).toEqual([{ kind: 'link', text: '`npm` guide', href: './npm.md' }]);
+    expect(inlineParts('`[not](./a-link.md)`')).toEqual([{ kind: 'code', value: '[not](./a-link.md)' }]);
+    expect(overviewAddresses({ ...good, access: '![logo](./logo.png)' })).not.toContain('./logo.png');
+  });
+
   it('keeps anything else as written text', () => {
     expect(inlineParts('**Bold** and [no link] and (no link)')).toEqual([{ kind: 'text', value: '**Bold** and [no link] and (no link)' }]);
   });
@@ -99,6 +107,14 @@ describe('overview anchors', () => {
     expect(overviewProblems({ ...good, anchors: { features: 'get-access' } })[0]).toContain("already a template section's own id");
     expect(overviewProblems({ ...good, anchors: { features: 'old', access: 'old' } })).toEqual(['anchors.access: "old" is listed twice']);
     expect(overviewProblems({ ...good, anchors: { features: 'what-you-can-do', access: ['getting-access'] } })).toEqual([]);
+  });
+});
+
+describe('overviewMarkdown: anchors', () => {
+  it('keeps the anchors out of the page\'s Markdown', () => {
+    const md = overviewMarkdown({ ...good, anchors: { access: 'getting-access' } })!;
+    expect(md).not.toContain('getting-access');
+    expect(md).toBe(overviewMarkdown(good));
   });
 });
 

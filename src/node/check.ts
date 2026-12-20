@@ -5,7 +5,7 @@ import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.j
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
 import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewAnchors, overviewProblems } from '../core/overview.js';
-import { headingSlug } from '../core/heading-ids.js';
+import { headingSlug, HeadingSlugger } from '../core/heading-ids.js';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfm } from 'micromark-extension-gfm';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
@@ -299,11 +299,28 @@ export function overviewBodyProblems(body: string, mdx: boolean, aliases: string
       problems.push(`${what}: an overview page's body starts with a ## section; put it under one, or into summary`);
     }
   }
+  // Ids as the body's headings get them in order (a repeated "Setup" is
+  // setup-1), so an anchor equal to a numbered id is caught too.
+  const slugger = new HeadingSlugger();
+  const clash = (label: string) => problems.push(`${label} would share an id with the overview's own section; name it differently`);
   const visit = (node: any) => {
     if (node.type === 'heading') {
       const text = plainText(node).trim();
       if (node.depth === 1) problems.push(`"# ${text}": an overview page's title comes from its frontmatter; start the body at ##`);
-      else if (taken.has(headingSlug(text))) problems.push(`"${'#'.repeat(node.depth)} ${text}" would share an id with the overview's own section; name it differently`);
+      else {
+        const numbered = slugger.slug(text);
+        if (taken.has(headingSlug(text)) || taken.has(numbered)) clash(`"${'#'.repeat(node.depth)} ${text}"`);
+      }
+    }
+    // A heading written as JSX or HTML with its own id.
+    if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && /^h[1-6]$/.test(node.name ?? '')) {
+      const id = (node.attributes ?? []).find((a: any) => a.type === 'mdxJsxAttribute' && a.name === 'id')?.value;
+      if (typeof id === 'string' && taken.has(id)) clash(`<${node.name} id="${id}">`);
+    }
+    if (node.type === 'html') {
+      for (const m of String(node.value).matchAll(/<(h[1-6])\b[^>]*\sid\s*=\s*["']([^"']+)["']/gi)) {
+        if (taken.has(m[2])) clash(`<${m[1]} id="${m[2]}">`);
+      }
     }
     if (Array.isArray(node.children)) node.children.forEach(visit);
   };

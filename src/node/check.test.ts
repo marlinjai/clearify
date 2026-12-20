@@ -88,4 +88,11 @@ describe('overviewBodyProblems: anchors', () => {
     expect(overviewBodyProblems('## Getting access\n\nText.\n', false, ['getting-access'])[0]).toContain("would share an id with the overview's own section");
     expect(overviewBodyProblems('## Getting access\n\nText.\n', false)).toEqual([]);
   });
+
+  it('follows numbered ids of repeated headings, and ids written on JSX or HTML headings', () => {
+    expect(overviewBodyProblems('## Setup\n\nA.\n\n## Setup\n\nB.\n', false, ['setup-1'])).toHaveLength(1);
+    expect(overviewBodyProblems('## Setup\n\nA.\n', false, ['setup-1'])).toEqual([]);
+    expect(overviewBodyProblems('## Start\n\n<h3 id="getting-access">Old</h3>\n', true, ['getting-access'])[0]).toContain('<h3 id="getting-access">');
+    expect(overviewBodyProblems('## Start\n\n<h3 id="getting-access">Old</h3>\n', false, ['getting-access'])[0]).toContain('<h3 id="getting-access">');
+  });
 });

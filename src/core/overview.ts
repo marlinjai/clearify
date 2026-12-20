@@ -39,11 +39,14 @@ export type InlinePart =
   | { kind: 'link'; text: string; href: string }
   | { kind: 'code'; value: string };
 
-const INLINE = /\[([^\]\n]+)\]\(([^()\s]+)\)|`([^`\n]+)`/g;
+// `(?<!!)`: an image (`![alt](src)`) is not a link and stays text.
+const INLINE = /(?<!!)\[([^\]\n]+)\]\(([^()\s]+)\)|`([^`\n]+)`/g;
 
 /**
  * An `access` paragraph split into text, links (`[text](href)`) and inline
- * code, the Markdown it may use: everything else stays text as written.
+ * code, the Markdown it may use: everything else stays text as written,
+ * including images, a link's text (shown as written, backticks too) and an
+ * address with parentheses or a title (the whole link stays text).
  */
 export function inlineParts(text: string): InlinePart[] {
   const parts: InlinePart[] = [];
