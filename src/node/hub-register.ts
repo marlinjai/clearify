@@ -299,6 +299,28 @@ async function promptHubRepo(): Promise<{ owner: string; repo: string }> {
 // Registry Update
 // ---------------------------------------------------------------------------
 
+/**
+ * The registry's projects with this one added. A project already listed
+ * (same name) is left exactly as it is: the hub may have given it a base
+ * path, a group, an icon or an API reference, and re-running
+ * `clearify init --hub` (to rotate the dispatch secret, say) must not
+ * reset them.
+ */
+export function withRegisteredProject(
+  projects: HubProject[],
+  project: { name: string; description: string; gitRepoUrl: string; gitRef: string; docsPath: string },
+): { projects: HubProject[]; added: boolean } {
+  if (projects.some((p) => p.name === project.name)) return { projects, added: false };
+  const entry: HubProject = {
+    name: project.name,
+    description: project.description,
+    status: 'active',
+    source: { kind: 'git', repo: project.gitRepoUrl, ref: project.gitRef, path: project.docsPath },
+    placement: { kind: 'tab' },
+  };
+  return { projects: [...projects, entry], added: true };
+}
+
 async function updateHubRegistry(
   token: string,
   hub: { owner: string; repo: string },
@@ -330,31 +352,14 @@ async function updateHubRegistry(
     throw new Error(`Failed to read hub registry: ${getRes.status} ${JSON.stringify(getRes.data)}`);
   }
 
-  // 2. Check if project already registered
-  const existingIdx = currentData.hub.projects.findIndex(
-    (p: any) => p.name === project.name,
-  );
-
-  const entry: HubProject = {
-    name: project.name,
-    description: project.description,
-    status: 'active',
-    source: {
-      kind: 'git',
-      repo: project.gitRepoUrl,
-      ref: project.gitRef,
-      path: project.docsPath,
-    },
-    placement: { kind: 'tab' },
-  };
-
-  if (existingIdx >= 0) {
-    currentData.hub.projects[existingIdx] = entry;
-    console.log(`  Updated existing project "${project.name}" in hub registry`);
-  } else {
-    currentData.hub.projects.push(entry);
-    console.log(`  Added project "${project.name}" to hub registry`);
+  // 2. Add the project, or leave an existing entry as the hub has it
+  const { projects, added } = withRegisteredProject(currentData.hub.projects, project);
+  if (!added) {
+    console.log(`  "${project.name}" is already in the hub registry: its entry is left as it is`);
+    return;
   }
+  currentData.hub.projects = projects;
+  console.log(`  Added project "${project.name}" to hub registry`);
 
   // 3. Write updated clearify.data.json
   const updatedContent = Buffer.from(
@@ -572,7 +577,7 @@ function printSuccessFooter(currentRepo: { owner: string; repo: string }): void 
 
   Next steps:
     1. Review clearify.config.ts and update the hubProject description
-    2. If you manage HUB_DISPATCH_TOKEN via Terraform, add "${currentRepo.repo}" to the repos list in infra/deployments/hub-dispatch/github.tf and apply
+    2. If HUB_DISPATCH_TOKEN is managed as code (Terraform, say), add "${currentRepo.repo}" to the repositories it is written to
     3. Commit the generated files and push to main
 `);
 }

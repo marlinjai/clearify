@@ -142,16 +142,22 @@ cli
   .option('--output <path>', 'Output path for spec file', { default: './docs/openapi.json' })
   .option('--title <title>', 'API documentation title')
   .option('--description <desc>', 'API documentation description')
-  .option('--version <version>', 'API version')
-  .action(async (options: { module?: string; output?: string; title?: string; description?: string; version?: string }) => {
+  // Not --version: that prints Clearify's own version.
+  .option('--api-version <version>', 'API version written to info.version', { default: '1.0.0' })
+  .action(async (options: { module?: string; output?: string; title?: string; description?: string; apiVersion?: string }) => {
     const { generateSpec } = await import('../presets/nestjs.js');
-    await generateSpec({
-      appModule: options.module,
-      output: options.output,
-      title: options.title,
-      description: options.description,
-      version: options.version,
-    });
+    try {
+      await generateSpec({
+        appModule: options.module,
+        output: options.output,
+        title: options.title,
+        description: options.description,
+        version: options.apiVersion,
+      });
+    } catch (err) {
+      console.error(`\n  OpenAPI generation failed: ${err instanceof Error ? err.message : err}\n`);
+      process.exitCode = 1;
+    }
   });
 
 cli.help();

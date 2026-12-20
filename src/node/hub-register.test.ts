@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { __internal } from './hub-register.js';
+import { __internal, withRegisteredProject } from './hub-register.js';
 
 const { encryptSecret } = __internal;
 
@@ -36,5 +36,34 @@ describe('encryptSecret', () => {
     const a = await encryptSecret('hello', publicKeyBase64);
     const b = await encryptSecret('hello', publicKeyBase64);
     expect(a).not.toBe(b);
+  });
+});
+
+describe('withRegisteredProject', () => {
+  const project = { name: 'Example Shop', description: 'Orders.', gitRepoUrl: 'https://github.com/example/shop.git', gitRef: 'main', docsPath: 'docs/public' };
+
+  it('adds a new project as a tab pulled from its docs folder', () => {
+    const { projects, added } = withRegisteredProject([], project);
+    expect(added).toBe(true);
+    expect(projects).toEqual([
+      { name: 'Example Shop', description: 'Orders.', status: 'active', source: { kind: 'git', repo: 'https://github.com/example/shop.git', ref: 'main', path: 'docs/public' }, placement: { kind: 'tab' } },
+    ]);
+  });
+
+  it('leaves a registered project exactly as the hub configured it', () => {
+    const configured = [
+      {
+        name: 'Example Shop',
+        description: 'Orders and carts.',
+        group: 'Apps',
+        icon: './icons/shop.svg',
+        source: { kind: 'git' as const, repo: 'https://github.com/example/shop.git', ref: 'release', path: 'docs/public' },
+        placement: { kind: 'tab' as const, basePath: '/shop' },
+        openapi: { spec: 'openapi.json' },
+      },
+    ];
+    const { projects, added } = withRegisteredProject(configured, project);
+    expect(added).toBe(false);
+    expect(projects).toBe(configured);
   });
 });
