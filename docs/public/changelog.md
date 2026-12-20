@@ -17,6 +17,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 - **Links in an overview's Get access.** `access` on a `layout: overview` page may hold `[text](address)` links and `` `code` ``; the links resolve like the feature links, so a sign-in page, an install guide or an API key page is one click away. Other Markdown stays as written.
 - **Older anchors keep working on an overview page.** `anchors: { features: what-you-can-do, access: getting-access }` gives the template's sections the ids a page had before it moved to the template, so links written elsewhere still land on the right section. See [Overview pages](./getting-started.md#overview-pages).
 - **Fixed: `clearify check` misread links on generated references.** An `index.md` in a folder that is itself named `index` (as TypeDoc writes `reference/<package>/index/index.md`) had its links resolved one folder too high, so every link on it was reported as broken.
+- **2.19.1: tables on a phone.** A table wider than the screen already scrolled in its own frame, but nothing showed it, and its columns were squeezed to a word per line. Below 640 pixels each column now takes the width its content needs (prose wraps at about 18rem), and shadows at the frame's edges show that there is more to scroll.
 
 Upgrading: nothing to change. An `access` text that already contained `[` and `](` around an address now shows a link where it showed the brackets.
 
