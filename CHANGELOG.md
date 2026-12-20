@@ -1,3 +1,10 @@
+## [2.19.3](https://github.com/marlinjai/clearify/compare/v2.19.2...v2.19.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **check:** links into the site's own API reference are not reported broken ([#51](https://github.com/marlinjai/clearify/issues/51)) ([38ff4e1](https://github.com/marlinjai/clearify/commit/38ff4e1a28ae343ec429d5eb613af612fc330d9f))
+
 ## [2.19.2](https://github.com/marlinjai/clearify/compare/v2.19.1...v2.19.2) (2026-12-20)
 
 
