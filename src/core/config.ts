@@ -189,6 +189,16 @@ const ClearifyConfigSchema = z.object({
   includeChangelog: z.boolean().default(false),
   includeRoadmap: z.boolean().default(false),
   generateLlmsTxt: z.boolean().default(true),
+  feedback: z
+    .object({
+      endpoint: z
+        .string()
+        .refine((v) => /^https:\/\/[^\s/]+/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(v) || /^\/(?!\/)/.test(v), {
+          message: 'feedback.endpoint must be an https:// address or a path on this site starting with /',
+        }),
+    })
+    .strict()
+    .optional(),
   redirects: z.array(RedirectSchema).default([]),
   internal: InternalBuildSchema,
 });
