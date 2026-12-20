@@ -29,6 +29,7 @@
     "src/core/heading-ids.ts",
     "src/core/overview.ts",
     "src/core/openapi-anchors.ts",
+    "src/core/page-markdown-path.ts",
     "!src/**/*.test.*"
   ],
   "scripts": {
@@ -68,6 +69,7 @@
     "mdast-util-gfm": "^3.0.0",
     "mdast-util-mdx": "^3.0.0",
     "mdast-util-to-hast": "^13.2.0",
+    "mdast-util-to-markdown": "^2.2.3",
     "mermaid": "^12.3.0",
     "micromark-extension-gfm": "^3.0.0",
     "micromark-extension-mdxjs": "^3.0.0",

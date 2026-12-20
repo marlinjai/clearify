@@ -1458,3 +1458,27 @@ html:not(.dark) .clearify-only-dark {
   .clearify-response-row { padding: 0.625rem 0.75rem; }
   .clearify-oa-tag-desc { padding-left: 0; }
 }
+
+/* ─── Page tools ───
+   "View as Markdown": the page's source, for readers and AI agents. */
+.clearify-page-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.clearify-page-tool {
+  font-size: 0.75rem;
+  color: var(--clearify-text-secondary);
+  text-decoration: none;
+  border-radius: var(--clearify-radius-sm);
+  padding: 0.125rem 0.25rem;
+}
+.clearify-page-tool:hover {
+  color: var(--clearify-primary);
+  text-decoration: underline;
+}
+.clearify-page-tool:focus-visible {
+  outline: 2px solid var(--clearify-primary);
+  outline-offset: 2px;
+}

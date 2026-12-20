@@ -10,7 +10,8 @@ import rehypeShiki from '@shikijs/rehype';
 import { rehypeHeadingIds } from '../core/heading-ids.js';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve, dirname, relative, isAbsolute } from 'path';
-import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, copyFileSync } from 'fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, copyFileSync, realpathSync } from 'fs';
+import { createHash } from 'crypto';
 import { basename } from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
@@ -19,8 +20,9 @@ import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolv
 import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import { remarkMermaidToComponent, setPreRenderedMermaidSvgs, clearPreRenderedMermaidSvgs } from '../core/remark-mermaid.js';
 import { mermaidContentHash } from '../core/mermaid-utils.js';
-import type { ClearifyConfig, RouteEntry } from '../types/index.js';
-import { generateLlmsTxt, generateLlmsFullTxt, type LlmsDocEntry } from '../core/llms-txt.js';
+import type { ClearifyConfig, HubProject, RouteEntry } from '../types/index.js';
+import { generateLlmsTxt, generateLlmsFullTxt, type LlmsDocEntry, type LlmsProduct } from '../core/llms-txt.js';
+import { pageMarkdown, markdownCopyPath } from '../core/page-markdown.js';
 import { writeRedirects } from '../core/redirects.js';
 import { internalOutDirProblem } from './internal-out.js';
 
@@ -95,8 +97,8 @@ function formatBytes(bytes: number): string {
  * Docs with a very high `order` (CHANGELOG and ROADMAP, when opted in) land in
  * the optional bucket so the main index stays focused on the canonical docs.
  */
-function collectLlmsDocs(sections: SectionData[]): LlmsDocEntry[] {
-  const out: LlmsDocEntry[] = [];
+function collectLlmsDocs(sections: SectionData[]): (LlmsDocEntry & { filePath: string; product?: string })[] {
+  const out: (LlmsDocEntry & { filePath: string; product?: string })[] = [];
   for (const sd of sections) {
     for (const doc of sd.docs) {
       const title = doc.frontmatter.title ?? 'Untitled';
@@ -108,10 +110,128 @@ function collectLlmsDocs(sections: SectionData[]): LlmsDocEntry[] {
         sectionLabel: sd.section.label,
         markdown,
         optional,
+        filePath: doc.filePath,
+        product: sd.section.product,
       });
     }
   }
   return out;
+}
+
+/** The real path, so a symlinked folder (macOS /var is /private/var) matches. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Source file to published address of every file the client build emitted. */
+function emittedFiles(output: unknown, viteRoot: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const bundle of Array.isArray(output) ? output : [output]) {
+    for (const item of (bundle as { output?: any[] })?.output ?? []) {
+      if (item?.type !== 'asset') continue;
+      for (const name of item.originalFileNames ?? []) files.set(realPath(resolve(viteRoot, name)), `/${item.fileName}`);
+    }
+  }
+  return files;
+}
+
+/**
+ * The Markdown copies of the pages (`<route>.md`) and the llms files: one
+ * pair for the whole site, and in a hub one pair per product beside its
+ * pages (`/shop/llms.txt`), which the site's llms.txt lists.
+ */
+function writeMarkdownForAgents(options: {
+  config: ClearifyConfig;
+  siteUrl: string | undefined;
+  outDir: string;
+  sections: SectionData[];
+  emitted: Map<string, string>;
+}) {
+  const { config, siteUrl, outDir, sections, emitted } = options;
+  const base = (siteUrl ?? '').replace(/\/+$/, '');
+  const absolute = (path: string) => `${base}${path}`;
+  // A file the bundle inlined (an image under Vite's 4 KB limit) has no
+  // address of its own: the copies get one, hashed like the bundle's.
+  const copied = new Map<string, string>();
+  const assetUrl = (file: string) => {
+    const real = realPath(file);
+    const known = emitted.get(real) ?? copied.get(real);
+    if (known) return known;
+    if (!existsSync(real)) return undefined;
+    const content = readFileSync(real);
+    const hash = createHash('sha256').update(content).digest('hex').slice(0, 8);
+    const name = basename(real).replace(/[^\w.-]+/g, '-');
+    const dot = name.lastIndexOf('.');
+    const address = `/assets/${dot > 0 ? name.slice(0, dot) : name}-${hash}${dot > 0 ? name.slice(dot) : ''}`;
+    const target = resolve(outDir, address.slice(1));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+    copied.set(real, address);
+    return address;
+  };
+
+  const docs = collectLlmsDocs(sections);
+  for (const doc of docs) {
+    // An empty page still gets a copy (its title): the page links it.
+    if (!existsSync(doc.filePath)) continue;
+    const body = pageMarkdown({
+      raw: doc.markdown,
+      sourcePath: doc.filePath,
+      routePath: doc.routePath,
+      title: doc.title,
+      absolute,
+      assetUrl,
+      warn: (message) => console.warn(`  [clearify] ${message}`),
+    });
+    const path = markdownCopyPath(doc.routePath);
+    const target = resolve(outDir, path.slice(1));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, body);
+    doc.markdownPath = path;
+    doc.body = body;
+  }
+  console.log(`  Wrote ${docs.filter((d) => d.markdownPath).length} Markdown copies of pages.`);
+
+  const llmsConfig = { ...config, siteUrl };
+  const write = (path: string, content: string) => {
+    const target = resolve(outDir, path.slice(1));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+    console.log(`  Generated ${target} (${formatBytes(Buffer.byteLength(content, 'utf-8'))})`);
+  };
+
+  const plan = llmsPlan(config.hub?.projects ?? [], docs);
+  for (const { product, home, docs: own } of plan.products) {
+    const scope = { name: product.name, description: product.description };
+    write(`${home}/llms.txt`, generateLlmsTxt(llmsConfig, own, { scope }));
+    write(`${home}/llms-full.txt`, generateLlmsFullTxt(llmsConfig, own, { scope }));
+  }
+  // llms-full.txt stays the whole site in one file.
+  write('/llms.txt', generateLlmsTxt(llmsConfig, plan.listed, { products: plan.products.map((p) => p.product) }));
+  write('/llms-full.txt', generateLlmsFullTxt(llmsConfig, docs));
+}
+
+/**
+ * Which hub products get their own llms files (a `tab` project with pages,
+ * served below the site's root, at its base path), and which pages the
+ * site's llms.txt lists: its own, and those of a product without files.
+ */
+export function llmsPlan<D extends { product?: string }>(projects: HubProject[], docs: D[]) {
+  const products: { product: LlmsProduct; home: string; docs: D[] }[] = [];
+  const written = new Set<string>();
+  for (const project of projects) {
+    if (!project.productKey || project.placement.kind !== 'tab') continue;
+    const own = docs.filter((d) => d.product === project.productKey);
+    const home = (project.placement.basePath ?? project.homePath ?? '').replace(/\/+$/, '');
+    if (own.length === 0 || !home.startsWith('/')) continue;
+    products.push({ product: { name: project.name, llmsPath: `${home}/llms.txt`, description: project.description }, home, docs: own });
+    written.add(project.productKey);
+  }
+  return { products, listed: docs.filter((d) => !d.product || !written.has(d.product)) };
 }
 
 function generateRobotsTxt(siteUrl?: string): string {
@@ -387,7 +507,8 @@ export async function buildSite(options: BuildOptions = {}) {
     },
   };
 
-  await viteBuild(clientConfig);
+  const clientOutput = await viteBuild(clientConfig);
+  const emitted = emittedFiles(clientOutput, root);
   console.log('  Client build complete.');
 
   // --- Step 2: SSR Build ---
@@ -530,26 +651,11 @@ export async function buildSite(options: BuildOptions = {}) {
       console.log('  Generated sitemap.xml');
     }
 
-    // --- Step 6: Generate llms.txt + llms-full.txt ---
+    // --- Step 6: Markdown copies of the pages, llms.txt + llms-full.txt ---
     // The internal build writes them only when asked: they are the easiest
     // files to copy whole, and they list every page.
     const writeLlms = internal ? config.internal?.llmsTxt === true : config.generateLlmsTxt !== false;
-    if (writeLlms) {
-      const llmsConfig = { ...config, siteUrl };
-      const llmsDocs = collectLlmsDocs(sectionDataList);
-      const llmsTxt = generateLlmsTxt(llmsConfig, llmsDocs);
-      const llmsFullTxt = generateLlmsFullTxt(llmsConfig, llmsDocs);
-
-      const llmsTxtPath = resolve(outDir, 'llms.txt');
-      const llmsFullTxtPath = resolve(outDir, 'llms-full.txt');
-      writeFileSync(llmsTxtPath, llmsTxt);
-      writeFileSync(llmsFullTxtPath, llmsFullTxt);
-
-      const llmsTxtSize = Buffer.byteLength(llmsTxt, 'utf-8');
-      const llmsFullSize = Buffer.byteLength(llmsFullTxt, 'utf-8');
-      console.log(`  Generated ${llmsTxtPath} (${formatBytes(llmsTxtSize)})`);
-      console.log(`  Generated ${llmsFullTxtPath} (${formatBytes(llmsFullSize)})`);
-    }
+    if (writeLlms) writeMarkdownForAgents({ config, siteUrl, outDir, sections: sectionDataList, emitted });
   } finally {
     // --- Step 7: Cleanup SSR build ---
     rmSync(ssrOutDir, { recursive: true, force: true });

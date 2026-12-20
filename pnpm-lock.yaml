@@ -68,6 +68,9 @@ importers:
       mdast-util-to-hast:
         specifier: ^13.2.0
         version: 13.2.1
+      mdast-util-to-markdown:
+        specifier: ^2.2.3
+        version: 2.2.3
       mermaid:
         specifier: ^12.3.0
         version: 12.3.0

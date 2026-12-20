@@ -12,6 +12,14 @@ projects: [clearify]
 
 What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai/clearify), newest first. Each release says whether you need to change anything when you upgrade. Patch releases within a minor version are listed under it.
 
+## 2.17 (2026-12-20)
+
+- **New: a Markdown copy of every page.** The build publishes each page's Markdown at its address plus `.md` (`/guide/setup.md`, and `/index.md` for the home page), and each page written in Markdown links it at the top as **View as Markdown**. In the copy, links, `module:` links and images are absolute addresses, so it works wherever it is read; MDX imports, exports and `{expressions}` are left out. `clearify dev` serves the copies too. See [Markdown copies and llms.txt](./llms-txt.md).
+- **`llms.txt` links the Markdown copies,** and `llms-full.txt` holds the copies, so their links work outside the site too (relative links were left as written before).
+- **A hub writes `llms.txt` and `llms-full.txt` per product** beside its pages (`/shop/llms.txt`). The hub's own `llms.txt` lists its own pages and a `## Products` section linking each product's index; its `llms-full.txt` still holds everything.
+
+Upgrading: nothing to change. In a hub, an agent that read only the root `llms.txt` for a product's pages now follows its link under `## Products`. `generateLlmsTxt: false` turns off the copies and the page link with the llms files.
+
 ## 2.16 (2026-12-19)
 
 - **2.16.1: API references are less than half the weight.** The parts of a reference that repeat on every row (types, required markers, parameters, responses) and the sidebar's links are styled from the stylesheet instead of each element carrying its own styles. A reference page is about 60 percent smaller (a 161-operation reference went from 6.1 MB to 2.4 MB, 227 KB to 69 KB compressed), and it shows sooner. Nothing looks different.

@@ -16,6 +16,8 @@ interface RouteEntry {
   path: string;
   component: () => Promise<any>;
   frontmatter: { title?: string; description?: string };
+  /** Written in Markdown: it has a copy at `<route>.md`. */
+  markdown?: boolean;
 }
 
 export async function render(url: string): Promise<{ html: string; head: HeadData }> {
@@ -63,7 +65,7 @@ export async function render(url: string): Promise<{ html: string; head: HeadDat
                 path={matchedRoute?.path ?? url}
                 element={
                   matchedRoute ? (
-                    <PageArticle Component={Component} frontmatter={fm} links={links} url={url} />
+                    <PageArticle Component={Component} frontmatter={fm} links={links} url={url} markdown={matchedRoute.markdown} />
                   ) : (
                     // No page at this address: the same not-found page the
                     // browser shows, pre-rendered by the build as 404.html.

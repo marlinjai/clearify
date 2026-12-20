@@ -49,7 +49,7 @@ export default defineConfig({
 | `redirects` | `{ from, to, status? }[]` | `[]` | Written to `_redirects` in the output (Cloudflare Pages and Netlify read it). `from` is a path (`*` matches the rest), `to` a path (`:splat` inserts it) or an http(s) URL, `status` 301 (default), 302, 303, 307 or 308. See [Deployment](./deployment.md#removing-or-renaming-a-page). |
 | `internal` | `{ outDir?, siteUrl?, llmsTxt? }` | `{ outDir: './docs-dist-internal', llmsTxt: false }` | Options for `clearify build --internal`, the build that includes draft sections. Serve it only behind a sign-in. See [Internal docs behind a sign-in](./internal-docs.md). |
 | `includeRoadmap` | `boolean` | `false` | Publish the root `ROADMAP.md` as `/roadmap`. Off by default: only declared sections are published |
-| `generateLlmsTxt` | `boolean` | `true` | Emit `llms.txt` and `llms-full.txt` at build time for AI discoverability (see [llms.txt](./llms-txt.md)). Requires `siteUrl` |
+| `generateLlmsTxt` | `boolean` | `true` | Write a Markdown copy of every page (`<page address>.md`, linked as "View as Markdown"), `llms.txt` and `llms-full.txt` at build time, per product in a hub (see [Markdown copies and llms.txt](./llms-txt.md)). Requires `siteUrl` |
 | `hub` | `HubConfig` | - | Enable Hub Mode for multi-project dashboards (see [Hub Mode](#hub-mode)) |
 
 ## Mermaid Diagrams

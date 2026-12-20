@@ -22,7 +22,7 @@ pnpm exec clearify build --internal   # public + draft sections -> docs-dist-int
 - Includes every section, draft ones too, with the same navigation and search.
 - Writes to `internal.outDir` (default `./docs-dist-internal`). The build refuses an `internal.outDir` that is, contains or sits inside `outDir`, so a public deploy can never carry internal pages.
 - Marks every page `noindex, nofollow`, writes a `robots.txt` that disallows everything, and writes no `sitemap.xml`.
-- Writes no `llms.txt` or `llms-full.txt` unless you set `internal.llmsTxt: true`: they list every page and are the easiest files to copy whole.
+- Writes no `llms.txt`, `llms-full.txt` or Markdown copies of pages unless you set `internal.llmsTxt: true`: they hold every page and are the easiest files to copy whole.
 - Uses `internal.siteUrl` for canonical links, never your public `siteUrl`.
 - Prints a reminder that the output must be served behind a sign-in.
 - Leaves out any of your `headTags` that name an address (a canonical link, `og:url`, a robots tag), and never puts the `internal` options into the public site's scripts.

@@ -83,20 +83,20 @@ function isModuleLink(url: unknown): url is string {
  * The address of a `module:` link, or undefined (with a warning) when the
  * build cannot resolve it; the link is then left as written.
  */
-function moduleAddress(url: string, page: string): string | undefined {
+function moduleAddress(url: string, page: string, report: Warn = warn): string | undefined {
   const rest = url.slice('module:'.length);
   const cut = rest.search(/[?#]/);
   const suffix = cut === -1 ? '' : rest.slice(cut);
   const path = (cut === -1 ? rest : rest.slice(0, cut)).replace(/^\/+|\/+$/g, '');
   if (!path) {
-    warn(`${page}: the link "${url}" names no module; write module:<module>/<page>.`);
+    report(`${page}: the link "${url}" names no module; write module:<module>/<page>.`);
     return undefined;
   }
   if (moduleBases.length > 0) {
     const base = moduleBases.find((b) => path === b.slice(1) || path.startsWith(`${b.slice(1)}/`));
     if (!base) {
       const names = moduleBases.map((b) => b.slice(1)).sort().join(', ');
-      warn(`${page}: the link "${url}" names no module of this hub (modules: ${names}); it is left as written.`);
+      report(`${page}: the link "${url}" names no module of this hub (modules: ${names}); it is left as written.`);
       return undefined;
     }
     const address = `/${path}`;
@@ -104,7 +104,7 @@ function moduleAddress(url: string, page: string): string | undefined {
     return address + suffix;
   }
   if (hubUrl) return `${hubUrl}/${path}${suffix}`;
-  warn(`${page}: the link "${url}" needs a hub: build it in a hub, or set hubProject.hubUrl. It is left as written.`);
+  report(`${page}: the link "${url}" needs a hub: build it in a hub, or set hubProject.hubUrl. It is left as written.`);
   return undefined;
 }
 
@@ -217,6 +217,67 @@ function attribute(name: string, value: unknown) {
   return { type: 'mdxJsxAttribute', name, value };
 }
 
+/** What a link or image address of a page names: a page (its route) or a
+ * local file to publish (its absolute path). */
+export type LinkTarget = { route: string } | { file: string; suffix: string };
+
+/** Where a page's source file is served, and whether it is a folder page. */
+function sourceOf(sourcePath: string) {
+  const sourceRoute = pageRoutes.get(canonical(sourcePath));
+  // A page served at its folder (index.md at /guide) starts its links in
+  // that folder; any other page (README.md at /guide/README) in its parent.
+  const stem = basename(sourcePath).replace(/\.mdx?$/i, '').toLowerCase();
+  const folderPage = sourceRoute !== undefined && sourceRoute.split('/').pop()?.toLowerCase() !== stem;
+  return { sourceRoute, folderPage };
+}
+
+/**
+ * Resolves a relative address written in a page (`./setup.md#install`,
+ * `./images/a.png`), as the build does. Undefined, after a report, when it
+ * is not relative or names nothing this site publishes: it stays as written.
+ * The Markdown copies of pages use it too, with a silent report.
+ */
+export function resolveLinkTarget(url: string, kind: 'link' | 'image', sourcePath: string, report: Warn = warn): LinkTarget | undefined {
+  if (!isRelative(url)) return undefined;
+  const { path, suffix } = splitUrl(url);
+  if (!path) return undefined;
+  const fromDir = dirname(sourcePath);
+  const page = relative(process.cwd(), sourcePath) || sourcePath;
+  const target = resolve(fromDir, path);
+  if (kind === 'link') {
+    const route = pageRoute(target, path);
+    if (route) return { route: route + suffix };
+    if (!isFile(target)) {
+      // No page file and no file: an address beside this page, as its
+      // file reads (api.md at /x/api links ./api-reference to
+      // /x/api-reference), not from the served URL, whose trailing slash
+      // adds a level. This reaches pages without a Markdown file, such as
+      // an API reference; an address the site does not have is a typo.
+      const { sourceRoute, folderPage } = sourceOf(sourcePath);
+      const address = !MARKDOWN.has(extname(target)) && sourceRoute ? routeRelative(sourceRoute, folderPage, path) : undefined;
+      if (address && isKnownAddress(address)) return { route: address + suffix };
+      report(`${page}: the link "${url}" names no page or file of this site; it is left as written.`);
+      return undefined;
+    }
+  }
+  if (!isFile(target)) {
+    report(`${page}: the ${kind === 'image' ? 'image' : 'link'} "${url}" names no file; it is left as written.`);
+    return undefined;
+  }
+  if (!isInsideRoots(target)) {
+    report(`${page}: "${url}" lies outside the docs folder, so it is not published; it is left as written.`);
+    return undefined;
+  }
+  return { file: target, suffix };
+}
+
+/** The address of a `module:` link, or undefined (after a report) when the
+ * build cannot resolve it. */
+export function resolveModuleLink(url: string, sourcePath: string, report: Warn = warn): string | undefined {
+  if (!isModuleLink(url)) return undefined;
+  return moduleAddress(url, relative(process.cwd(), sourcePath) || sourcePath, report);
+}
+
 export function remarkRelativeLinks() {
   return (tree: Root, file: { path?: string; history?: string[]; data?: Record<string, unknown> }) => {
     const source = file.path ?? file.history?.[file.history.length - 1];
@@ -225,11 +286,6 @@ export function remarkRelativeLinks() {
     const fromDir = dirname(sourcePath);
     const page = relative(process.cwd(), sourcePath) || sourcePath;
     const imports = new Map<string, string>();
-    const sourceRoute = pageRoutes.get(canonical(sourcePath));
-    // A page served at its folder (index.md at /guide) starts its links in
-    // that folder; any other page (README.md at /guide/README) in its parent.
-    const stem = basename(sourcePath).replace(/\.mdx?$/i, '').toLowerCase();
-    const folderPage = sourceRoute !== undefined && sourceRoute.split('/').pop()?.toLowerCase() !== stem;
 
     const assetName = (target: string) => {
       const spec = importSpecifier(fromDir, target);
@@ -243,34 +299,9 @@ export function remarkRelativeLinks() {
 
     /** A page route, an asset import name, or undefined to leave it as written. */
     const resolveUrl = (url: string, kind: 'link' | 'image') => {
-      if (!isRelative(url)) return undefined;
-      const { path, suffix } = splitUrl(url);
-      if (!path) return undefined;
-      const target = resolve(fromDir, path);
-      if (kind === 'link') {
-        const route = pageRoute(target, path);
-        if (route) return { route: route + suffix };
-        if (!isFile(target)) {
-          // No page file and no file: an address beside this page, as its
-          // file reads (api.md at /x/api links ./api-reference to
-          // /x/api-reference), not from the served URL, whose trailing slash
-          // adds a level. This reaches pages without a Markdown file, such as
-          // an API reference; an address the site does not have is a typo.
-          const address = !MARKDOWN.has(extname(target)) && sourceRoute ? routeRelative(sourceRoute, folderPage, path) : undefined;
-          if (address && isKnownAddress(address)) return { route: address + suffix };
-          warn(`${page}: the link "${url}" names no page or file of this site; it is left as written.`);
-          return undefined;
-        }
-      }
-      if (!isFile(target)) {
-        warn(`${page}: the ${kind === 'image' ? 'image' : 'link'} "${url}" names no file; it is left as written.`);
-        return undefined;
-      }
-      if (!isInsideRoots(target)) {
-        warn(`${page}: "${url}" lies outside the docs folder, so it is not published; it is left as written.`);
-        return undefined;
-      }
-      return { asset: assetName(target), suffix };
+      const resolved = resolveLinkTarget(url, kind, sourcePath);
+      if (!resolved || 'route' in resolved) return resolved;
+      return { asset: assetName(resolved.file), suffix: resolved.suffix };
     };
 
     // Reference-style links and images read their address from a definition.

@@ -65,8 +65,10 @@ try {
   write(join(repo, 'docs', 'public', 'index.md'), '---\ntitle: Example Shop\nlayout: overview\nsummary: Orders and carts for an online shop.\naudience: Developers who add a shop to their site.\naccess: Install the package.\nquickstart: ./quickstart.md\nreference: ./api\nfeatures:\n  - title: Orders\n    description: List and filter orders.\n    href: module:shop#orders\n  - title: Paging\n    href: ./index.md#paging\n---\n## Orders\n\nHow orders work.\n\n## Paging\n\nLists come in pages.\n');
   // A screenshot beside the Markdown (over Vite's 4 KB inline limit, so it is
   // emitted as a file) and links written relative to the source file.
-  write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n\n![Create a project](./images/create.svg)\n\nBack to [the overview](./index.md#orders) or [a sheet](files/sheet.txt).\n');
+  write(join(repo, 'docs', 'public', 'quickstart.md'), '---\ntitle: Quickstart\n---\n# Quickstart\n\n![Create a project](./images/create.svg)\n\n![Dot](./images/dot.svg)\n\nBack to [the overview](./index.md#orders) or [a sheet](files/sheet.txt).\n');
   write(join(repo, 'docs', 'public', 'images', 'create.svg'), `<svg xmlns="http://www.w3.org/2000/svg" id="create-shot"><!-- ${'x'.repeat(5000)} --></svg>`);
+  // Under Vite's 4 KB limit: the page inlines it, the Markdown copy needs a file.
+  write(join(repo, 'docs', 'public', 'images', 'dot.svg'), '<svg xmlns="http://www.w3.org/2000/svg" id="dot"/>');
   write(join(repo, 'docs', 'public', 'files', 'sheet.txt'), `sheet ${'y'.repeat(5000)}`);
   write(
     join(repo, 'docs', 'public', 'openapi.json'),
@@ -167,7 +169,9 @@ try {
     const sitemap = existsSync(join(out, 'sitemap.xml')) ? readFileSync(join(out, 'sitemap.xml'), 'utf-8') : '';
     expect('sitemap lists the tab and its API reference', sitemap.includes('/shop/quickstart/') && sitemap.includes('/shop/api/'));
     const llms = existsSync(join(out, 'llms.txt')) ? readFileSync(join(out, 'llms.txt'), 'utf-8') : '';
-    expect('llms.txt lists the tab pages', llms.includes('/shop/quickstart'));
+    // In a hub a product's pages are listed in its own llms.txt, which the
+    // site's llms.txt links (checked with the Markdown copies below).
+    expect("llms.txt links the tab's own index", llms.includes('/shop/llms.txt'));
     const home = readFileSync(join(out, 'index.html'), 'utf-8');
     expect('the home title is the site name, not repeated', home.includes('<title>Example Hub</title>'), home.match(/<title>[^<]*<\/title>/)?.[0]);
     const themeStyle = home.match(/<style data-clearify-theme>([^<]*)<\/style>/)?.[1] ?? '';
@@ -220,6 +224,37 @@ try {
     expect('module: links resolve to the product pages, anchors kept', started.includes('href="/shop/quickstart"') && started.includes('href="/shop#orders"'), started.match(/<a href="[^"]*">(the shop quickstart|its orders)/g)?.join(' '));
     const builtCheck = spawnSync(process.execPath, [cli, 'check', '--built'], { cwd: ok.root, encoding: 'utf-8' });
     expect('clearify check --built passes on the hub build, anchors included', builtCheck.status === 0 && /none broken/.test(builtCheck.stdout), builtCheck.stdout + builtCheck.stderr);
+
+    // Markdown for readers and agents: a copy of every page at <route>.md whose
+    // links work outside the site, and llms files per product.
+    {
+      const md = existsSync(join(out, 'shop', 'quickstart.md')) ? readFileSync(join(out, 'shop', 'quickstart.md'), 'utf-8') : '';
+      const asset = (name) => md.match(new RegExp(`\\(https://hub\\.example\\.org(/assets/${name}-[\\w-]+\\.svg)\\)`))?.[1];
+      const shotFile = asset('create');
+      const dotFile = asset('dot');
+      expect(
+        'a page has a Markdown copy at <route>.md with absolute links and images',
+        md.startsWith('# Quickstart\n') && md.includes('[the overview](https://hub.example.org/shop#orders)') && !!shotFile && existsSync(join(out, shotFile.slice(1))) && !!dotFile && readFileSync(join(out, dotFile.slice(1)), 'utf-8').includes('id="dot"'),
+        md,
+      );
+      expect('the hub home has a copy at /index.md', existsSync(join(out, 'index.md')));
+      const quickHtml = readFileSync(join(out, 'shop', 'quickstart', 'index.html'), 'utf-8');
+      expect('each page links its Markdown copy', quickHtml.includes('href="/shop/quickstart.md"') && quickHtml.includes('View as Markdown'));
+      const shopLlms = existsSync(join(out, 'shop', 'llms.txt')) ? readFileSync(join(out, 'shop', 'llms.txt'), 'utf-8') : '';
+      const shopFull = existsSync(join(out, 'shop', 'llms-full.txt')) ? readFileSync(join(out, 'shop', 'llms-full.txt'), 'utf-8') : '';
+      expect(
+        'a product has its own llms.txt and llms-full.txt, linking the copies',
+        shopLlms.startsWith('# Example Shop\n') && shopLlms.includes('(https://hub.example.org/shop/quickstart.md)') && !shopLlms.includes('Get started') && shopFull.includes('Source: https://hub.example.org/shop/quickstart') && !shopFull.includes('./index.md'),
+        shopLlms,
+      );
+      const rootLlms = readFileSync(join(out, 'llms.txt'), 'utf-8');
+      expect(
+        "the hub's llms.txt lists its own pages and each product's index",
+        rootLlms.includes('## Products') && rootLlms.includes('[Example Shop](https://hub.example.org/shop/llms.txt)') && rootLlms.includes('/get-started.md') && !rootLlms.includes('/shop/quickstart.md'),
+        rootLlms,
+      );
+      expect("the hub's llms-full.txt still holds every page", readFileSync(join(out, 'llms-full.txt'), 'utf-8').includes('Source: https://hub.example.org/shop/quickstart'));
+    }
     const overviewHtml = readFileSync(join(out, 'shop', 'index.html'), 'utf-8');
     expect(
       'an overview page renders the template with resolved links, before its Markdown',
