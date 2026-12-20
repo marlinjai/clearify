@@ -28,7 +28,7 @@ export default defineConfig({
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `name` | `string` | the `package.json` name, else the folder name | Site name shown in header and footer |
+| `name` | `string` | the `package.json` name without its scope, else the folder name, title-cased (`example-shop` becomes "Example Shop") | Site name shown in header and footer |
 | `docsDir` | `string` | `'./docs'` | Path to docs folder (used when no `sections` defined) |
 | `outDir` | `string` | `'./docs-dist'` | Build output directory |
 | `port` | `number` | `4747` | Dev server port |

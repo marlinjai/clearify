@@ -172,7 +172,7 @@ sequenceDiagram
 
 ## Accordion
 
-Use an accordion for details most readers can skip: an FAQ, a long error list, optional steps. Group several with `AccordionGroup`.
+Use an accordion for details most readers can skip: frequently asked questions, a long error list, optional steps. Group several with `AccordionGroup`.
 
 <AccordionGroup>
   <Accordion title="Which Node.js version do I need?" defaultOpen>
@@ -263,11 +263,11 @@ A short hint on a word: hover over or tab to <Tooltip content="Cross-Origin Reso
 | `content` | `string` | required | The hint. |
 | `position` | `'top' \| 'bottom' \| 'left' \| 'right'` | `'top'` | Where it appears. |
 
-The hint shows on hover and on keyboard focus, Escape hides it, and screen readers read it as the word's description. On a touch screen a tap focuses the word and shows it. Keep it short, and never put something the reader needs only there.
+The hint shows on hover and on keyboard focus, Escape hides it, and screen readers read it as the word's description. On a touch screen a tap on the word shows it. Wrap plain text, not a link or button (those would get a second tab stop). Keep it short, and never put something the reader needs only there.
 
 ## OpenAPI
 
-Render an OpenAPI spec inline, grouped by tag, on any page:
+Render an OpenAPI spec (the standard description of an HTTP application programming interface, or API) inline, grouped by tag, on any page:
 
 ```mdx
 import spec from './openapi.json';

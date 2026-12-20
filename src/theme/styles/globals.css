@@ -1914,7 +1914,8 @@ a.clearify-project-card-link:hover,
   transform: translateY(-50%);
   margin-left: 6px;
 }
-.clearify-tooltip-wrapper:is(:hover, :focus-visible) > .clearify-tooltip {
+/* :focus, not :focus-visible: a tap on a touch screen focuses the word and shows it. */
+.clearify-tooltip-wrapper:is(:hover, :focus) > .clearify-tooltip {
   opacity: 1;
   visibility: visible;
 }

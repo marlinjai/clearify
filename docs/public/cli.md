@@ -27,17 +27,17 @@ Starts the development server; a page you save reloads in the browser. The [admi
 | `--port <port>` | `port` from the config, else `4747` | The port to listen on. |
 | `--host` | off | Listens on every network interface, so another device on your network can open the site. |
 
-The dev server also serves the [Markdown copy](./llms-txt.md) of each page at its address plus `.md`.
+When `siteUrl` is set (and `generateLlmsTxt` is not `false`), the dev server also serves the [Markdown copy](./llms-txt.md) of each page at its address plus `.md`.
 
 ## clearify build
 
-Builds the static site: one pre-rendered HTML file per page, the search index, `sitemap.xml`, `robots.txt`, `404.html`, `_redirects` when the config has `redirects`, and the [Markdown copies and llms files](./llms-txt.md). The output goes to `outDir` (default `./docs-dist`).
+Builds the static site: one pre-rendered HTML file per page, the search index, `sitemap.xml`, `robots.txt`, `404.html`, `_redirects` when the config has `redirects`, and, unless `generateLlmsTxt` is `false`, the [Markdown copies and llms files](./llms-txt.md) for AI agents. The output goes to `outDir` (default `./docs-dist`).
 
 | Option | What it does |
 |--------|--------------|
 | `--internal` | Builds the draft sections too, into `internal.outDir` (default `./docs-dist-internal`), with every page marked `noindex`, a `robots.txt` that disallows everything and no sitemap. Serve it behind a sign-in; see [Internal docs](./internal-docs.md). |
 
-The build fails, and exits `1`, when the config is invalid, when a hub tab that is `required` (the default) cannot be cloned or has no pages, or when an OpenAPI spec it needs is missing.
+The build fails, and exits `1`, when the config is invalid, when a hub tab that is `required` (the default) cannot be cloned or has no pages, or when an OpenAPI spec it needs (the standard JSON description of an HTTP application programming interface, or API) is missing.
 
 ## clearify check
 
@@ -48,7 +48,7 @@ Checks the docs. Without options it reads the Markdown sources: every internal l
 | `--frontmatter` | Checks only the frontmatter, not the links. |
 | `--built [dir]` | Checks the built site instead of the sources: every internal link and anchor of every page must resolve to a built page, file or heading. Run it after `clearify build`; `dir` defaults to `outDir`. It runs on its own, not together with `--public` or `--frontmatter`. |
 | `--public` | Checks the built output before you deploy it: every page must come from a public section, so a draft page cannot slip into the public site. See [Deployment](./deployment.md). |
-| `--deny-file <path>` | With `--public`: also fails when any built file contains a term from this list, one `category:term` per line. Without `--public` it is refused. |
+| `--deny-file <path>` | With `--public`: also fails when any built file contains a term from this list. One entry per line: a plain term, `<category>:<term>`, or `<category>:re:<regular expression>`, where the category is `client`, `partner`, `operator`, `person`, `host` or `term` (any other prefix is read as part of a plain term). Matching ignores case and accents; lines starting with `#` are comments. Without `--public` it is refused. |
 
 A typical CI step runs all three kinds:
 
@@ -74,7 +74,7 @@ Sets up Clearify in a project. Each file is only created when it does not exist 
 | `--no-internal` | | Does not create `docs/internal/`. |
 | `--no-claude-rules` | | Does not create `.claude/rules/clearify-docs.md`. |
 | `--hub` | off | Also registers the project with a documentation hub; see below. |
-| `--hub-token <token>` | | A GitHub personal access token for the hub's API calls, instead of signing in through the browser (needed when `CLEARIFY_GITHUB_CLIENT_ID` is not set). |
+| `--hub-token <token>` | | A GitHub personal access token for the hub's calls to GitHub, instead of signing in through the browser (needed when `CLEARIFY_GITHUB_CLIENT_ID` is not set). |
 | `--secret-mode <mode>` | `prompt` | How the project's `HUB_DISPATCH_TOKEN` secret is set: `prompt` asks, `auto` writes it through GitHub's API, `manual` prints the steps for GitHub's settings page, `skip` leaves it alone (when it is managed elsewhere). |
 | `--secret-pat <token>` | | The token to store as `HUB_DISPATCH_TOKEN` with `auto`. Other users of the machine can see command arguments, so prefer `prompt`, which asks for it hidden. |
 | `--rotate-secret` | off | With `auto`: writes `HUB_DISPATCH_TOKEN` even when the repository already has one. |

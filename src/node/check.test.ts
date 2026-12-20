@@ -49,6 +49,15 @@ describe('withoutCodeSpans', () => {
     expect(withoutCodeSpans('``a ` [x](./x.md) ``, then [y](./y.md)')).toContain('[y](./y.md)');
   });
 
+  it('treats an escaped backtick as text, so the link after it is still checked', () => {
+    expect(withoutCodeSpans('\\`[x](./gone.md)\\`')).toContain('[x](./gone.md)');
+  });
+
+  it('keeps a backslash inside a span literal, so the span still closes', () => {
+    expect(withoutCodeSpans('`a\\` [y](./y.md)')).toContain('[y](./y.md)');
+    expect(withoutCodeSpans('`a\\` [y](./y.md)')).not.toContain('a\\');
+  });
+
   it('keeps an unclosed backtick as text, so a link after it is still checked', () => {
     expect(withoutCodeSpans('a stray ` and [z](./z.md)')).toContain('[z](./z.md)');
   });

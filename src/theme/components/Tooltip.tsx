@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 interface TooltipProps {
   children: React.ReactNode;
@@ -27,12 +27,26 @@ export function tooltipShift(left: number, right: number, viewportWidth: number)
 export function Tooltip({ children, content, position = 'top' }: TooltipProps) {
   const id = useId();
   const tip = useRef<HTMLSpanElement>(null);
+  const wrapper = useRef<HTMLSpanElement>(null);
   const [dismissed, setDismissed] = useState(false);
   const [shift, setShift] = useState(0);
+  // Shown because of the pointer or focus: Escape must hide it either way
+  // (WCAG 1.4.13), not only while the wrapper itself has focus.
+  const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDismissed(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
 
   // Above or below the text, a hint near the window's edge would be cut off:
   // measure where it sits unshifted and move it back inside.
   const place = () => {
+    setActive(true);
     const el = tip.current;
     if (!el || (position !== 'top' && position !== 'bottom')) return;
     const box = el.getBoundingClientRect();
@@ -42,17 +56,23 @@ export function Tooltip({ children, content, position = 'top' }: TooltipProps) {
 
   return (
     <span
+      ref={wrapper}
       className={`clearify-tooltip-wrapper${dismissed ? ' clearify-tooltip-wrapper--dismissed' : ''}`}
       // Focusable, so a keyboard reaches the hint too.
       tabIndex={0}
       aria-describedby={id}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') setDismissed(true);
-      }}
       onFocus={place}
       onMouseEnter={place}
-      onBlur={() => setDismissed(false)}
-      onMouseLeave={() => setDismissed(false)}
+      onBlur={() => {
+        setDismissed(false);
+        setActive(false);
+      }}
+      onMouseLeave={() => {
+        // Still focused: stay dismissed until focus leaves too.
+        if (wrapper.current?.contains(document.activeElement)) return;
+        setDismissed(false);
+        setActive(false);
+      }}
     >
       {children}
       <span

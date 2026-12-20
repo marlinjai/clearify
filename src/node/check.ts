@@ -156,12 +156,19 @@ function validateFrontmatter(doc: DocFile, userRoot: string): FrontmatterIssue[]
 /**
  * A line with its inline code spans blanked out (CommonMark: a run of
  * backticks opens a span that the next run of the same length closes; an
- * unclosed run is literal text). Lengths are kept, so columns still match.
+ * unclosed run is literal text, and an escaped backtick opens nothing; inside
+ * a span a backslash is literal). Lengths are kept, so columns still match.
  */
 export function withoutCodeSpans(line: string): string {
   let out = '';
   let i = 0;
   while (i < line.length) {
+    // A backslash escapes the next character: \` is a literal backtick, not a span.
+    if (line[i] === '\\' && i + 1 < line.length) {
+      out += line.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
     if (line[i] !== '`') {
       out += line[i++];
       continue;

@@ -60,6 +60,8 @@ A built file contains a term from your deny list. The output names the file and 
 
 ## API reference
 
+The reference page generated from an OpenAPI spec (the standard description of an HTTP application programming interface, or API).
+
 **`... not found.`**, **`... is not valid JSON`**, **`... has no "paths" object, so it is not an OpenAPI document.`**
 The `openapi.spec` path is relative to the project folder (in a hub tab: to its docs folder) and must name an OpenAPI document in JSON. For a NestJS application, `clearify openapi:generate` writes one; see the [command line](./cli.md#clearify-openapigenerate).
 
