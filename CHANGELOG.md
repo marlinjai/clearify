@@ -1,3 +1,10 @@
+## [2.18.1](https://github.com/marlinjai/clearify/compare/v2.18.0...v2.18.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* a new project builds, init flags work, and Clearify's own docs to the bar ([#46](https://github.com/marlinjai/clearify/issues/46)) ([9e07a9f](https://github.com/marlinjai/clearify/commit/9e07a9fc1460bb518ab86e1011f2151426cb51a4))
+
 # [2.18.0](https://github.com/marlinjai/clearify/compare/v2.17.0...v2.18.0) (2026-12-20)
 
 
