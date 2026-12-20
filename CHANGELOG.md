@@ -1,3 +1,10 @@
+# [2.19.0](https://github.com/marlinjai/clearify/compare/v2.18.1...v2.19.0) (2026-12-20)
+
+
+### Features
+
+* **overview:** links in Get access, and older anchors on the template's sections ([#47](https://github.com/marlinjai/clearify/issues/47)) ([97d0f0f](https://github.com/marlinjai/clearify/commit/97d0f0f0ad7a00d6e64a760bce4b7a97e479f101))
+
 ## [2.18.1](https://github.com/marlinjai/clearify/compare/v2.18.0...v2.18.1) (2026-12-20)
 
 
