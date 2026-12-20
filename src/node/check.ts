@@ -4,8 +4,8 @@ import matter from 'gray-matter';
 import { loadUserConfig, resolveConfig, resolveSections } from '../core/config.js';
 import { resolveRootFiles, scanDocs, type DocFile } from '../core/navigation.js';
 import type { DocType, DocStatus } from '../types/index.js';
-import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewProblems } from '../core/overview.js';
-import { headingSlug } from '../core/heading-ids.js';
+import { LAYOUTS, OVERVIEW_SECTION_IDS, overviewAnchors, overviewProblems } from '../core/overview.js';
+import { headingSlug, HeadingSlugger } from '../core/heading-ids.js';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfm } from 'micromark-extension-gfm';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
@@ -136,7 +136,8 @@ function validateFrontmatter(doc: DocFile, userRoot: string): FrontmatterIssue[]
       }
       // The template writes the title and the Features and Get access
       // sections: the body starts at a ## of its own and repeats neither.
-      for (const message of overviewBodyProblems(body, /\.mdx$/i.test(doc.filePath))) {
+      const aliases = overviewAnchors(rawFm);
+      for (const message of overviewBodyProblems(body, /\.mdx$/i.test(doc.filePath), [...aliases.features, ...aliases.access])) {
         issues.push({ file: rel, field: 'body', message, severity: 'error' });
       }
     }
@@ -274,9 +275,10 @@ function plainText(node: any): string {
  * tree, so setext headings, multi-line imports and comments read right:
  * content before its first ## section (it would read as part of Get access),
  * a # heading (the template writes the title), and a heading whose id would
- * be the template's own ("features", "get-access") at any level.
+ * be the template's own ("features", "get-access") or one of its `anchors`, at any level.
  */
-export function overviewBodyProblems(body: string, mdx: boolean): string[] {
+export function overviewBodyProblems(body: string, mdx: boolean, aliases: string[] = []): string[] {
+  const taken = new Set([...OVERVIEW_IDS, ...aliases]);
   let tree: any;
   try {
     tree = fromMarkdown(body, {
@@ -297,11 +299,28 @@ export function overviewBodyProblems(body: string, mdx: boolean): string[] {
       problems.push(`${what}: an overview page's body starts with a ## section; put it under one, or into summary`);
     }
   }
+  // Ids as the body's headings get them in order (a repeated "Setup" is
+  // setup-1), so an anchor equal to a numbered id is caught too.
+  const slugger = new HeadingSlugger();
+  const clash = (label: string) => problems.push(`${label} would share an id with the overview's own section; name it differently`);
   const visit = (node: any) => {
     if (node.type === 'heading') {
       const text = plainText(node).trim();
       if (node.depth === 1) problems.push(`"# ${text}": an overview page's title comes from its frontmatter; start the body at ##`);
-      else if (OVERVIEW_IDS.has(headingSlug(text))) problems.push(`"${'#'.repeat(node.depth)} ${text}" would share an id with the overview's own section; name it differently`);
+      else {
+        const numbered = slugger.slug(text);
+        if (taken.has(headingSlug(text)) || taken.has(numbered)) clash(`"${'#'.repeat(node.depth)} ${text}"`);
+      }
+    }
+    // A heading written as JSX or HTML with its own id.
+    if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && /^h[1-6]$/.test(node.name ?? '')) {
+      const id = (node.attributes ?? []).find((a: any) => a.type === 'mdxJsxAttribute' && a.name === 'id')?.value;
+      if (typeof id === 'string' && taken.has(id)) clash(`<${node.name} id="${id}">`);
+    }
+    if (node.type === 'html') {
+      for (const m of String(node.value).matchAll(/<(h[1-6])\b[^>]*\sid\s*=\s*["']([^"']+)["']/gi)) {
+        if (taken.has(m[2])) clash(`<${m[1]} id="${m[2]}">`);
+      }
     }
     if (Array.isArray(node.children)) node.children.forEach(visit);
   };
@@ -453,7 +472,9 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     // A page served at its folder (index.md at /guide) starts its links in
     // that folder; any other page (README.md at /guide/README) in its parent.
     const stem = (doc.filePath.split(/[\\/]/).pop() ?? '').replace(/\.mdx?$/i, '');
-    const folderPage = doc.routePath.split('/').pop()?.toLowerCase() !== stem.toLowerCase();
+    // An index.md is always its folder's page, also in a folder that is itself
+    // named "index" (as TypeDoc writes them), whose address ends in /index.
+    const folderPage = stem.toLowerCase() === 'index' || doc.routePath.split('/').pop()?.toLowerCase() !== stem.toLowerCase();
     const code = codeLines(lines);
     // Inline code spans may run over several lines of one paragraph, so they
     // are blanked per paragraph; the line breaks stay, so line numbers hold.

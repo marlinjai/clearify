@@ -5,7 +5,7 @@ import { gfm } from 'micromark-extension-gfm';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { mdxjs } from 'micromark-extension-mdxjs';
 import { mdxFromMarkdown } from 'mdast-util-mdx';
-import { overviewMarkdown, OVERVIEW_SECTION_IDS } from './overview.js';
+import { overviewAnchors, overviewMarkdown, OVERVIEW_SECTION_IDS } from './overview.js';
 import { HeadingSlugger } from './heading-ids.js';
 import { operationAnchorId } from './openapi-anchors.js';
 import type { OpenAPITagGroup } from './openapi-parser.js';
@@ -179,8 +179,13 @@ export function pageRecords(raw: string, routePath: string, fallbackTitle: strin
   visit(tree);
   for (const def of rendered) def.children?.forEach(visit);
   const slugger = new HeadingSlugger();
-  // The overview template's own section ids are never a body heading's.
-  if (overview) for (const id of Object.values(OVERVIEW_SECTION_IDS)) slugger.add(id);
+  // The overview template's own section ids and their older anchors are never
+  // a body heading's: reserved as the page build reserves them
+  // (remarkRelativeLinks, on any layout: overview page).
+  if (data.layout === 'overview') {
+    const aliases = overviewAnchors(data);
+    for (const id of [...Object.values(OVERVIEW_SECTION_IDS), ...aliases.features, ...aliases.access]) slugger.add(id);
+  }
   // The footnote footer's label is printed with this id before any body heading takes a slug.
   if (rendered.length) slugger.add('footnote-label');
   const anchors = new Map<any, string>();

@@ -62,6 +62,26 @@ describe('ModuleOverview on the server', () => {
     expect(html).toContain('<p>Install the package.</p><p>Then ask for a key.</p>');
   });
 
+  it('renders links and code in access, through the addresses the build resolved', () => {
+    const overview = overviewOf({
+      ...frontmatter,
+      access: 'Sign in at [the dashboard](https://app.example.com).\n\nRead [Installation](./installation.md), then run `npm install x`.',
+      anchors: { features: 'what-you-can-do', access: ['getting-access', 'access'] },
+    })!;
+    const out = renderToString(
+      <MemoryRouter>
+        <ModuleOverview overview={overview} links={{ './installation.md': '/shop/installation' }} />
+      </MemoryRouter>,
+    );
+    expect(out).toContain('<a href="https://app.example.com" class="clearify-overview-access-link">the dashboard</a>');
+    expect(out).toContain('href="/shop/installation"');
+    expect(out).toContain('<code>npm install x</code>');
+    expect(out).not.toContain('[Installation]');
+    // The older ids sit inside the template's headings, so they land there.
+    expect(out).toMatch(/<h2 id="features"><span id="what-you-can-do" class="clearify-anchor-alias"><\/span>Features<\/h2>/);
+    expect(out).toMatch(/<h2 id="get-access"><span id="getting-access" class="clearify-anchor-alias"><\/span><span id="access" class="clearify-anchor-alias"><\/span>Get access<\/h2>/);
+  });
+
   it('falls back to the written address without build links', () => {
     expect(render()).toContain('href="./quickstart.md"');
   });

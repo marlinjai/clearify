@@ -25,6 +25,13 @@ describe('pageRecords', () => {
     expect(paths).toEqual(['/p', '/p#setup', '/p#setup-1', '/p#setup-3']);
   });
 
+  it('links a body heading by the id the page gives it, past the overview anchors', () => {
+    const raw = '---\nlayout: overview\ntitle: Example Shop\nsummary: S.\naudience: A.\naccess: Ask.\nquickstart: ./q.md\nreference: ./api\nfeatures:\n  - title: F\n    href: ./f.md\nanchors:\n  access: setup-1\n---\n## Setup\n\nOne.\n\n## Setup\n\nTwo.\n';
+    const paths = pageRecords(raw, '/shop', 'x', false).filter((r) => r.kind === 'section').map((r) => r.path);
+    // The page reserves setup-1 for the alias, so the second Setup is setup-2 there too.
+    expect(paths).toEqual(['/shop#setup', '/shop#setup-2']);
+  });
+
   it('indexes an overview page\'s template text, and falls back to the given title', () => {
     const raw = '---\nlayout: overview\ntitle: Example Shop\nsummary: Orders and carts.\naudience: Developers.\naccess: Ask for a key.\nquickstart: ./q.md\nreference: ./api\nfeatures:\n  - title: Refunds\n    href: ./r.md\n---\n## How it works\n\nBody.\n';
     const [page] = pageRecords(raw, '/shop', 'x', false);

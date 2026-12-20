@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { OVERVIEW_SECTION_IDS, type Overview } from '../core/overview.js';
+import { OVERVIEW_SECTION_IDS, inlineParts, type Overview } from '../core/overview.js';
 
 interface ModuleOverviewProps {
   overview: Overview;
@@ -23,6 +23,17 @@ function FeatureCard({ title, description, href }: { title: string; description?
       <span id={`${id}-t`} className="clearify-overview-feature-title">{title}</span>
       {description && <span id={`${id}-d`} className="clearify-overview-feature-description">{description}</span>}
     </Anchor>
+  );
+}
+
+/** Empty targets for a section's older ids, so `#getting-access` still lands on Get access. */
+function Aliases({ ids }: { ids: string[] }) {
+  return (
+    <>
+      {ids.map((id) => (
+        <span key={id} id={id} className="clearify-anchor-alias" />
+      ))}
+    </>
   );
 }
 
@@ -49,7 +60,10 @@ export function ModuleOverview({ overview, links }: ModuleOverviewProps) {
         </Anchor>
       </div>
 
-      <h2 id={OVERVIEW_SECTION_IDS.features}>Features</h2>
+      <h2 id={OVERVIEW_SECTION_IDS.features}>
+        <Aliases ids={overview.anchors.features} />
+        Features
+      </h2>
       <ul className="clearify-overview-features">
         {overview.features.map((feature, i) => (
           <li key={`${i} ${feature.title}`}>
@@ -58,9 +72,24 @@ export function ModuleOverview({ overview, links }: ModuleOverviewProps) {
         ))}
       </ul>
 
-      <h2 id={OVERVIEW_SECTION_IDS.access}>Get access</h2>
+      <h2 id={OVERVIEW_SECTION_IDS.access}>
+        <Aliases ids={overview.anchors.access} />
+        Get access
+      </h2>
       {overview.access.split(/\n\s*\n/).map((paragraph, i) => (
-        <p key={i}>{paragraph}</p>
+        <p key={i}>
+          {inlineParts(paragraph).map((part, j) =>
+            part.kind === 'link' ? (
+              <Anchor key={j} href={to(part.href)} className="clearify-overview-access-link">
+                {part.text}
+              </Anchor>
+            ) : part.kind === 'code' ? (
+              <code key={j}>{part.value}</code>
+            ) : (
+              <React.Fragment key={j}>{part.value}</React.Fragment>
+            ),
+          )}
+        </p>
       ))}
     </div>
   );
