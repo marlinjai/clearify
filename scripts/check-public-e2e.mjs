@@ -76,6 +76,11 @@ try {
   mkdirSync(join(root, 'docs', 'public', 'sub'), { recursive: true });
   writeFileSync(join(root, 'docs', 'public', 'sub', 'index.md'), '---\ntitle: Sub\n---\n# Sub\n\nSee [the page](./page.md) and [storage](module:storage/quickstart).\n\n```md\n[an example](./not-a-page.md)\n```\n');
   writeFileSync(join(root, 'docs', 'public', 'sub', 'page.md'), '---\ntitle: Page\n---\n# Page\n');
+  // A folder named "index" (TypeDoc writes reference/<package>/index/index.md):
+  // its index.md links from that folder too.
+  mkdirSync(join(root, 'docs', 'public', 'sub', 'index', 'classes'), { recursive: true });
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'index', 'index.md'), '---\ntitle: Package\n---\n# Package\n\n[Client](classes/Client.md)\n');
+  writeFileSync(join(root, 'docs', 'public', 'sub', 'index', 'classes', 'Client.md'), '---\ntitle: Client\n---\n# Client\n');
   // README.md is a page of its own (/sub/README), so its links start in /sub
   // like any page's. A ```` fence holds a ``` line; a ```js line inside a
   // fence does not close it; a ~~~ fence holds ``` too.

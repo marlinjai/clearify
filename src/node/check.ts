@@ -455,7 +455,9 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     // A page served at its folder (index.md at /guide) starts its links in
     // that folder; any other page (README.md at /guide/README) in its parent.
     const stem = (doc.filePath.split(/[\\/]/).pop() ?? '').replace(/\.mdx?$/i, '');
-    const folderPage = doc.routePath.split('/').pop()?.toLowerCase() !== stem.toLowerCase();
+    // An index.md is always its folder's page, also in a folder that is itself
+    // named "index" (as TypeDoc writes them), whose address ends in /index.
+    const folderPage = stem.toLowerCase() === 'index' || doc.routePath.split('/').pop()?.toLowerCase() !== stem.toLowerCase();
     const code = codeLines(lines);
     // Inline code spans may run over several lines of one paragraph, so they
     // are blanked per paragraph; the line breaks stay, so line numbers hold.
