@@ -1,3 +1,10 @@
+## [2.19.1](https://github.com/marlinjai/clearify/compare/v2.19.0...v2.19.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **theme:** tables on a phone keep readable columns and show that they scroll ([#48](https://github.com/marlinjai/clearify/issues/48)) ([d070edb](https://github.com/marlinjai/clearify/commit/d070edb5c870ce877a343505c8e67093a19dd665))
+
 # [2.19.0](https://github.com/marlinjai/clearify/compare/v2.18.1...v2.19.0) (2026-12-20)
 
 
