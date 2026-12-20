@@ -105,13 +105,20 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
     // took over, and ends past the target. The reader's own scrolling, a key
     // or a touch ends the hold at once.
     let held = false;
-    const release = () => { held = false; };
     const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const release = () => {
+      held = false;
+      for (const name of inputs) window.removeEventListener(name, release, { capture: true });
+    };
     const hold = (target: HTMLElement, place: number, quietSince: number, started: number) => {
       if (!held) return;
       const now = performance.now();
       if (Math.abs(target.getBoundingClientRect().top - place) > 1) {
         target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        // Hold where the correction lands: at the end of a page the scroll
+        // stops short of the header, and comparing against the first place
+        // would correct again on every frame.
+        place = target.getBoundingClientRect().top;
         quietSince = now;
       }
       if (now - quietSince < SETTLE_MS && now - started < SETTLE_MAX_MS) {
@@ -132,14 +139,16 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
       target.focus({ preventScroll: true });
       held = true;
       for (const name of inputs) window.addEventListener(name, release, { capture: true, passive: true });
+      // Measured now, right after placing: a scroll before the next frame is
+      // one to undo, not the place to hold.
+      const place = target.getBoundingClientRect().top;
       const now = performance.now();
-      frame = requestAnimationFrame(() => hold(target, target.getBoundingClientRect().top, now, now));
+      frame = requestAnimationFrame(() => hold(target, place, now, now));
     };
     frame = requestAnimationFrame(show);
     return () => {
       cancelAnimationFrame(frame);
       release();
-      for (const name of inputs) window.removeEventListener(name, release, { capture: true });
     };
     // location.key: choosing the same section again shows it again.
   }, [page, location.hash, location.key]);

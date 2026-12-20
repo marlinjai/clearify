@@ -994,7 +994,8 @@ html:not(.dark) .clearify-only-dark {
   font-weight: 600;
   color: var(--clearify-text);
 }
-.clearify-oa-deprecated-text {
+/* Compound, so it wins over the name and path rules whatever their order. */
+:is(.clearify-oa-name, .clearify-oa-path).clearify-oa-deprecated-text {
   color: var(--clearify-text-tertiary);
   text-decoration: line-through;
 }

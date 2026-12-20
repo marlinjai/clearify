@@ -15,17 +15,20 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { brokenLinksOf } from './hub-canary.mjs';
 
-const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'clearify.js');
-const work = mkdtempSync(join(tmpdir(), 'clearify-hub-e2e-'));
-// HUB_E2E_PART=site or canary runs one half (CI runs them as parallel jobs, to
-// stay within its time budget); unset runs both. Each half builds the fixture hub.
+// HUB_E2E_PART=site, canary or baseline runs one part (CI runs them as
+// parallel jobs, to stay within its time budget); unset runs all of them. Each
+// part builds the fixture hub. canary: the canary against no baseline;
+// baseline: against a baseline, a broken hub, and check --public.
 const part = process.env.HUB_E2E_PART ?? 'all';
-if (!['all', 'site', 'canary'].includes(part)) {
-  console.error(`HUB_E2E_PART must be site or canary, not ${part}`);
+if (!['all', 'site', 'canary', 'baseline'].includes(part)) {
+  console.error(`HUB_E2E_PART must be site, canary or baseline, not ${part}`);
   process.exit(2);
 }
-const runSite = part !== 'canary';
-const runCanary = part !== 'site';
+const runSite = part === 'all' || part === 'site';
+const runCanary = part !== 'site'; // canary and baseline share the git setup
+
+const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'clearify.js');
+const work = mkdtempSync(join(tmpdir(), 'clearify-hub-e2e-'));
 
 let failed = false;
 
@@ -372,7 +375,9 @@ try {
       {
         const id = 'tag/Accounts/get/accounts/a';
         const direct = await openAt(id);
-        await direct.evaluate(() => scrollBy({ top: 292, behavior: 'instant' }));
+        // Live, the late scroll came 130 ms and more after the card was placed.
+      await new Promise((r) => setTimeout(r, 300));
+      await direct.evaluate(() => scrollBy({ top: 292, behavior: 'instant' }));
         await new Promise((r) => setTimeout(r, 1200));
         const at = await cardTop(direct, id);
         expect('an operation address opened directly keeps its card below the header after a late scroll', typeof at.top === 'number' && at.top >= at.header - 1 && at.top <= at.header + 40, JSON.stringify(at));
@@ -400,7 +405,10 @@ try {
           for (const card of document.querySelectorAll('.clearify-operation-card')) {
             const edge = card.getBoundingClientRect().right;
             for (const el of card.querySelectorAll('*')) {
-              if (el.closest('pre') && el.tagName !== 'PRE') continue; // code scrolls in its box
+              // Inside a box that scrolls on its own (code, the example tabs) is fine.
+            let scroller = el.parentElement;
+            while (scroller && scroller !== card && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+            if (scroller && scroller !== card) continue;
               const r = el.getBoundingClientRect();
               if (r.width > 0 && r.right > edge + 0.5) wide.push(`${card.id} ${el.tagName}.${el.getAttribute('class') ?? ''} +${Math.round(r.right - edge)}`);
             }
@@ -433,48 +441,53 @@ try {
     write(join(ok.root, 'node_modules', 'example-pkg', 'index.js'), '');
     // The fixture's own build above filled node_modules/.cache; start clean.
     rmSync(join(ok.root, 'node_modules', '.cache'), { recursive: true, force: true });
-    const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
-    expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
-    // --prebuild runs what the hub's CI runs before the build (a generated page).
-    const pagesOf = (out) => Number(out.match(/info {2}(\d+) pages;/)?.[1] ?? NaN);
-    const canaryPre = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "printf -- '---\\ntitle: Generated\\n---\\n# Generated\\n' > docs/generated.md"], { encoding: 'utf-8' });
-    expect('the canary runs --prebuild in its snapshot before the build', canaryPre.status === 0 && pagesOf(canaryPre.stdout) === pagesOf(canaryOk.stdout) + 1, `${canaryPre.stdout}\n${canaryPre.stderr}`.slice(-1500));
-    const canaryPreFail = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', 'echo generator broke; exit 3'], { encoding: 'utf-8' });
-    expect('a failing --prebuild fails the canary, with its output', canaryPreFail.status !== 0 && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('the prebuild command failed in the candidate snapshot') && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('generator broke'), `${canaryPreFail.stdout}\n${canaryPreFail.stderr}`.slice(-1500));
-    const canaryPreLoud = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "head -c 2000000 /dev/zero | tr '\\0' x"], { encoding: 'utf-8' });
-    expect('a --prebuild with more than 1 MiB of output runs to its end', canaryPreLoud.status === 0, `${canaryPreLoud.stdout}\n${canaryPreLoud.stderr}`.slice(-1500));
-    expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
-    // A baseline that builds one page more: the canary reports it as dropped.
-    const fakeBaseline = join(work, 'baseline-cli.mjs');
-    write(
-      fakeBaseline,
-      `import { spawnSync } from 'node:child_process';\nimport { mkdirSync, writeFileSync } from 'node:fs';\n` +
-        `const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\n` +
-        `mkdirSync('docs-dist/retired', { recursive: true });\nwriteFileSync('docs-dist/retired/index.html', '');\nprocess.exit(r.status ?? 1);\n`,
-    );
-    const dropped = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline], { encoding: 'utf-8' });
-    expect('the canary fails on a page the baseline builds and the candidate drops', dropped.status === 1 && dropped.stdout.includes('- /retired') && /hub canary: FAILED, \d+ pages, compared with .*: 0 added, 1 dropped/.test(dropped.stdout), dropped.stdout.slice(-1500));
-    const allowed = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline, '--allow-removed', 'the retired page moved'], { encoding: 'utf-8' });
-    expect('--allow-removed accepts dropped pages with a reason', allowed.status === 0 && allowed.stdout.includes('dropped pages accepted: the retired page moved'), allowed.stdout.slice(-1500));
-    const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
-    broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
-    write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);
-    gitIn(ok.root, 'commit', '-q', '-am', 'break the tab');
-    const canaryBroken = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
-    expect('the hub canary fails when the candidate cannot build the hub', canaryBroken.status === 1 && canaryBroken.stdout.includes('the candidate cannot build the hub'), canaryBroken.stdout.slice(-1500));
-    gitIn(ok.root, 'reset', '-q', '--hard', 'HEAD~1');
+    if (part !== 'baseline') {
+      const canaryOk = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+      expect('the hub canary passes on a hub the candidate builds', canaryOk.status === 0 && canaryOk.stdout.includes('hub canary: passed'), `${canaryOk.stdout}\n${canaryOk.stderr}`.slice(-1500));
+      // --prebuild runs what the hub's CI runs before the build (a generated page).
+      const pagesOf = (out) => Number(out.match(/info {2}(\d+) pages;/)?.[1] ?? NaN);
+      const canaryPre = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "printf -- '---\\ntitle: Generated\\n---\\n# Generated\\n' > docs/generated.md"], { encoding: 'utf-8' });
+      expect('the canary runs --prebuild in its snapshot before the build', canaryPre.status === 0 && pagesOf(canaryPre.stdout) === pagesOf(canaryOk.stdout) + 1, `${canaryPre.stdout}\n${canaryPre.stderr}`.slice(-1500));
+      const canaryPreFail = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', 'echo generator broke; exit 3'], { encoding: 'utf-8' });
+      expect('a failing --prebuild fails the canary, with its output', canaryPreFail.status !== 0 && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('the prebuild command failed in the candidate snapshot') && `${canaryPreFail.stdout}${canaryPreFail.stderr}`.includes('generator broke'), `${canaryPreFail.stdout}\n${canaryPreFail.stderr}`.slice(-1500));
+      const canaryPreLoud = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none', '--prebuild', "head -c 2000000 /dev/zero | tr '\\0' x"], { encoding: 'utf-8' });
+      expect('a --prebuild with more than 1 MiB of output runs to its end', canaryPreLoud.status === 0, `${canaryPreLoud.stdout}\n${canaryPreLoud.stderr}`.slice(-1500));
+      expect('the canary writes no cache into the hub checkout', !existsSync(join(ok.root, 'node_modules', '.cache')));
+    }
 
-    const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
-    expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
-    // A page outside every section and hub tab must still be reported: the wider
-    // scan may not hide a stray page.
-    write(join(out, 'stray-page', 'index.html'), '<html><body>stray</body></html>');
-    write(join(out, 'shop-extra', 'index.html'), '<html><body>stray beside a tab</body></html>');
-    const stray = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
-    const strayOut = `${stray.stdout}\n${stray.stderr}`;
-    expect('check --public still fails on a page outside every section and hub tab', stray.status !== 0 && strayOut.includes('/stray-page'), strayOut.slice(-1200));
-    expect('a stray page whose path only starts like a tab path is reported too', strayOut.includes('/shop-extra'), strayOut.slice(-1200));
+    if (part !== 'canary') {
+      // A baseline that builds one page more: the canary reports it as dropped.
+      const fakeBaseline = join(work, 'baseline-cli.mjs');
+      write(
+        fakeBaseline,
+        `import { spawnSync } from 'node:child_process';\nimport { mkdirSync, writeFileSync } from 'node:fs';\n` +
+          `const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\n` +
+          `mkdirSync('docs-dist/retired', { recursive: true });\nwriteFileSync('docs-dist/retired/index.html', '');\nprocess.exit(r.status ?? 1);\n`,
+      );
+      const dropped = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline], { encoding: 'utf-8' });
+      expect('the canary fails on a page the baseline builds and the candidate drops', dropped.status === 1 && dropped.stdout.includes('- /retired') && /hub canary: FAILED, \d+ pages, compared with .*: 0 added, 1 dropped/.test(dropped.stdout), dropped.stdout.slice(-1500));
+      const allowed = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline-cli', fakeBaseline, '--allow-removed', 'the retired page moved'], { encoding: 'utf-8' });
+      expect('--allow-removed accepts dropped pages with a reason', allowed.status === 0 && allowed.stdout.includes('dropped pages accepted: the retired page moved'), allowed.stdout.slice(-1500));
+      const broken = JSON.parse(readFileSync(join(ok.root, 'clearify.config.mjs'), 'utf-8').replace(/^export default /, '').replace(/;\s*$/, ''));
+      broken.hub.projects[0] = { ...broken.hub.projects[0], source: { ...broken.hub.projects[0].source, path: 'docs/missing' } };
+      write(join(ok.root, 'clearify.config.mjs'), `export default ${JSON.stringify(broken)};\n`);
+      gitIn(ok.root, 'commit', '-q', '-am', 'break the tab');
+      const canaryBroken = spawnSync(process.execPath, [canary, '--hub', ok.root, '--baseline', 'none'], { encoding: 'utf-8' });
+      expect('the hub canary fails when the candidate cannot build the hub', canaryBroken.status === 1 && canaryBroken.stdout.includes('the candidate cannot build the hub'), canaryBroken.stdout.slice(-1500));
+      gitIn(ok.root, 'reset', '-q', '--hard', 'HEAD~1');
 
+      const check = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+      expect('check --public accepts the pre-rendered tab pages and API reference', check.status === 0, `${check.stdout}\n${check.stderr}`.slice(-1200));
+      // A page outside every section and hub tab must still be reported: the wider
+      // scan may not hide a stray page.
+      write(join(out, 'stray-page', 'index.html'), '<html><body>stray</body></html>');
+      write(join(out, 'shop-extra', 'index.html'), '<html><body>stray beside a tab</body></html>');
+      const stray = spawnSync(process.execPath, [cli, 'check', '--public'], { cwd: ok.root, encoding: 'utf-8' });
+      const strayOut = `${stray.stdout}\n${stray.stderr}`;
+      expect('check --public still fails on a page outside every section and hub tab', stray.status !== 0 && strayOut.includes('/stray-page'), strayOut.slice(-1200));
+      expect('a stray page whose path only starts like a tab path is reported too', strayOut.includes('/shop-extra'), strayOut.slice(-1200));
+
+    }
   }
 
   if (runSite) {
