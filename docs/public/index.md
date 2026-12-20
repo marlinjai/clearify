@@ -14,19 +14,19 @@ Clearify turns your markdown files into a beautiful documentation site.
 
 ## Features
 
-- **Zero config** — just drop markdown files in `docs/public/` and go
-- **MDX support** — use React components in your docs (Callout, Tabs, Steps, Cards, CodeGroup)
-- **Mermaid diagrams** — fenced `mermaid` code blocks render as SVG, theme-aware
+- **Little config**: `clearify init` writes the starter pages and config, and Markdown in `docs/public/` becomes the site
+- **MDX support**: use React components in your docs (Callout, Tabs, Steps, Cards, CodeGroup)
+- **Mermaid diagrams**: fenced `mermaid` code blocks render as SVG, theme-aware
 - **Built-in search**: pages, their sections and API operations, built with the site and loaded only when a reader searches ([Search](./search.md))
-- **Dark mode** — automatic light/dark theme switching
-- **Syntax highlighting** — beautiful code blocks with Shiki
+- **Dark mode**: automatic light/dark theme switching
+- **Syntax highlighting**: beautiful code blocks with Shiki
 - **Changelog page** (opt-in): set `includeChangelog: true` and the root `CHANGELOG.md` appears as `/changelog`
 - **Roadmap page** (opt-in): set `includeRoadmap: true` and the root `ROADMAP.md` appears as `/roadmap`
 
 ## Quick Start
 
 ```bash
-pnpm add @marlinjai/clearify
+pnpm add -D @marlinjai/clearify
 pnpm exec clearify init
 pnpm exec clearify dev
 ```

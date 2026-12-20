@@ -85,7 +85,7 @@ Edit this file at \`docs/public/index.md\` to update your home page.
 - Built-in **search** across all pages
 - **Dark mode** support out of the box
 - **Syntax highlighting** with Shiki
-- **Zero config** — just add markdown files
+- **Markdown in, site out**: add pages to \`docs/public/\`
 
 ## Next Steps
 
@@ -177,7 +177,7 @@ This outputs a static site to \`docs-dist/\`.
         internalIndexPath,
         `---
 title: Internal Docs
-description: Internal documentation — design docs, roadmaps, and architecture
+description: Internal documentation: design docs, roadmaps, and architecture
 order: 0
 ---
 
@@ -187,10 +187,10 @@ This section is for internal documentation that isn't published to your public s
 
 ## What goes here?
 
-- **Design documents** — technical designs and proposals
-- **Roadmaps** — planned features and milestones
-- **Architecture decisions** — ADRs and context for past choices
-- **Meeting notes** — decisions and action items
+- **Design documents**: technical designs and proposals
+- **Roadmaps**: planned features and milestones
+- **Architecture decisions**: ADRs and context for past choices
+- **Meeting notes**: decisions and action items
 
 > This section is marked as \`draft\` and won't be included in production builds.
 `
@@ -244,7 +244,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Completed
 
-<!-- Done — move to CHANGELOG.md on release -->
+<!-- Done: move to CHANGELOG.md on release -->
 `
     );
     console.log('  Created ROADMAP.md');
@@ -262,6 +262,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 export default defineConfig({
   name: 'My Documentation',
   docsDir: './docs/public',
+  // Your docs site's production address, e.g. 'https://docs.example.com'. With it,
+  // the build also writes llms.txt and a Markdown copy of every page for AI agents;
+  // set it, then remove the generateLlmsTxt line below.
+  // siteUrl: 'https://docs.example.com',
+  generateLlmsTxt: false,
   theme: {
     // primaryColor: '#52FFA5', // hex accent; the built-in indigo without it
     mode: 'auto',
@@ -283,6 +288,11 @@ export default defineConfig({
     { label: 'Docs', docsDir: './docs/public' },
     { label: 'Internal', docsDir: './docs/internal', basePath: '/internal', draft: true },
   ],
+  // Your docs site's production address, e.g. 'https://docs.example.com'. With it,
+  // the build also writes llms.txt and a Markdown copy of every page for AI agents;
+  // set it, then remove the generateLlmsTxt line below.
+  // siteUrl: 'https://docs.example.com',
+  generateLlmsTxt: false,
   theme: {
     // primaryColor: '#52FFA5', // hex accent; the built-in indigo without it
     mode: 'auto',
@@ -310,15 +320,15 @@ export default defineConfig({
 
 When making changes to this project, keep the documentation in sync:
 
-1. **Changelog** — After any user-facing change, add a bullet under \`## [Unreleased]\` in \`CHANGELOG.md\` using [Keep a Changelog](https://keepachangelog.com/) format (\`Added\`, \`Changed\`, \`Fixed\`, \`Removed\`).
+1. **Changelog**: After any user-facing change, add a bullet under \`## [Unreleased]\` in \`CHANGELOG.md\` using [Keep a Changelog](https://keepachangelog.com/) format (\`Added\`, \`Changed\`, \`Fixed\`, \`Removed\`).
 
-2. **Roadmap** — When a planned feature is implemented, move it from \`Planned\` or \`In Progress\` to \`Completed\` in \`ROADMAP.md\`. When new work is decided, add it to \`Planned\`.
+2. **Roadmap**: When a planned feature is implemented, move it from \`Planned\` or \`In Progress\` to \`Completed\` in \`ROADMAP.md\`. When new work is decided, add it to \`Planned\`.
 
-3. **Docs pages** — When a feature or behavior changes, update the relevant page in \`docs/public/\`. If a new feature has no page, create one.
+3. **Docs pages**: When a feature or behavior changes, update the relevant page in \`docs/public/\`. If a new feature has no page, create one.
 
-4. **Config docs** — When config options are added or changed, update \`docs/public/configuration.md\` with the new option, type, default, and description.
+4. **Config docs**: When config options are added or changed, update \`docs/public/configuration.md\` with the new option, type, default, and description.
 ${hasInternal ? `
-5. **Architecture decisions** — For significant design decisions, add an entry to \`docs/internal/\` explaining the context, decision, and trade-offs.
+5. **Architecture decisions**: For significant design decisions, add an entry to \`docs/internal/\` explaining the context, decision, and trade-offs.
 ` : ''}`;
       writeFileSync(claudeRulesPath, rulesContent);
       console.log('  Created .claude/rules/clearify-docs.md');

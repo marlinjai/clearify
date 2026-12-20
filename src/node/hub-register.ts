@@ -268,7 +268,7 @@ async function githubDeviceAuth(clientId: string): Promise<string> {
       throw new Error('Authorization denied by user.');
     }
 
-    throw new Error(`OAuth error: ${tokenData.error} — ${tokenData.error_description}`);
+    throw new Error(`OAuth error: ${tokenData.error}: ${tokenData.error_description}`);
   }
 
   throw new Error('Device code expired. Please try again.');
@@ -400,7 +400,7 @@ function generateConfig(
   const configPath = resolve(cwd, 'clearify.config.ts');
 
   if (existsSync(configPath)) {
-    console.log('  clearify.config.ts already exists — skipping config generation');
+    console.log('  clearify.config.ts already exists, skipping config generation');
     console.log('  Add a hubProject block manually if needed');
     return;
   }
@@ -433,7 +433,7 @@ function generateWorkflow(hub: { owner: string; repo: string }): void {
   const workflowPath = resolve(workflowDir, 'docs-trigger.yml');
 
   if (existsSync(workflowPath)) {
-    console.log('  .github/workflows/docs-trigger.yml already exists — skipping');
+    console.log('  .github/workflows/docs-trigger.yml already exists, skipping');
     return;
   }
 

@@ -14,7 +14,7 @@ projects: [clearify]
 
 A hub is one Clearify site that aggregates documentation from many repositories. Instead of every project running its own standalone docs deployment, each project owns a `docs/public/` folder and registers itself with the hub. The hub clones only the docs from each registered repo, assembles them into a single site, and deploys once.
 
-The model exists to fight drift. When every project ships its own docs site, you end up with N Cloudflare Pages projects, N deploy workflows, N domains, and N chances for something to be stale. Versioning across sites diverges. Cross-project links rot. Global search never works. The hub flips that: one deployment, one domain (e.g. `docs.lumitra.co`), one search index, one sidebar that sees every project. Each sub-repo still owns its markdown. The hub just pulls and renders.
+The model exists to fight drift. When every project ships its own docs site, you end up with N Cloudflare Pages projects, N deploy workflows, N domains, and N chances for something to be stale. Versioning across sites diverges. Cross-project links rot. Global search never works. The hub flips that: one deployment, one domain (e.g. `docs.example.com`), one search index, one sidebar that sees every project. Each sub-repo still owns its markdown. The hub just pulls and renders.
 
 Contrast with the "every project runs its own docs" pattern: there you maintain N pipelines, pay for N static hosts, and users have to know which project lives where. With the hub model, users open one site and find everything. Developers push docs to their own repo, a dispatch fires, the hub rebuilds. That's it.
 
@@ -25,7 +25,7 @@ Every entry in the hub's `hub.projects` array has two independent fields that to
 1. **`source`** describes where the content comes from.
 2. **`placement`** describes how it shows up in the hub UI.
 
-They are orthogonal: you can clone a repo for its docs (source: git) but present it as a simple link card (placement: card). That combination is real, needed for standalone products that also want their docs searchable on the hub. See the full schema in `HubProject` in `src/types/index.ts`.
+They are orthogonal: you can clone a repo for its docs (source: git) but present it as a simple link card (placement: card). The schema accepts that combination, but the build does not clone a card's repository today: the card links out. See the full schema in `HubProject` in `src/types/index.ts`.
 
 ### Source kinds
 
@@ -59,18 +59,18 @@ Card linking to external docs (the build does not clone a card's `git` source to
 
 ```typescript
 {
-  name: 'Receipt OCR App',
-  description: 'Receipt scanning & expense tracking with AI chat',
+  name: 'Example Receipts',
+  description: 'Receipt scanning and expense tracking',
   status: 'active',
   source: {
     kind: 'git',
-    repo: 'https://github.com/marlinjai/receipt-ocr-app.git',
+    repo: 'https://github.com/example-org/receipts.git',
     ref: 'main',
     path: 'docs/public',
   },
   placement: {
     kind: 'card',
-    href: 'https://docs.receipts.lumitra.co',
+    href: 'https://receipts-docs.example.com',
   },
 }
 ```
@@ -79,12 +79,12 @@ First-party project rendered as a hub tab:
 
 ```typescript
 {
-  name: 'Storage Brain',
+  name: 'Example Storage',
   description: 'File storage and processing service',
   status: 'active',
   source: {
     kind: 'git',
-    repo: 'https://github.com/marlinjai/storage-brain.git',
+    repo: 'https://github.com/example-org/storage.git',
     ref: 'main',
     path: 'docs/public',
   },
@@ -99,12 +99,12 @@ Nested under an existing section:
 
 ```typescript
 {
-  name: 'Brain Core',
-  description: 'Shared infrastructure for Brain services',
+  name: 'Example Core',
+  description: 'Shared infrastructure for the example services',
   status: 'active',
   source: {
     kind: 'git',
-    repo: 'https://github.com/marlinjai/brain-core.git',
+    repo: 'https://github.com/example-org/core.git',
   },
   placement: {
     kind: 'nested',
@@ -123,19 +123,19 @@ External link card, no clone:
   description: 'Third-party API we integrate with',
   status: 'active',
   source: { kind: 'none' },
-  placement: { kind: 'card', href: 'https://api.acme.com/docs' },
+  placement: { kind: 'card', href: 'https://api.example.com/docs' },
 }
 ```
 
 ## Sparse checkout
 
-Hubs only ever need `docs/public/` from each repo. Cloning the full tree is wasteful: a 500MB monorepo with a 2MB docs folder should not pull 500MB every build. Clearify clones only the specified `path` via `git sparse-checkout` whenever `RemoteGitSource.path` is set. This is the default for `embed` entries scaffolded by `clearify init --hub`.
+Hubs only ever need `docs/public/` from each repo. Cloning the full tree is wasteful: a 500MB monorepo with a 2MB docs folder should not pull 500MB every build. Clearify clones only the specified `path` via `git sparse-checkout` whenever `RemoteGitSource.path` is set. This is the default for the `tab` entries scaffolded by `clearify init --hub`.
 
 The expected shape in config:
 
 ```typescript
 git: {
-  repo: 'https://github.com/marlinjai/storage-brain.git',
+  repo: 'https://github.com/example-org/storage.git',
   ref: 'main',           // branch, tag, or SHA
   path: 'docs/public',   // triggers sparse checkout
   sparse: true,          // optional, defaults to true when path is set
@@ -145,7 +145,7 @@ git: {
 The clone command Clearify runs is equivalent to:
 
 ```bash
-git clone --no-checkout --depth 1 --branch main <repo> <cache>
+git clone --no-checkout --depth 1 --filter=blob:none --branch main <repo> <cache>
 git -C <cache> sparse-checkout set --no-cone /docs/public/ /clearify.config.ts /clearify.config.js /clearify.config.mjs /clearify.data.json /package.json
 git -C <cache> checkout
 ```
@@ -165,14 +165,14 @@ This is the mechanism that keeps the hub in sync. A sub-repo pushes a doc change
 ```mermaid
 sequenceDiagram
     participant Dev as Developer
-    participant Sub as Sub-repo (e.g. storage-brain)
+    participant Sub as Sub-repo (e.g. storage)
     participant GH as GitHub API
-    participant Hub as Hub repo (ERP-suite)
-    participant Pages as docs.lumitra.co
+    participant Hub as Hub repo (docs-hub)
+    participant Pages as docs.example.com
 
     Dev->>Sub: git push (docs/** change)
     Sub->>Sub: docs-trigger.yml runs
-    Sub->>GH: POST /repos/marlinjai/ERP-suite/dispatches<br/>event_type: docs-update
+    Sub->>GH: POST /repos/example-org/docs-hub/dispatches<br/>event_type: docs-update
     GH->>Hub: repository_dispatch event
     Hub->>Hub: deploy-docs.yml runs
     Hub->>Sub: git clone (sparse, docs/public)
@@ -202,10 +202,10 @@ jobs:
     steps:
       - name: Trigger hub rebuild
         run: |
-          curl -X POST \
+          curl --fail-with-body -X POST \
             -H "Authorization: token ${{ secrets.HUB_DISPATCH_TOKEN }}" \
             -H "Accept: application/vnd.github.v3+json" \
-            https://api.github.com/repos/marlinjai/ERP-suite/dispatches \
+            https://api.github.com/repos/example-org/docs-hub/dispatches \
             -d '{"event_type": "docs-update"}'
 ```
 
@@ -228,7 +228,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pnpm run docs:build
-      - run: npx wrangler pages deploy docs-dist --project-name=erp-suite-docs
+      - run: npx wrangler pages deploy docs-dist --project-name=example-docs
 ```
 
 During `docs:build`, Clearify reads `clearify.data.json`, walks `hub.projects`, and for every entry with `source.kind: 'git'` runs the sparse-checkout flow from the section above. Each project's docs get pulled fresh at build time, so what ships is always current.
@@ -250,7 +250,7 @@ Starting a new hub, one or two sub-repos?
   -> Path 1: Manual. Click through GitHub UI. Move on.
 
 Onboarding a handful of sub-repos, comfortable with a CLI?
-  -> Path 2: CLI-assisted. Run clearify init --hub --auto-secret.
+  -> Path 2: CLI-assisted. Run clearify init --hub --secret-mode=auto.
 
 Operating a hub with 5+ sub-repos, care about rotation?
   -> Path 3: Terraform. Declare the repos, apply once, rotate in one place.
@@ -271,9 +271,9 @@ Stop using this path when you have added the same PAT to 3+ repos by hand. Switc
 
 ### Path 2: CLI-assisted (`clearify init --hub --secret-mode=auto`)
 
-Status: shipped. The CLI scaffolds config and workflow files, updates the hub registry, and writes the Actions secret on the sub-repo via the GitHub Secrets API (libsodium sealed-box encryption, handled internally).
+The CLI scaffolds config and workflow files, updates the hub registry, and writes the Actions secret on the sub-repo via the GitHub Secrets API (libsodium sealed-box encryption, handled internally).
 
-Prerequisites (see [Installation](./installation.md#prerequisites-for-hub-mode)): either `CLEARIFY_GITHUB_CLIENT_ID` set to a GitHub OAuth App client ID (device flow), or a pasted PAT via `--hub-token`.
+Prerequisites (see [Installation](./installation.mdx#prerequisites-for-hub-mode)): either `CLEARIFY_GITHUB_CLIENT_ID` set to a GitHub OAuth App client ID (device flow), or a pasted PAT via `--hub-token`.
 
 ```bash
 # Option A: OAuth device flow (recommended for humans)
@@ -294,7 +294,7 @@ Flags:
 - `--hub-token <pat>`: PAT used for GitHub API calls (registry write, secret write). Use this when `CLEARIFY_GITHUB_CLIENT_ID` is not set.
 - `--rotate-secret`: overwrite an existing `HUB_DISPATCH_TOKEN` instead of skipping.
 
-The CLI prompts for the hub repo, authenticates (device flow or the passed `--hub-token`), appends a `HubProject` entry to the hub's `clearify.data.json`, writes local `clearify.config.ts` and `.github/workflows/docs-trigger.yml`, and (unless `--secret-mode=skip`) provisions `HUB_DISPATCH_TOKEN` on the sub-repo.
+The CLI prompts for the hub repo, authenticates (device flow or the passed `--hub-token`), adds a `HubProject` entry to the hub's `clearify.data.json` (a project the hub already lists is left exactly as it is), writes `.github/workflows/docs-trigger.yml` (and `clearify.config.ts` only when there is none; it gets no `hubProject` block, add that yourself), and (unless `--secret-mode=skip`) provisions `HUB_DISPATCH_TOKEN` on the sub-repo.
 
 Stop using this path when you operate a hub with 5+ sub-repos and need atomic rotation. Switch to Path 3.
 
@@ -302,11 +302,11 @@ Stop using this path when you operate a hub with 5+ sub-repos and need atomic ro
 
 Recommended for 5+ sub-repos or any operator who cares about rotation correctness. One Terraform deployment declares every sub-repo, one `terraform apply` writes the same secret value to all of them.
 
-Example at `infra/deployments/hub-dispatch/github.tf`:
+Example, in your infrastructure repository (say `hub-dispatch/github.tf`):
 
 ```hcl
 locals {
-  hub_repos = toset(["analytics-platform", "brain-core", "clearify", "storage-brain"])
+  hub_repos = toset(["example-shop", "example-ledger", "example-mail"])
 }
 
 resource "github_actions_secret" "hub_dispatch_token" {
@@ -321,11 +321,11 @@ resource "github_actions_secret" "hub_dispatch_token" {
 
 Onboarding a new sub-repo:
 
-1. Run `clearify init --hub` (no `--auto-secret`) in the new project. Config and workflow written.
+1. Run `clearify init --hub --secret-mode=skip` in the new project. Config and workflow written.
 2. Add the new repo name to `local.hub_repos` in the Terraform file.
 3. Apply:
    ```bash
-   cd infra/deployments/hub-dispatch
+   cd hub-dispatch
    terraform apply
    ```
 4. The new repo now has `HUB_DISPATCH_TOKEN`. Dispatch will fire on the next doc push.
@@ -346,8 +346,8 @@ The PAT in `HUB_DISPATCH_TOKEN` is long-lived write access to the hub repo. Trea
 ### Per-path rotation
 
 - **Path 1 (Manual):** update the secret on each sub-repo by hand. Painful above 2 repos. Migrate to Path 3 before your first rotation.
-- **Path 2 (CLI-assisted):** run `clearify hub rotate` (planned) against each sub-repo. Writes a new value via the Secrets API. Faster than Path 1, still per-repo.
-- **Path 3 (Terraform):** update the PAT value in your secret manager, run `terraform apply` in `infra/deployments/hub-dispatch`. Every sub-repo in `local.hub_repos` gets the new value atomically.
+- **Path 2 (CLI-assisted):** in each sub-repo, run `clearify init --hub --secret-mode=auto --rotate-secret` and paste the new PAT when asked. It writes the new value through the Secrets API, keeps the hub's entry for the project as it is, and skips local files that exist. Faster than Path 1, still per repo.
+- **Path 3 (Terraform):** update the PAT value in your secret manager, run `terraform apply` in its folder. Every sub-repo in `local.hub_repos` gets the new value atomically.
 
 This is the core reason Path 3 exists. A 10-repo hub goes from a 20-minute manual rotation to a 30-second apply.
 
@@ -357,13 +357,13 @@ This is the core reason Path 3 exists. A 10-repo hub goes from a 20-minute manua
 
 Before debugging the dispatch, identify how the secret got onto the sub-repo. Different paths fail differently.
 
-- Check `infra/deployments/hub-dispatch/github.tf` (or wherever your Terraform lives). If the sub-repo is in `local.hub_repos`, you are on Path 3. Debug by running `terraform plan` and checking for drift.
-- Check your shell history (or ask the person who onboarded the repo) for `clearify init --hub --auto-secret`. If it was used, you are on Path 2.
+- Check your Terraform (the `hub-dispatch` example above, or wherever yours lives). If the sub-repo is in `local.hub_repos`, you are on Path 3. Debug by running `terraform plan` and checking for drift.
+- Check your shell history (or ask the person who onboarded the repo) for `clearify init --hub --secret-mode=auto`. If it was used, you are on Path 2.
 - Otherwise, you are on Path 1. The secret was clicked in by hand. Go to Settings: Secrets and variables: Actions on the sub-repo and confirm `HUB_DISPATCH_TOKEN` is listed.
 
 Common mode of failure per path:
-- Path 1: the operator forgot to add the secret after running `clearify init --hub`. Symptom: workflow runs, curl returns 401 silently (unless you have `--fail-with-body`).
-- Path 2: OAuth token expired or the OAuth App lost `repo` scope. Symptom: re-running `clearify init --hub --auto-secret` errors on the secret-write step.
+- Path 1: the operator forgot to add the secret after running `clearify init --hub`. Symptom: the `Docs Trigger` run fails with 401.
+- Path 2: OAuth token expired or the OAuth App lost `repo` scope. Symptom: re-running `clearify init --hub --secret-mode=auto --rotate-secret` errors on the secret-write step.
 - Path 3: the repo name is missing from `local.hub_repos` or the apply was never run. Symptom: secret is simply absent.
 
 ### "My docs don't appear on the hub"
@@ -372,7 +372,7 @@ Walk the pipeline from the bottom up:
 
 1. **Did the sub-repo dispatch fire?** Open the sub-repo's Actions tab. The `Docs Trigger` workflow should have a green run for the commit that changed docs. If it's missing, check that your changes actually match the path filter (`docs/**` or `clearify.config.ts`). If it's red, the most common cause is `HUB_DISPATCH_TOKEN` missing or expired.
 
-2. **Did the hub receive it?** Open the hub repo's Actions tab. Look for a `Deploy Docs` run triggered by `repository_dispatch` right after your sub-repo's dispatch. If nothing shows up, the token is probably invalid (the dispatch API returned 401 silently as far as the sub-repo's curl is concerned, but the run shows green unless you add `--fail-with-body` to the curl).
+2. **Did the hub receive it?** Open the hub repo's Actions tab. Look for a `Deploy Docs` run triggered by `repository_dispatch` right after your sub-repo's dispatch. If nothing shows up and the sub-repo's run is green, check that the hub's workflow listens for `repository_dispatch` with the type `docs-update`; a bad token fails the sub-repo's run instead (the generated workflow's curl uses `--fail-with-body`).
 
 3. **Did the hub build succeed?** If the `Deploy Docs` run failed, check the step logs: a tab or nested project that cannot be cloned, or whose docs folder is missing or empty, fails the build with `Hub tab "<name>": <cause>`. Only a project marked `required: false` is left out with a warning instead.
 
@@ -383,7 +383,7 @@ Walk the pipeline from the bottom up:
 A tab or nested project with a `git` source is required by default, so a problem with it stops the build with a line like:
 
 ```
-Build failed: Hub tab "Storage Brain": Failed to clone remote repo ... Fix the source, or set "required": false on this hub project to build without it.
+Build failed: Hub tab "Example Storage": Failed to clone remote repo ... Fix the source, or set "required": false on this hub project to build without it.
 ```
 
 Common causes:
@@ -405,7 +405,7 @@ Pinned refs (40-char SHA or semver tag) skip the fetch step entirely and are tre
 
 ### "The dispatch curl returned 401"
 
-`HUB_DISPATCH_TOKEN` is missing, expired, or lacks `Contents: Write` on the hub repo. Fix by rotating in Infisical and running `../../scripts/tfrun.sh apply` in the hub-dispatch deployment.
+`HUB_DISPATCH_TOKEN` is missing, expired, or lacks `Contents: Write` on the hub repo. Rotate it (see [Rotation](#rotation)): for Path 3, update the value in your secret manager and run `terraform apply` again.
 
 ## Related
 

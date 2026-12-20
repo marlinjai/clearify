@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLines, overviewBodyProblems } from './check.js';
+import { codeLines, overviewBodyProblems, withoutCodeSpans } from './check.js';
 
 describe('codeLines', () => {
   it('follows CommonMark fences', () => {
@@ -32,5 +32,24 @@ describe('overviewBodyProblems', () => {
       '"## Get access?" would share an id with the overview\'s own section; name it differently',
       '"## Features!" would share an id with the overview\'s own section; name it differently',
     ]);
+  });
+});
+
+describe('withoutCodeSpans', () => {
+  it('blanks a link written as inline code, keeping the line length', () => {
+    const line = 'A link (`[Setup](./setup.md)`) becomes [Real](./real.md).';
+    const out = withoutCodeSpans(line);
+    expect(out).toHaveLength(line.length);
+    expect(out).not.toContain('./setup.md');
+    expect(out).toContain('[Real](./real.md)');
+  });
+
+  it('closes a span only on a run of the same length', () => {
+    expect(withoutCodeSpans('``a ` [x](./x.md) ``, then [y](./y.md)')).not.toContain('./x.md');
+    expect(withoutCodeSpans('``a ` [x](./x.md) ``, then [y](./y.md)')).toContain('[y](./y.md)');
+  });
+
+  it('keeps an unclosed backtick as text, so a link after it is still checked', () => {
+    expect(withoutCodeSpans('a stray ` and [z](./z.md)')).toContain('[z](./z.md)');
   });
 });

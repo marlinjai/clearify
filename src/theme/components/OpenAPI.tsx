@@ -23,8 +23,8 @@ export function OpenAPI({ spec: given }: OpenAPIProps) {
           fontSize: '0.875rem',
         }}
       >
-        <strong>OpenAPI:</strong> No spec provided. Pass a <code>spec</code> prop or set{' '}
-        <code>openapi.spec</code> in your Clearify config.
+        <strong>OpenAPI:</strong> No spec provided. Pass one as the <code>spec</code> prop; for a generated API
+        reference at its own address, set <code>openapi.spec</code> in your Clearify config instead.
       </div>
     );
   }

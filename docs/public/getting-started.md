@@ -116,7 +116,7 @@ date: 2026-03-01
 | `type` | `string` | Inferred from path | One of: `readme`, `documentation`, `plan`, `roadmap`, `changelog`, `handover` |
 | `tags` | `string[]` | - | Tags for categorization and search filtering |
 | `projects` | `string[]` | - | Related project names (useful in multi-project setups) |
-| `status` | `string` | - | For `plan`: `draft`, `decided`, `in-progress`, `completed`, `archived`, `rejected`. For `documentation`: omit (published) or `draft` (admin-only). |
+| `status` | `string` | - | For `plan`: `draft`, `decided`, `in-progress`, `completed`, `archived`, `rejected`. `clearify check` validates the value; it does not hide a page. To keep pages out of the public site, put them in a `draft: true` section. |
 | `date` | `string` | - | Document date in ISO format (e.g. `2026-03-01`) |
 | `layout` | `string` | - | `overview` renders the page as a product overview (see [Overview pages](#overview-pages)). Any other value is an error in `clearify check`. |
 
@@ -209,7 +209,7 @@ pnpm add -D @marlinjai/clearify
 pnpm exec clearify init --hub
 ```
 
-The CLI prompts for the hub repo as `owner/repo` (e.g. `marlinjai/ERP-suite`), writes `clearify.config.ts`, scaffolds `docs/public/`, and generates `.github/workflows/docs-trigger.yml` pointed at the hub you selected. It also appends a `HubProject` entry to the hub's `clearify.data.json` via the GitHub Contents API (requires `CLEARIFY_GITHUB_CLIENT_ID` exported, or pass `--hub-token <pat>`).
+The CLI prompts for the hub repo as `owner/repo` (e.g. `example-org/docs-hub`), keeps the `clearify.config.ts` that `init` writes (add a `hubProject` block to it yourself, see [Configuration](./configuration.md)), scaffolds `docs/public/`, and generates `.github/workflows/docs-trigger.yml` pointed at the hub you selected. It also appends a `HubProject` entry to the hub's `clearify.data.json` via the GitHub Contents API (requires `CLEARIFY_GITHUB_CLIENT_ID` exported, or pass `--hub-token <pat>`).
 
 ### Step 2: commit and push
 
@@ -226,7 +226,7 @@ The push fires `Docs Trigger`. Expect it to turn red on this first run: the secr
 `HUB_DISPATCH_TOKEN` is a GitHub Actions secret on your sub-repo. Three paths to write it, ordered by scale:
 
 - Path 1: Manual (GitHub UI). Fastest for one repo.
-- Path 2: CLI-assisted (planned, `clearify init --hub --auto-secret`).
+- Path 2: CLI-assisted (`clearify init --hub --secret-mode=auto`). Writes it for you.
 - Path 3: Terraform (`github_actions_secret`). Best above 5 sub-repos.
 
 Pick one and follow the instructions at [Hub Model: Provisioning HUB_DISPATCH_TOKEN](./hub-model.md#provisioning-hub_dispatch_token). For a solo dev onboarding one sub-repo today, Path 1 takes 2 minutes.

@@ -154,6 +154,47 @@ function validateFrontmatter(doc: DocFile, userRoot: string): FrontmatterIssue[]
 }
 
 /**
+ * A line with its inline code spans blanked out (CommonMark: a run of
+ * backticks opens a span that the next run of the same length closes; an
+ * unclosed run is literal text). Lengths are kept, so columns still match.
+ */
+export function withoutCodeSpans(line: string): string {
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] !== '`') {
+      out += line[i++];
+      continue;
+    }
+    let run = 0;
+    while (line[i + run] === '`') run++;
+    // The closing run: the same number of backticks, not part of a longer run.
+    let close = -1;
+    for (let j = i + run; j < line.length; ) {
+      if (line[j] !== '`') {
+        j++;
+        continue;
+      }
+      let n = 0;
+      while (line[j + n] === '`') n++;
+      if (n === run) {
+        close = j;
+        break;
+      }
+      j += n;
+    }
+    if (close === -1) {
+      out += line.slice(i, i + run);
+      i += run;
+      continue;
+    }
+    out += ' '.repeat(close + run - i);
+    i = close + run;
+  }
+  return out;
+}
+
+/**
  * Which lines belong to a fenced code block, fence lines included (CommonMark:
  * up to three spaces of indent; a backtick fence's info string has no
  * backtick; a closing fence is the same character, at least as long, bare).
@@ -376,10 +417,12 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
       // Skip fenced code blocks, fence lines included.
       if (code[i]) continue;
 
+      // A link written inside inline code (`[Setup](./setup.md)`) is an example, not a link.
+      const text = withoutCodeSpans(line);
       for (const regex of [mdLinkRegex, hrefRegex]) {
         regex.lastIndex = 0;
         let match;
-        while ((match = regex.exec(line)) !== null) {
+        while ((match = regex.exec(text)) !== null) {
           const rawLink = match[1].split(/[\s"'#]/)[0]; // Strip title, hash, quotes
 
           // Skip anchors, expressions and any address with a scheme (https:,

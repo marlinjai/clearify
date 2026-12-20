@@ -1,7 +1,7 @@
 ---
 title: Components
 description: Built-in MDX components available in Clearify
-summary: Reference and live examples for all built-in MDX components in Clearify, including Callout, Tabs, Steps, Cards, CodeGroup, Mermaid diagrams, StatusBadge, ProjectCard, and ProjectGrid.
+summary: Reference and live examples for every built-in MDX component in Clearify, Callout, Tabs, Steps, Cards, CodeGroup, Mermaid diagrams, Accordion, Columns, Frame, Badge, Tooltip, OpenAPI, StatusBadge, ProjectCard and ProjectGrid, with their props.
 type: documentation
 tags: [clearify, mdx, components, reference]
 date: 2026-02-08
@@ -39,22 +39,42 @@ Use tabs to show alternative content side by side.
 <Tabs>
   <Tab label="pnpm">
     ```bash
-    pnpm add @marlinjai/clearify
+    pnpm add -D @marlinjai/clearify
     ```
   </Tab>
   <Tab label="npm">
     ```bash
-    npm install @marlinjai/clearify
+    npm install --save-dev @marlinjai/clearify
     ```
   </Tab>
   <Tab label="yarn">
     ```bash
-    yarn add @marlinjai/clearify
+    yarn add -D @marlinjai/clearify
     ```
   </Tab>
 </Tabs>
 
 **Tabs follow the reader's choice.** Choosing a tab, say "npm", shows "npm" in every group of tabs and code groups that offers it, on this page and every other, and the choice is remembered for the next visit (in the browser's `localStorage`). Each group shows the most recent choice it offers, so a package manager choice and a language choice ("TypeScript") both hold. Labels match without regard to case. The clicked tab stays where it is on screen while groups above it switch.
+
+Try it: choose "yarn" in the group above, and this one follows.
+
+<Tabs>
+  <Tab label="pnpm">
+    ```bash
+    pnpm exec clearify dev
+    ```
+  </Tab>
+  <Tab label="npm">
+    ```bash
+    npx clearify dev
+    ```
+  </Tab>
+  <Tab label="yarn">
+    ```bash
+    yarn clearify dev
+    ```
+  </Tab>
+</Tabs>
 
 Tabs whose labels are not a choice worth remembering ("Before" and "After") can opt out:
 
@@ -150,6 +170,113 @@ sequenceDiagram
     V-->>U: Hot reload
 ```
 
+## Accordion
+
+Use an accordion for details most readers can skip: an FAQ, a long error list, optional steps. Group several with `AccordionGroup`.
+
+<AccordionGroup>
+  <Accordion title="Which Node.js version do I need?" defaultOpen>
+    Node.js 22.18 or later, or 24.11 or later.
+  </Accordion>
+  <Accordion title="Can I use it without a hub?">
+    Yes. A hub is only needed to combine the docs of several projects on one site.
+  </Accordion>
+</AccordionGroup>
+
+```mdx
+<AccordionGroup>
+  <Accordion title="Which Node.js version do I need?" defaultOpen>
+    Node.js 22.18 or later, or 24.11 or later.
+  </Accordion>
+  <Accordion title="Can I use it without a hub?">...</Accordion>
+</AccordionGroup>
+```
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `title` | `string` | required | The always visible line. |
+| `defaultOpen` | `boolean` | `false` | Open when the page loads. |
+| `icon` | `string` | | An emoji before the title. |
+
+An accordion is the browser's own disclosure (`<details>`): it opens with Enter or Space, screen readers announce whether it is open, a closed one keeps its links out of the tab order, and the browser's find-in-page opens it when it finds a match inside.
+
+## Columns
+
+Put content side by side. Below 768 px wide the columns stack.
+
+<Columns cols={2}>
+  <Column>
+    **Before**
+
+    Every project deploys its own docs site.
+  </Column>
+  <Column>
+    **After**
+
+    One hub builds them all into one site.
+  </Column>
+</Columns>
+
+```mdx
+<Columns cols={2}>
+  <Column>...</Column>
+  <Column>...</Column>
+</Columns>
+```
+
+`cols` is `2` (default), `3` or `4`.
+
+## Frame
+
+Frame a screenshot or other image, with an optional caption below it.
+
+```mdx
+<Frame caption="The admin panel's project list">
+  ![Project list](./images/projects.png)
+</Frame>
+```
+
+| Prop | Type | Description |
+|------|------|-------------|
+| `caption` | `string` | Text under the image, as its `<figcaption>`. |
+
+## Badge
+
+A small inline label: <Badge>default</Badge> <Badge variant="success">success</Badge> <Badge variant="warning">warning</Badge> <Badge variant="error">error</Badge> <Badge variant="info">info</Badge>
+
+```mdx
+<Badge variant="success">success</Badge>
+```
+
+`variant` is `default`, `success`, `warning`, `error` or `info` (in the site's primary colour).
+
+## Tooltip
+
+A short hint on a word: hover over or tab to <Tooltip content="Cross-Origin Resource Sharing">CORS</Tooltip>.
+
+```mdx
+<Tooltip content="Cross-Origin Resource Sharing">CORS</Tooltip>
+```
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `content` | `string` | required | The hint. |
+| `position` | `'top' \| 'bottom' \| 'left' \| 'right'` | `'top'` | Where it appears. |
+
+The hint shows on hover and on keyboard focus, Escape hides it, and screen readers read it as the word's description. On a touch screen a tap focuses the word and shows it. Keep it short, and never put something the reader needs only there.
+
+## OpenAPI
+
+Render an OpenAPI spec inline, grouped by tag, on any page:
+
+```mdx
+import spec from './openapi.json';
+
+<OpenAPI spec={spec} />
+```
+
+For an API reference at its own address, with search entries and a link to each operation, set `openapi.spec` in the [configuration](./configuration.md) instead.
+
 ## StatusBadge
 
 Display a color-coded project status pill.
@@ -161,12 +288,12 @@ Display a color-coded project status pill.
 A card component for displaying project information with an optional status badge, tags, and links.
 
 <ProjectCard
-  name="Storage Brain"
+  name="Example Storage"
   description="File storage & processing service with OCR and thumbnail generation."
   status="active"
   icon="🧠"
   tags={["cloudflare", "r2"]}
-  repo="https://github.com/example/storage-brain"
+  repo="https://github.com/example-org/storage"
   href="./getting-started.md"
 />
 
@@ -176,14 +303,14 @@ A responsive grid layout for project cards. Renders 3 columns by default, collap
 
 <ProjectGrid cols={2}>
   <ProjectCard
-    name="Storage Brain"
+    name="Example Storage"
     description="File storage & processing service."
     status="active"
     icon="🧠"
     tags={["cloudflare"]}
   />
   <ProjectCard
-    name="Data Table"
+    name="Example Tables"
     description="Notion-like database component."
     status="beta"
     icon="📊"

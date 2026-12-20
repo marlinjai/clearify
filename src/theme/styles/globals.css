@@ -1801,3 +1801,130 @@ a.clearify-project-card-link:hover,
     transform: none;
   }
 }
+
+/* ─── Accordion ─── */
+.clearify-accordion-group {
+  margin-bottom: 1.25rem;
+}
+.clearify-accordion {
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--clearify-border);
+  border-radius: var(--clearify-radius);
+  background: var(--clearify-bg);
+  overflow: hidden;
+}
+.clearify-accordion-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--clearify-text);
+}
+.clearify-accordion-trigger::-webkit-details-marker {
+  display: none;
+}
+.clearify-accordion-trigger:hover {
+  background-color: var(--clearify-bg-secondary);
+}
+.clearify-accordion-trigger:focus-visible {
+  outline: 2px solid var(--clearify-primary);
+  outline-offset: -2px;
+}
+.clearify-accordion-chevron {
+  flex-shrink: 0;
+  color: var(--clearify-text-secondary);
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.clearify-accordion[open] > .clearify-accordion-trigger .clearify-accordion-chevron {
+  transform: rotate(90deg);
+}
+.clearify-accordion-icon {
+  flex-shrink: 0;
+}
+.clearify-accordion-title {
+  flex: 1;
+}
+.clearify-accordion-body {
+  padding: 0 1rem 1rem 2.5rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--clearify-text-secondary);
+}
+
+/* ─── Tooltip ───
+   Shown on hover and on keyboard focus, hidden again with Escape. It wraps
+   instead of running off a phone screen. */
+.clearify-tooltip-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1px dotted var(--clearify-text-tertiary);
+  cursor: help;
+}
+.clearify-tooltip-wrapper:focus-visible {
+  outline: 2px solid var(--clearify-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.clearify-tooltip {
+  position: absolute;
+  z-index: 50;
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--clearify-radius-sm);
+  background-color: var(--clearify-text);
+  color: var(--clearify-bg);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.15s;
+}
+.clearify-tooltip--top {
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(calc(-50% + var(--clearify-tooltip-shift, 0px)));
+  margin-bottom: 6px;
+}
+.clearify-tooltip--bottom {
+  top: 100%;
+  left: 50%;
+  transform: translateX(calc(-50% + var(--clearify-tooltip-shift, 0px)));
+  margin-top: 6px;
+}
+.clearify-tooltip--left {
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-right: 6px;
+}
+.clearify-tooltip--right {
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: 6px;
+}
+.clearify-tooltip-wrapper:is(:hover, :focus-visible) > .clearify-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+.clearify-tooltip-wrapper--dismissed > .clearify-tooltip {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clearify-accordion-chevron,
+  .clearify-tooltip {
+    transition: none;
+  }
+}

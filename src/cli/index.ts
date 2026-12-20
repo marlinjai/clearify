@@ -72,8 +72,9 @@ cli
   .option('--rotate-secret', 'Overwrite HUB_DISPATCH_TOKEN even if it already exists on the sub-repo')
   .action(
     async (options: {
-      noInternal?: boolean;
-      noClaudeRules?: boolean;
+      // cac turns --no-internal into internal: false, and --no-claude-rules into claudeRules: false.
+      internal?: boolean;
+      claudeRules?: boolean;
       hub?: boolean;
       hubToken?: string;
       secretMode?: 'prompt' | 'auto' | 'manual' | 'skip';
@@ -82,8 +83,8 @@ cli
     }) => {
       const { init } = await import('../node/index.js');
       await init({
-        noInternal: options.noInternal,
-        noClaudeRules: options.noClaudeRules,
+        noInternal: options.internal === false,
+        noClaudeRules: options.claudeRules === false,
         hub: options.hub,
         hubToken: options.hubToken,
         secretMode: options.secretMode,

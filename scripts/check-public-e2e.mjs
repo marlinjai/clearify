@@ -239,6 +239,29 @@ try {
   rmSync(root, { recursive: true, force: true });
 }
 
+// A new project: `clearify init` and then `clearify build` must work as the
+// quick start says, and init's --no-* options must be honoured.
+for (const flags of [[], ['--no-internal', '--no-claude-rules']]) {
+  const fresh = mkdtempSync(join(tmpdir(), 'clearify-init-e2e-'));
+  const inFresh = (args) => {
+    const r = spawnSync(process.execPath, [cli, ...args], { cwd: fresh, encoding: 'utf-8' });
+    return { code: r.status, out: `${r.stdout}\n${r.stderr}` };
+  };
+  const label = flags.length ? `init ${flags.join(' ')}` : 'init';
+  try {
+    writeFileSync(join(fresh, 'package.json'), '{"name":"example-shop","private":true}\n');
+    const made = inFresh(['init', ...flags]);
+    expect(`${label}: succeeds`, made.code === 0, made.out.slice(-800));
+    const skipped = flags.length > 0;
+    expect(`${label}: docs/internal ${skipped ? 'skipped' : 'created'}`, existsSync(join(fresh, 'docs', 'internal')) !== skipped);
+    expect(`${label}: AI agent rules ${skipped ? 'skipped' : 'created'}`, existsSync(join(fresh, '.claude', 'rules', 'clearify-docs.md')) !== skipped);
+    const built = inFresh(['build']);
+    expect(`${label}: the scaffolded project builds`, built.code === 0 && existsSync(join(fresh, 'docs-dist', 'index.html')), built.out.slice(-800));
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
+  }
+}
+
 if (failed) {
   console.error('\ncheck --public end-to-end: FAILED');
   process.exit(1);

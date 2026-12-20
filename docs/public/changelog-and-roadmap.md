@@ -21,8 +21,8 @@ export default defineConfig({
 
 | File | Route | Purpose |
 |------|-------|---------|
-| `CHANGELOG.md` | `/changelog` | What shipped — release history |
-| `ROADMAP.md` | `/roadmap` | What's coming — planned and in-progress work |
+| `CHANGELOG.md` | `/changelog` | What shipped: release history |
+| `ROADMAP.md` | `/roadmap` | What is coming: planned and in-progress work |
 
 Both are scaffolded by `clearify init`. Once opted in, they are watched during development (hot reload on save), included in `clearify check` link validation, and indexed for search. When the option is off they appear nowhere in the build: not as a page, in search, in the sitemap or in `llms.txt`.
 
@@ -72,7 +72,7 @@ on:
 
 ### Convention
 
-The roadmap represents **decided work only** — items that have passed the research and decision phase. It lives at the project root for visibility on GitHub, and in the docs site when `includeRoadmap: true` is set.
+The roadmap represents **decided work only**: items that have passed the research and decision phase. It lives at the project root for visibility on GitHub, and in the docs site when `includeRoadmap: true` is set.
 
 ### Recommended format
 
@@ -81,19 +81,19 @@ The roadmap represents **decided work only** — items that have passed the rese
 
 ## Planned
 
-- Feature A — brief description
-- Feature B — brief description
+- Feature A: brief description
+- Feature B: brief description
 
 ## In Progress
 
-- Feature C — brief description
+- Feature C: brief description
 
 ## Completed
 
-- Feature D — shipped in v1.5
+- Feature D: shipped in v1.5
 ```
 
-Projects with version-based roadmaps can use version headers (`## v2.0`, `## v2.1`) with checkboxes instead. Clearify renders whatever markdown is there — no enforced schema.
+Projects with version-based roadmaps can use version headers (`## v2.0`, `## v2.1`) with checkboxes instead. Clearify renders whatever Markdown is there, with no enforced schema.
 
 ### Lifecycle
 
@@ -108,7 +108,7 @@ Items enter as **Planned**, move to **In Progress** during development, then to 
 
 ## Keeping the changelog up to date
 
-For projects using **semantic-release** (like Clearify itself), the changelog is updated automatically on every release — no manual effort needed.
+For projects using **semantic-release** (like Clearify itself), the changelog is updated automatically on every release, with no manual effort.
 
 For projects **without semantic-release** (apps, services, internal tools), two mechanisms keep the changelog current:
 
@@ -137,7 +137,7 @@ echo "module.exports = { extends: ['@commitlint/config-conventional'] };" > comm
 
 This matters even without semantic-release because:
 
-- Commit messages become parseable — you can always generate a changelog later with `npx conventional-changelog -p angular -i CHANGELOG.md -s`
+- Commit messages become parseable: you can always generate a changelog later with `npx conventional-changelog -p angular -i CHANGELOG.md -s`
 - Claude's rules produce conventional commits by default, and commitlint catches any that slip through
 - If you ever add semantic-release to a project, the entire commit history is already in the right format
 
