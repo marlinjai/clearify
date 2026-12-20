@@ -200,3 +200,37 @@ describe('overview pages in the LLM files', () => {
     expect(out).toContain('## Features\n\n- [Orders](./orders.md)\n\n## Get access\n\nInstall it.\n\n## How it works');
   });
 });
+
+describe('Markdown copies and products', () => {
+  const page: LlmsDocEntry = {
+    title: 'Quickstart',
+    routePath: '/shop/quickstart',
+    sectionLabel: 'Example Shop',
+    markdown: '# Quickstart\n\nInstall the [package](./install.md).\n',
+    markdownPath: '/shop/quickstart.md',
+    body: '# Quickstart\n\nInstall the [package](https://docs.acme.example/shop/install).\n',
+  };
+
+  it('links each page to its Markdown copy', () => {
+    const out = generateLlmsTxt(baseConfig(), [page]);
+    expect(out).toContain('- [Quickstart](https://docs.acme.example/shop/quickstart.md): Install the package.');
+  });
+
+  it('uses the resolved copy as the full entry, without repeating its title', () => {
+    const out = generateLlmsFullTxt(baseConfig(), [page]);
+    expect(out).toContain('## Quickstart\n\nSource: https://docs.acme.example/shop/quickstart\n\nInstall the [package](https://docs.acme.example/shop/install).');
+    expect(out).not.toContain('# Quickstart\n\nInstall');
+    expect(out).not.toContain('./install.md');
+  });
+
+  it('writes a product file under the product name and description', () => {
+    const scope = { name: 'Example Shop', description: 'Orders for an online shop.' };
+    expect(generateLlmsTxt(baseConfig(), [page], { scope })).toMatch(/^# Example Shop\n\n> Orders for an online shop\.\n/);
+    expect(generateLlmsFullTxt(baseConfig(), [page], { scope })).toMatch(/^# Example Shop\n\n> Orders for an online shop\.\n/);
+  });
+
+  it("lists a hub's products with the address of each product's index", () => {
+    const out = generateLlmsTxt(baseConfig(), [], { products: [{ name: 'Example Shop', llmsPath: '/shop/llms.txt', description: 'Orders.' }, { name: 'Ledger', llmsPath: '/ledger/llms.txt' }] });
+    expect(out).toContain('## Products\n\n- [Example Shop](https://docs.acme.example/shop/llms.txt): Orders.\n- [Ledger](https://docs.acme.example/ledger/llms.txt)\n');
+  });
+});

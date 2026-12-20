@@ -1,76 +1,96 @@
 ---
-title: llms.txt for AI Discoverability
-description: Auto-generated llms.txt and llms-full.txt so AI agents can consume your docs
+title: Markdown copies and llms.txt
+description: A Markdown copy of every page, and llms.txt and llms-full.txt for AI agents, per product in a hub
 order: 7
-summary: Clearify generates /llms.txt and /llms-full.txt on every build so AI agents like ChatGPT and Claude can discover and ingest your documentation.
+summary: Every clearify build publishes each page's Markdown at <page address>.md, linked from the page as "View as Markdown", plus /llms.txt and /llms-full.txt so AI agents can find and read the docs. In a hub each product gets its own pair.
 type: documentation
-tags: [clearify, ai, llms-txt, discoverability]
+tags: [clearify, ai, llms-txt, markdown, discoverability]
 projects: [clearify]
 ---
 
-# llms.txt
+# Markdown copies and llms.txt
 
-Clearify writes two AI-native text files into your build output on every `clearify build`:
+Every `clearify build` publishes your docs as Markdown beside the HTML, for readers who want the source and for AI agents:
 
-- `/llms.txt`: a short index listing every documentation page with a one-line summary and an absolute URL. Based on the [llms.txt proposal](https://llmstxt.org/).
-- `/llms-full.txt`: the full markdown body of every documentation page concatenated into a single file.
+- **A copy of every page** at its address plus `.md`: `/guide/setup` has `/guide/setup.md`, and the home page has `/index.md`. Each page written in Markdown links its copy at the top as **View as Markdown**.
+- **`/llms.txt`**: an index of the pages, one line each with a summary, linking the Markdown copies. Based on the [llms.txt proposal](https://llmstxt.org/).
+- **`/llms-full.txt`**: every page in one file, for an agent that cannot follow links.
 
-Both files live at the root of your build output next to `index.html`, so they are served as `https://your-site.com/llms.txt` and `https://your-site.com/llms-full.txt`.
+`clearify dev` serves the copies too, so the link works while you write.
 
-## Why it matters
+## What a copy contains
 
-AI agents like ChatGPT, Claude, and custom RAG systems use these files as a zero-friction ingest path. Rather than crawling the HTML, stripping navigation, and guessing at structure, they fetch one file with clean markdown and source URLs. Shipping them puts your docs directly into the context window of whoever is asking.
+A copy is the page's own Markdown, made to work outside the site:
 
-## What gets included
+- links to other pages, `module:` links and links to a section (`#install`) become absolute addresses on your `siteUrl`;
+- images and linked files point at the files the build published (a small image the page inlines gets its own file);
+- the page starts with its title, and an [overview page](./getting-started.md#overview-pages) starts with its template text (summary, audience, features, access);
+- in an `.mdx` page, `import` and `export` lines and `{expressions}` are left out, since they only run in the site; components such as `<Tabs>` stay, with their text.
 
-The generator walks every production section configured in `clearify.config.ts` (draft sections are skipped) and emits one bullet per page in `llms.txt`, grouped by section label. For example:
+A link the build could not resolve stays as written; the build has already warned about it, and `clearify check --built` fails on it. An API reference has no Markdown copy: it is generated from the OpenAPI spec, which the reference links for download.
+
+## llms.txt
+
+`llms.txt` lists every page grouped by section, with the first prose paragraph as its summary (or the frontmatter `summary` or `description` when the page has none):
 
 ```
-# Clearify
+# Example Docs
 
-> Documentation site generator (powers this site)
+> Everything you need to ship with Example.
 
 ## Documentation
 
-- [Getting Started](https://clearify.lumitra.co/getting-started): Install Clearify as a dev dependency.
-- [Configuration](https://clearify.lumitra.co/configuration): All config options for clearify.config.ts.
+- [Getting started](https://docs.example.com/getting-started.md): Install the package and create a first project.
+- [Configuration](https://docs.example.com/configuration.md): Every option of the config file.
 
 ## Optional
 
-- [Changelog](https://example.com/changelog): Release history.
+- [Changelog](https://docs.example.com/changelog.md): Release history.
 ```
 
-The summary for each page is the first prose paragraph of the markdown body. If the body has no prose (reference pages, tables-only), the generator falls back to the frontmatter `summary` or `description` field.
+Pages with a very high `order` (the root `CHANGELOG.md` and `ROADMAP.md`, when `includeChangelog` or `includeRoadmap` is set) are listed under `## Optional` at the end.
 
-High-order pages like the root `CHANGELOG.md` and `ROADMAP.md` (order >= 9000, only present when `includeChangelog` or `includeRoadmap` is set) land under `## Optional` at the end of the index.
+`llms-full.txt` holds each page under its title, with a `Source:` line naming its HTML address, followed by its Markdown copy.
+
+## In a hub
+
+A hub writes one pair of files per product (each `tab` project), beside its pages: `/shop/llms.txt` and `/shop/llms-full.txt`, headed by the project's name and description. The hub's own `/llms.txt` lists the hub's own pages and then a `## Products` section that links each product's `llms.txt`:
+
+```
+## Products
+
+- [Example Shop](https://docs.example.com/shop/llms.txt): Orders and carts for an online shop.
+```
+
+The hub's `/llms-full.txt` still holds every page of every product in one file.
 
 ## Configuration
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `generateLlmsTxt` | `boolean` | `true` | Whether to write `llms.txt` and `llms-full.txt` during `clearify build`. |
-| `siteUrl` | `string` | - | Production URL used as the base for absolute links. Required when `generateLlmsTxt` is `true`. |
-
-Example:
+| `generateLlmsTxt` | `boolean` | `true` | Write the Markdown copies, `llms.txt` and `llms-full.txt` during `clearify build`. |
+| `siteUrl` | `string` | - | The site's address, the base of every absolute link. Required when `generateLlmsTxt` is `true`. |
+| `internal.llmsTxt` | `boolean` | `false` | The same files for `clearify build --internal`. |
 
 ```typescript
 import { defineConfig } from '@marlinjai/clearify';
 
 export default defineConfig({
-  name: 'My Project',
+  name: 'Example Docs',
   siteUrl: 'https://docs.example.com',
-  generateLlmsTxt: true,
 });
 ```
 
-If `generateLlmsTxt` is `true` (the default) but `siteUrl` is unset, the build fails with a clear error. Set `generateLlmsTxt: false` to opt out entirely.
+If `generateLlmsTxt` is `true` (the default) and `siteUrl` is not set, the build fails and says so. With `generateLlmsTxt: false` none of these files are written and pages show no **View as Markdown** link.
 
-## When to disable
+Static hosts choose a file's content type from its extension; most serve `.md` as `text/markdown` or plain text, so it opens in the browser.
 
-Disable `generateLlmsTxt` if:
+## When to turn it off
 
-- Your site is private and you don't want an easily-crawlable markdown dump.
-- You maintain `llms.txt` by hand and prefer it not to be overwritten.
-- You build to a target where writing text files at the output root conflicts with your hosting platform.
+Set `generateLlmsTxt: false` when:
 
-In all other cases, leave it on. The files are tiny (typically a few KB for `llms.txt`, under 1 MB for `llms-full.txt` on most doc sites) and every deployed site benefits from being AI-readable by default.
+- the site is private and should not offer the whole text as one easily copied file;
+- you maintain `llms.txt` by hand and do not want it overwritten;
+- your host cannot serve files beside the pages.
+
+Otherwise leave it on: the files are small next to the HTML, and they make the docs readable for any agent.

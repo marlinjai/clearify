@@ -1,7 +1,7 @@
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { setLinkTargets } from '../core/remark-relative-links.js';
 import type { IncomingMessage } from 'http';
-import { resolve, dirname } from 'path';
+import { resolve, dirname, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolveApiSpecs, loadApiSpec, loadDataConfig, writeDataConfig, deepMergeJsonWins, ClearifyDataSchema, specFileUrl } from '../core/config.js';
@@ -10,6 +10,7 @@ import type { ClearifyConfig, ResolvedApiSpec, ResolvedSection, RouteEntry, Sect
 import { numbered, operationRecords, type SearchRecord } from '../core/search.js';
 import { parseOpenAPISpec } from '../core/openapi-parser.js';
 import { operationAnchorId } from '../core/openapi-anchors.js';
+import { pageMarkdown, markdownCopyPath } from '../core/page-markdown.js';
 import { themeOverrideCss } from '../core/theme-css.js';
 import { withDescriptionHtml } from '../core/openapi-markdown.js';
 import { withThemeBootstrap } from '../core/theme-bootstrap.js';
@@ -84,10 +85,16 @@ interface ClearifyPluginOptions {
  * the build (a public page must not name the internal host), and the internal
  * build's pages use the internal address as their site address.
  */
-export function browserConfig(config: ClearifyConfig, internal = false): Omit<ClearifyConfig, 'internal' | 'hubApiSpecs'> {
+export function browserConfig(
+  config: ClearifyConfig,
+  internal = false,
+): Omit<ClearifyConfig, 'internal' | 'hubApiSpecs'> & { markdownCopies: boolean } {
   // hubApiSpecs holds absolute paths of the build machine: never sent either.
   const { internal: internalOptions, hubApiSpecs: _hubApiSpecs, ...rest } = config;
-  return internal ? { ...rest, siteUrl: internalOptions?.siteUrl } : rest;
+  // Each page has a Markdown copy (`<route>.md`) where the build writes the
+  // llms files: the public build unless turned off, the internal one on request.
+  const markdownCopies = internal ? internalOptions?.llmsTxt === true : config.generateLlmsTxt !== false;
+  return internal ? { ...rest, siteUrl: internalOptions?.siteUrl, markdownCopies } : { ...rest, markdownCopies };
 }
 
 export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
@@ -229,8 +236,10 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
         } else {
           imports.push(`const ${varName} = () => import(/* @vite-ignore */ '${route.filePath}');`);
         }
+        // A page written in Markdown has a copy at <route>.md (see build).
+        const markdown = !route.componentPath && /\.mdx?$/i.test(route.filePath);
         routeEntries.push(
-          `  { path: ${JSON.stringify(route.path)}, component: ${varName}, frontmatter: ${JSON.stringify(route.frontmatter)} }`
+          `  { path: ${JSON.stringify(route.path)}, component: ${varName}, frontmatter: ${JSON.stringify(route.frontmatter)}${markdown ? ', markdown: true' : ''} }`
         );
       }
     });
@@ -625,6 +634,31 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
           req.on('error', reject);
         });
       }
+
+      // A page's Markdown copy (`<route>.md`), as the build writes it, so
+      // the "View as Markdown" link works while writing docs too.
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        let pathname = req.url?.split('?')[0] ?? '';
+        if (!pathname.endsWith('.md')) return next();
+        try {
+          pathname = decodeURIComponent(pathname);
+        } catch {
+          return next();
+        }
+        const route = allRoutes.find((r) => !r.redirectTo && r.filePath && markdownCopyPath(r.path) === pathname);
+        if (!route || !existsSync(route.filePath)) return next();
+        const body = pageMarkdown({
+          raw: readFileSync(route.filePath, 'utf-8'),
+          sourcePath: route.filePath,
+          routePath: route.path,
+          title: route.frontmatter.title ?? 'Untitled',
+          absolute: (path) => path,
+          assetUrl: (file) => `/@fs${file.split(sep).join('/').replace(/^\/?/, '/')}`,
+        });
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.end(req.method === 'HEAD' ? undefined : body);
+      });
 
       server.middlewares.use(async (req, res, next) => {
         const url = req.url?.split('?') ?? [''];

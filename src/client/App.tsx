@@ -24,6 +24,8 @@ interface RouteEntry {
   component?: () => Promise<any>;
   frontmatter?: { title?: string; description?: string };
   redirectTo?: string;
+  /** Written in Markdown: it has a copy at `<route>.md`. */
+  markdown?: boolean;
 }
 
 /** Page modules loaded before the first render, keyed by their loader. */
@@ -45,7 +47,7 @@ export async function preloadPage(pathname: string): Promise<void> {
 const SETTLE_MS = 1500;
 const SETTLE_MAX_MS = 4000;
 
-function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<any>; fallbackFrontmatter: any }) {
+function PageWrapper({ loader, fallbackFrontmatter, markdown }: { loader: () => Promise<any>; fallbackFrontmatter: any; markdown?: boolean }) {
   const location = useLocation();
   const [page, setPage] = useState<{ Component: React.ComponentType; fm: any; links?: Record<string, string> } | null>(() => {
     const mod = preloaded.get(loader);
@@ -164,7 +166,7 @@ function PageWrapper({ loader, fallbackFrontmatter }: { loader: () => Promise<an
   }
 
   const { Component, fm, links } = page;
-  return <PageArticle Component={Component} frontmatter={fm} links={links} url={location.pathname} />;
+  return <PageArticle Component={Component} frontmatter={fm} links={links} url={location.pathname} markdown={markdown} />;
 }
 
 function AdminDisabled() {
@@ -210,7 +212,7 @@ function AppRoutes() {
                   <Route
                     key={route.path}
                     path={route.path}
-                    element={<PageWrapper loader={route.component!} fallbackFrontmatter={route.frontmatter} />}
+                    element={<PageWrapper loader={route.component!} fallbackFrontmatter={route.frontmatter} markdown={route.markdown} />}
                   />
                 )
               )}

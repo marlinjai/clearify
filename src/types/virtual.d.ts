@@ -1,6 +1,8 @@
 declare module 'virtual:clearify/config' {
   import type { ClearifyConfig } from './index.js';
-  const config: ClearifyConfig;
+  /** The site's config as the browser gets it; `markdownCopies`: each page
+   * has a Markdown copy at `<route>.md`. */
+  const config: ClearifyConfig & { markdownCopies?: boolean };
   export default config;
 }
 
@@ -12,6 +14,8 @@ declare module 'virtual:clearify/routes' {
     frontmatter: PageFrontmatter;
     /** Set on a retired path that sends the visitor to another route. */
     redirectTo?: string;
+    /** A page written in Markdown: it has a copy at `<route>.md`. */
+    markdown?: boolean;
   }
   const routes: Route[];
   export default routes;

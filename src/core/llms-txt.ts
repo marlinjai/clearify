@@ -23,6 +23,26 @@ export interface LlmsDocEntry {
    * content like a changelog or roadmap.
    */
   optional?: boolean;
+  /** Address of the page's Markdown copy (`/shop/quickstart.md`), when the
+   * build wrote one: llms.txt links to it rather than to the HTML page. */
+  markdownPath?: string;
+  /** The page as its Markdown copy reads (links resolved, title first): the
+   * body of its llms-full.txt entry. Without it the raw source is used. */
+  body?: string;
+}
+
+/** A product of a hub, listed in the hub's llms.txt with its own index. */
+export interface LlmsProduct {
+  name: string;
+  /** Address of the product's llms.txt, e.g. `/shop/llms.txt`. */
+  llmsPath: string;
+  description?: string;
+}
+
+/** What a file is about, when it is not the whole site (a hub product). */
+export interface LlmsScope {
+  name: string;
+  description?: string;
 }
 
 /** Trim a trailing slash from a site URL. Returns '' when input is undefined. */
@@ -131,7 +151,11 @@ function uniqueOrdered<T>(items: T[]): T[] {
 }
 
 /** Build the `# Name\n\n> description\n\n` header shared by both files. */
-function buildHeader(config: ClearifyConfig): string {
+function buildHeader(config: ClearifyConfig, scope?: LlmsScope): string {
+  if (scope) {
+    const name = scope.name.trim();
+    return `# ${name}\n\n> ${scope.description?.trim() || `Documentation for ${name}.`}\n\n`;
+  }
   const name = config.name.trim();
   // Description preference: links.description is unusual; prefer a dedicated
   // field on the hub project partial (self-description) if present, then fall
@@ -158,9 +182,18 @@ function buildHeader(config: ClearifyConfig): string {
  *   ## Optional
  *   - [Title](https://site/path): summary
  */
-export function generateLlmsTxt(config: ClearifyConfig, docs: LlmsDocEntry[]): string {
+export function generateLlmsTxt(
+  config: ClearifyConfig,
+  docs: LlmsDocEntry[],
+  options: { scope?: LlmsScope; products?: LlmsProduct[] } = {},
+): string {
   const base = normalizeBase(config.siteUrl);
-  let out = buildHeader(config);
+  let out = buildHeader(config, options.scope);
+  const entry = (doc: LlmsDocEntry) => {
+    const url = toAbsoluteUrl(base, doc.markdownPath ?? doc.routePath);
+    const summary = firstParagraphSummary(doc.markdown);
+    return summary ? `- [${doc.title}](${url}): ${summary}\n` : `- [${doc.title}](${url})\n`;
+  };
 
   // Preserve section order as docs are supplied. Main (non-optional) docs first.
   const mainDocs = docs.filter((d) => !d.optional);
@@ -173,29 +206,23 @@ export function generateLlmsTxt(config: ClearifyConfig, docs: LlmsDocEntry[]): s
     if (sectionDocs.length === 0) continue;
 
     out += `## ${label}\n\n`;
-    for (const doc of sectionDocs) {
-      const url = toAbsoluteUrl(base, doc.routePath);
-      const summary = firstParagraphSummary(doc.markdown);
-      if (summary) {
-        out += `- [${doc.title}](${url}): ${summary}\n`;
-      } else {
-        out += `- [${doc.title}](${url})\n`;
-      }
+    for (const doc of sectionDocs) out += entry(doc);
+    out += '\n';
+  }
+
+  // A hub lists its products; each has its own llms.txt and llms-full.txt.
+  if (options.products && options.products.length > 0) {
+    out += `## Products\n\n`;
+    for (const product of options.products) {
+      const url = toAbsoluteUrl(base, product.llmsPath);
+      out += product.description?.trim() ? `- [${product.name}](${url}): ${product.description.trim()}\n` : `- [${product.name}](${url})\n`;
     }
     out += '\n';
   }
 
   if (optionalDocs.length > 0) {
     out += `## Optional\n\n`;
-    for (const doc of optionalDocs) {
-      const url = toAbsoluteUrl(base, doc.routePath);
-      const summary = firstParagraphSummary(doc.markdown);
-      if (summary) {
-        out += `- [${doc.title}](${url}): ${summary}\n`;
-      } else {
-        out += `- [${doc.title}](${url})\n`;
-      }
-    }
+    for (const doc of optionalDocs) out += entry(doc);
     out += '\n';
   }
 
@@ -207,13 +234,14 @@ export function generateLlmsTxt(config: ClearifyConfig, docs: LlmsDocEntry[]): s
  * markdown body of every doc under an H2 with a `Source:` line, so an LLM
  * with no browsing can ingest the whole site from one file.
  */
-export function generateLlmsFullTxt(config: ClearifyConfig, docs: LlmsDocEntry[]): string {
+export function generateLlmsFullTxt(config: ClearifyConfig, docs: LlmsDocEntry[], options: { scope?: LlmsScope } = {}): string {
   const base = normalizeBase(config.siteUrl);
-  let out = buildHeader(config);
+  let out = buildHeader(config, options.scope);
 
   for (const doc of docs) {
     const url = toAbsoluteUrl(base, doc.routePath);
-    const body = stripFrontmatterAndH1(doc.markdown);
+    // The resolved copy without its title line (the entry's heading says it).
+    const body = doc.body !== undefined ? doc.body.replace(/^# [^\n]*\n+/, '').trim() : stripFrontmatterAndH1(doc.markdown);
     out += `## ${doc.title}\n\n`;
     out += `Source: ${url}\n\n`;
     if (body) {
