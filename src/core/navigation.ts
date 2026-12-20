@@ -1,6 +1,6 @@
 import { resolve, relative, basename, dirname, extname } from 'path';
 import { readFileSync, existsSync } from 'fs';
-import matter from 'gray-matter';
+import { readMatter } from './frontmatter.js';
 import { globbySync } from 'globby';
 import type { ClearifyConfig, NavigationItem, PageFrontmatter, RouteEntry, ResolvedSection, SectionNavigation, DocType } from '../types/index.js';
 import { docRecords, type SearchRecord } from './search.js';
@@ -59,7 +59,12 @@ export interface DocFile {
   frontmatter: PageFrontmatter;
 }
 
-export function scanDocs(docsDir: string, exclude: string[] = [], basePath: string = '/'): DocFile[] {
+/**
+ * Lists a section's pages. A page whose frontmatter is not valid YAML stops the
+ * build with its file and line; `tolerant` (for `clearify check`, which reports
+ * it as a problem on that page) reads such a page as having no frontmatter.
+ */
+export function scanDocs(docsDir: string, exclude: string[] = [], basePath: string = '/', tolerant = false): DocFile[] {
   const absDocsDir = resolve(docsDir);
   const files = globbySync('**/*.{md,mdx}', {
     cwd: absDocsDir,
@@ -69,7 +74,13 @@ export function scanDocs(docsDir: string, exclude: string[] = [], basePath: stri
 
   return files.map((filePath) => {
     const content = readFileSync(filePath, 'utf-8');
-    const { data } = matter(content);
+    let data: Record<string, any>;
+    try {
+      data = readMatter(content, filePath).data;
+    } catch (error) {
+      if (!tolerant) throw error;
+      data = {};
+    }
     const routePath = fileToRoutePath(filePath, absDocsDir, basePath);
 
     return {
@@ -260,7 +271,7 @@ export function buildSectionData(
       const hasIndex = docs.some((d) => d.routePath === '/');
       if (!hasIndex) {
         const content = readFileSync(rootFiles.readmePath, 'utf-8');
-        const { data } = matter(content);
+        const { data } = readMatter(content, rootFiles.readmePath);
         const title = extractReadmeTitle(content);
         docs.unshift({
           filePath: rootFiles.readmePath,
@@ -276,7 +287,7 @@ export function buildSectionData(
 
     if (rootFiles?.changelogPath && existsSync(rootFiles.changelogPath)) {
       const content = readFileSync(rootFiles.changelogPath, 'utf-8');
-      const { data } = matter(content);
+      const { data } = readMatter(content, rootFiles.changelogPath);
       docs.push({
         filePath: rootFiles.changelogPath,
         routePath: '/changelog',
@@ -290,7 +301,7 @@ export function buildSectionData(
 
     if (rootFiles?.roadmapPath && existsSync(rootFiles.roadmapPath)) {
       const content = readFileSync(rootFiles.roadmapPath, 'utf-8');
-      const { data } = matter(content);
+      const { data } = readMatter(content, rootFiles.roadmapPath);
       docs.push({
         filePath: rootFiles.roadmapPath,
         routePath: '/roadmap',

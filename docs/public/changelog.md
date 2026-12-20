@@ -18,6 +18,7 @@ What changed in [`@marlinjai/clearify`](https://www.npmjs.com/package/@marlinjai
 - **Older anchors keep working on an overview page.** `anchors: { features: what-you-can-do, access: getting-access }` gives the template's sections the ids a page had before it moved to the template, so links written elsewhere still land on the right section. See [Overview pages](./getting-started.md#overview-pages).
 - **Fixed: `clearify check` misread links on generated references.** An `index.md` in a folder that is itself named `index` (as TypeDoc writes `reference/<package>/index/index.md`) had its links resolved one folder too high, so every link on it was reported as broken.
 - **2.19.1: tables on a phone.** A table wider than the screen already scrolled in its own frame, but nothing showed it, and its columns were squeezed to a word per line. Below 640 pixels each column now takes the width its content needs (prose wraps at about 18rem), and shadows at the frame's edges show that there is more to scroll.
+- **2.19.2: frontmatter YAML cannot read.** `clearify check` stopped with a parser stack trace, or worse, checked such a page as if it had no frontmatter. It now reports the page, the line and the usual cause (a value with `: ` inside that is not quoted), and `clearify build` stops with the same message.
 
 Upgrading: nothing to change. An `access` text that already contained `[` and `](` around an address now shows a link where it showed the brackets.
 

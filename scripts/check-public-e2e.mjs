@@ -297,6 +297,15 @@ for (const flags of [[], ['--no-internal', '--no-claude-rules']]) {
     expect(`${label}: AI agent rules ${skipped ? 'skipped' : 'created'}`, existsSync(join(fresh, '.claude', 'rules', 'clearify-docs.md')) !== skipped);
     const built = inFresh(['build']);
     expect(`${label}: the scaffolded project builds`, built.code === 0 && existsSync(join(fresh, 'docs-dist', 'index.html')), built.out.slice(-800));
+    if (!skipped) {
+      // A frontmatter YAML cannot read: check reports it on its page, and the
+      // build stops naming the file and line, never with a parser stack trace.
+      writeFileSync(join(fresh, 'docs', 'public', 'broken.md'), '---\ntitle: Broken\nsummary: A shop at shop.example.com: orders.\n---\n\n# Broken\n');
+      const checked = inFresh(['check']);
+      expect('check reports a frontmatter YAML cannot read, on its page', checked.code !== 0 && /broken\.md[\s\S]*frontmatter is not valid YAML \(line 3\)/.test(checked.out) && !checked.out.includes('YAMLException'), checked.out.slice(-1200));
+      const failedBuild = inFresh(['build']);
+      expect('build stops on it with the file and line', failedBuild.code !== 0 && /broken\.md: the frontmatter is not valid YAML \(line 3\)/.test(failedBuild.out) && !failedBuild.out.includes('at generateError'), failedBuild.out.slice(-1200));
+    }
   } finally {
     rmSync(fresh, { recursive: true, force: true });
   }
