@@ -8,11 +8,6 @@ interface MermaidProps {
 }
 
 export function Mermaid({ children }: MermaidProps) {
-  // SSR: render a plain code block as fallback (mermaid requires DOM)
-  if (typeof window === 'undefined') {
-    return <pre><code className="language-mermaid">{children}</code></pre>;
-  }
-
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState<string | null>(null);
@@ -68,20 +63,14 @@ export function Mermaid({ children }: MermaidProps) {
     );
   }
 
+  // Until the diagram is drawn (and on the server, where mermaid cannot run)
+  // the page shows its source: the same markup on both sides, so the
+  // pre-rendered page hydrates, and readable without JavaScript.
   if (!svg) {
     return (
-      <div
-        style={{
-          border: '1px solid var(--clearify-border)',
-          borderRadius: '0.5rem',
-          padding: '2rem',
-          marginBottom: '1rem',
-          textAlign: 'center',
-          color: 'var(--clearify-text-secondary)',
-        }}
-      >
-        Loading diagram...
-      </div>
+      <pre aria-busy="true">
+        <code className="language-mermaid">{children}</code>
+      </pre>
     );
   }
 

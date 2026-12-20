@@ -3,6 +3,7 @@ import { Head } from '../theme/Head.js';
 import { ModuleOverview } from '../theme/ModuleOverview.js';
 import { overviewOf } from '../core/overview.js';
 import { markdownCopyHref } from '../core/page-markdown-path.js';
+import { PageFeedback } from '../theme/PageFeedback.js';
 import config from 'virtual:clearify/config';
 
 interface PageArticleProps {
@@ -32,6 +33,10 @@ export function PageArticle({ Component, frontmatter, links, url, markdown }: Pa
       )}
       {overview && <ModuleOverview overview={overview} links={links} />}
       <Component />
+      {config.feedback?.endpoint && (
+        // Keyed by address: each page asks afresh.
+        <PageFeedback key={url} endpoint={config.feedback.endpoint} page={url} title={frontmatter?.title ?? ''} />
+      )}
     </article>
   );
 }

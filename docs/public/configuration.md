@@ -50,6 +50,7 @@ export default defineConfig({
 | `internal` | `{ outDir?, siteUrl?, llmsTxt? }` | `{ outDir: './docs-dist-internal', llmsTxt: false }` | Options for `clearify build --internal`, the build that includes draft sections. Serve it only behind a sign-in. See [Internal docs behind a sign-in](./internal-docs.md). |
 | `includeRoadmap` | `boolean` | `false` | Publish the root `ROADMAP.md` as `/roadmap`. Off by default: only declared sections are published |
 | `generateLlmsTxt` | `boolean` | `true` | Write a Markdown copy of every page (`<page address>.md`, linked as "View as Markdown"), `llms.txt` and `llms-full.txt` at build time, per product in a hub (see [Markdown copies and llms.txt](./llms-txt.md)). Requires `siteUrl` |
+| `feedback` | `{ endpoint }` | off | "Was this page helpful?" at the end of every page, with Yes, No and an optional comment. Each answer is a JSON `POST` to `endpoint` (an `https://` address, a path on the site, or `http://localhost` for testing), see [Feedback](#feedback) |
 | `hub` | `HubConfig` | - | Enable Hub Mode for multi-project dashboards (see [Hub Mode](#hub-mode)) |
 
 ## Mermaid Diagrams
@@ -538,3 +539,27 @@ Hub Mode ships three components that render automatically from the `virtual:clea
 - **`ProjectGrid`**: responsive grid layout (3 columns, collapses to 2 then 1 on smaller screens)
 - **`ProjectCard`**: card with name, description, status badge, tags, and optional GitHub link
 - **`StatusBadge`**: color-coded status pill (`active` green, `beta` indigo, `planned` amber, `deprecated` red)
+
+## Feedback
+
+Set `feedback.endpoint` to ask readers at the end of every page whether it helped:
+
+```typescript
+export default defineConfig({
+  feedback: { endpoint: 'https://feedback.example.com/docs' },
+});
+```
+
+The page shows **Was this page helpful?** with **Yes** and **No**. An answer is sent at once, then the reader can add a comment. Each send is a `POST` with `Content-Type: application/json` and this body:
+
+```json
+{ "page": "/guide/setup", "title": "Set up", "helpful": false, "comment": "Step 3 fails on Windows." }
+```
+
+`comment` is only present when the reader wrote one (at most 2,000 characters). A comment arrives as a second record repeating the answer, and a reader who changes their answer sends it again, so count records without a comment, and the latest per reader if you need one answer per person.
+
+The endpoint may be an `https://` address, a path on your own site, or `http://localhost` (or `127.0.0.1`) while you test; other `http://` addresses are refused when the config is read. The endpoint answers with any `2xx` status; anything else, or no connection, shows the reader "Could not send" with **Try again**. Nothing else is sent: no cookie and no identifier, though your endpoint sees the reader's address and browser as with any request.
+
+An endpoint on another domain must allow the request with Cross-Origin Resource Sharing (CORS): answer the `OPTIONS` preflight with `Access-Control-Allow-Origin` set to your docs' origin, `Access-Control-Allow-Methods: POST` and `Access-Control-Allow-Headers: Content-Type`. A path on your own site (`/api/feedback`) needs none.
+
+Without `feedback`, no question is shown and nothing is sent.

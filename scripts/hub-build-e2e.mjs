@@ -124,11 +124,34 @@ try {
       theme: { primaryColor: '#52FFA5', mode: 'dark' },
       logo: { light: './assets/mark.svg' },
       hub: { projects: [shopInGroup, ledger], groups: ['Apps', 'Libraries and tools'] },
+      feedback: { endpoint: '/feedback' },
     },
     {
       'assets/mark.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="example-mark"/>',
       'assets/icons/ledger.svg': '<svg xmlns="http://www.w3.org/2000/svg" id="ledger-icon"/>',
       'docs/index.mdx': '---\ntitle: Example Hub\n---\n# Example Hub\n\n[Use a package](#libraries-and-tools)\n\n<ProjectGrid />\n',
+      // Lists, a linked card with a repository link, and a diagram: each once
+      // broke hydration or lost its markers.
+      'docs/blocks.mdx': [
+        '---\ntitle: Blocks\n---\n# Blocks\n',
+        '- First bullet\n- Second bullet\n  - Nested bullet\n',
+        '1. Step one\n2. Step two\n',
+        '<ProjectCard name="Example Shop" description="Orders for an online shop." href="/shop" repo="https://github.com/example/shop" status="beta">\n\nCard extra text.\n\n</ProjectCard>\n',
+        '<Tabs>\n<Tab label="npm">\n\ndup-a\n\n</Tab>\n<Tab label="npm">\n\ndup-b\n\n</Tab>\n<Tab label=" ">\n\nblank-c\n\n</Tab>\n</Tabs>\n',
+        '```mermaid\ngraph TD\n  A[Write] --> B[Build]\n```\n',
+      ].join('\n'),
+      // Two package-manager groups, a language group, one that opts out, and
+      // a code group: a choice in one shows in every group that offers it.
+      'docs/install.mdx': [
+        '---\ntitle: Install\n---\n# Install\n',
+        '<Tabs>\n<Tab label="npm">\n\nnpm-first\n\n</Tab>\n<Tab label="pnpm">\n\npnpm-first\n\nA taller panel.\n\nSo groups below move.\n\nWhen it is shown.\n\n</Tab>\n<Tab label="yarn">\n\nyarn-first\n\n</Tab>\n</Tabs>\n',
+        '<Tabs>\n<Tab label="JavaScript">\n\njs-lang\n\n</Tab>\n<Tab label="TypeScript">\n\nts-lang\n\n</Tab>\n</Tabs>\n',
+        '<Tabs sync={false}>\n<Tab label="npm">\n\nnpm-alone\n\n</Tab>\n<Tab label="pnpm">\n\npnpm-alone\n\n</Tab>\n</Tabs>\n',
+        '<Tabs>\n<Tab label="pnpm">\n\npnpm-second\n\n</Tab>\n<Tab label="npm">\n\nnpm-second\n\n</Tab>\n</Tabs>\n',
+        '<CodeGroup>\n\n```sh\npnpm add example\n```\n\n```ts\nimport example from "example";\n```\n\n</CodeGroup>\n',
+        // Room below the groups, so a page that does not correct its scroll shows it.
+        Array.from({ length: 40 }, (_, i) => `Filler paragraph ${i + 1}.`).join('\n\n'),
+      ].join('\n'),
       // A generated reference marks its targets with empty HTML anchors.
       'docs/reference.md': '---\ntitle: Reference\n---\n# Reference\n\n| Property | Type |\n|---|---|\n| <a id="property-actions"></a> `actions?` | [`Actions`](#property-actions) |\n',
       'docs/get-started.md': '---\ntitle: Get started\n---\n# Get started\n\n' + 'A line that pushes the first section below the fold.\n\n'.repeat(30) + '## Install pnpm\n\nText.\n\n## Install pnpm\n\nAgain. Then read [the shop quickstart](module:shop/quickstart) and [its orders](module:shop#orders).\n\n| Option | Meaning |\n|---|---|\n| a | b |\n',
@@ -294,7 +317,30 @@ try {
       !!entry && shopShards.length === 1 && hubShards.length === 1 && shopShards[0] !== hubShards[0] && !shopShards.includes(entry) && !hubShards.includes(entry),
       JSON.stringify({ entry, shopShards, hubShards }),
     );
+    // The feedback endpoint: records each answer; `feedbackFails` refuses one.
+    const feedback = [];
+    let feedbackFails = 0;
+    let commentDelay = 0;
     const server = createServer((req, res) => {
+      if (req.method === 'POST' && req.url === '/feedback') {
+        let body = '';
+        req.on('data', (c) => (body += c));
+        req.on('end', () => {
+          if (feedbackFails > 0) {
+            feedbackFails--;
+            res.statusCode = 503;
+            res.end();
+            return;
+          }
+          const parsed = JSON.parse(body);
+          feedback.push({ type: req.headers['content-type'], body: parsed });
+          setTimeout(() => {
+            res.statusCode = 204;
+            res.end();
+          }, parsed.comment ? commentDelay : 0);
+        });
+        return;
+      }
       const clean = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\.\.+/g, '');
       let file = join(out, clean);
       if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
@@ -456,6 +502,215 @@ try {
         await narrow.close();
       }
       expect('search raised no page error', errors.length === 0, errors.join('; '));
+
+      // Tabs: a choice shows in every group that offers it, is remembered,
+      // and keeps the clicked tab in place; keys move between tabs.
+      {
+        const tabs = await browser.newPage();
+        await tabs.setViewport({ width: 1024, height: 700 });
+        const tabErrors = [];
+        tabs.on('pageerror', (e) => tabErrors.push(e.message));
+        // The one send the endpoint refuses on purpose logs a 503: not an error of the page.
+        tabs.on('console', (m) => m.type() === 'error' && !/status of 503/.test(m.text()) && tabErrors.push(m.text()));
+        await tabs.goto(`${origin}/install/`, { waitUntil: 'networkidle0' });
+        const panels = () => tabs.evaluate(() => [...document.querySelectorAll('.clearify-tabs-panel')].map((p) => (p.querySelector('p, code')?.textContent ?? '').trim().split(/\s/)[0]));
+        const ssr = readFileSync(join(out, 'install', 'index.html'), 'utf-8');
+        expect(
+          'tabs are pre-rendered with tab roles and the first tab active',
+          (ssr.match(/role="tablist"/g) ?? []).length === 5 && ssr.includes('aria-selected="true"') && ssr.includes('npm-first') && !ssr.includes('pnpm-first') && !/<style>[^<]*clearify-tab/.test(ssr),
+        );
+        expect('the page starts on the first tab of each group', JSON.stringify(await panels()) === JSON.stringify(['npm-first', 'js-lang', 'npm-alone', 'pnpm-second', 'pnpm']), JSON.stringify(await panels()));
+        // Choose pnpm in the last tab group; the first group above changes height too.
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].click());
+        await tabs.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        expect(
+          'choosing npm in one group shows npm in every synced group that has it, not in one that opts out',
+          JSON.stringify(await panels()) === JSON.stringify(['npm-first', 'js-lang', 'npm-alone', 'npm-second', 'pnpm']),
+          JSON.stringify(await panels()),
+        );
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[0].querySelectorAll('[role=tab]')[1].click());
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[1].querySelectorAll('[role=tab]')[1].click());
+        expect(
+          'a package manager and a language choice both hold',
+          JSON.stringify(await panels()) === JSON.stringify(['pnpm-first', 'ts-lang', 'npm-alone', 'pnpm-second', 'pnpm']),
+          JSON.stringify(await panels()),
+        );
+        // The clicked tab stays where the reader saw it while the first group
+        // above it shrinks (its pnpm panel is the tall one).
+        // Chrome's scroll anchoring would hide a missing correction; Safari has
+        // none, so turn it off to test Clearify's own.
+        await tabs.evaluate(() => {
+          document.documentElement.style.overflowAnchor = 'none';
+          document.body.style.overflowAnchor = 'none';
+          document.querySelectorAll('.clearify-tabs')[3].scrollIntoView({ block: 'center' });
+        });
+        const heightBefore = await tabs.evaluate(() => document.querySelector('.clearify-tabs').offsetHeight);
+        const lastTab = () => tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].getBoundingClientRect().top);
+        const was = await lastTab();
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].click());
+        await tabs.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const heightAfter = await tabs.evaluate(() => document.querySelector('.clearify-tabs').offsetHeight);
+        expect('the clicked tab keeps its place on screen while a group above shrinks', heightBefore - heightAfter > 40 && Math.abs((await lastTab()) - was) < 2, JSON.stringify({ was, now: await lastTab(), heightBefore, heightAfter }));
+        // The same with the keyboard: ArrowLeft picks pnpm, the first group grows.
+        const wasKey = await lastTab();
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].focus({ preventScroll: true }));
+        await tabs.keyboard.press('ArrowLeft');
+        await tabs.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const keyTab = () => tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[0].getBoundingClientRect().top);
+        expect('a tab chosen with the keyboard keeps its place too', Math.abs((await keyTab()) - wasKey) < 2, JSON.stringify({ wasKey, now: await keyTab() }));
+        await tabs.evaluate(() => document.querySelectorAll('.clearify-tabs')[3].querySelectorAll('[role=tab]')[1].click());
+        await tabs.reload({ waitUntil: 'networkidle0' });
+        expect(
+          'the choices are remembered on the next visit',
+          JSON.stringify(await panels()) === JSON.stringify(['npm-first', 'ts-lang', 'npm-alone', 'npm-second', 'pnpm']),
+          JSON.stringify(await panels()),
+        );
+        // Keyboard: arrow keys move and select, focus follows; End and Home.
+        await tabs.focus('.clearify-tabs [role=tab][aria-selected=true]');
+        await tabs.keyboard.press('ArrowRight');
+        const afterRight = await tabs.evaluate(() => ({ focused: document.activeElement?.textContent, selected: document.querySelector('.clearify-tabs [aria-selected=true]')?.textContent, tabindex: [...document.querySelectorAll('.clearify-tabs')[0].querySelectorAll('[role=tab]')].map((t) => t.tabIndex) }));
+        await tabs.keyboard.press('End');
+        const afterEnd = await tabs.evaluate(() => document.activeElement?.textContent);
+        await tabs.keyboard.press('ArrowRight');
+        const wrapped = await tabs.evaluate(() => document.activeElement?.textContent);
+        expect(
+          'arrow keys, End and Home move between tabs with one tab stop per group',
+          afterRight.focused === 'pnpm' && afterRight.selected === 'pnpm' && JSON.stringify(afterRight.tabindex) === '[-1,0,-1]' && afterEnd === 'yarn' && wrapped === 'npm',
+          JSON.stringify({ afterRight, afterEnd, wrapped }),
+        );
+        const wired = await tabs.evaluate(() => {
+          const g = document.querySelector('.clearify-tabs');
+          const tab = g.querySelector('[aria-selected=true]');
+          const panel = g.querySelector('[role=tabpanel]');
+          return tab.getAttribute('aria-controls') === panel.id && panel.getAttribute('aria-labelledby') === tab.id;
+        });
+        expect('each panel is labelled by its tab', wired);
+        const dangling = await tabs.evaluate(() => [...document.querySelectorAll('[role=tab][aria-controls]')].filter((t) => !document.getElementById(t.getAttribute('aria-controls'))).length);
+        expect('every aria-controls names a panel on the page', dangling === 0, String(dangling));
+        const beforeAlt = await tabs.evaluate(() => document.activeElement?.textContent);
+        await tabs.keyboard.down('Alt');
+        await tabs.keyboard.press('ArrowLeft');
+        await tabs.keyboard.up('Alt');
+        expect('Alt with an arrow key is left to the browser', (await tabs.evaluate(() => document.activeElement?.textContent)) === beforeAlt, beforeAlt);
+        // A long row of tabs scrolls inside the group on a phone.
+        await tabs.setViewport({ width: 390, height: 700 });
+        expect('at 390 px the tabs do not widen the page', (await tabs.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+        expect('tabs raised no page or hydration error', tabErrors.length === 0, tabErrors.join('; '));
+
+        // Lists keep their markers, and a page with a linked card and a
+        // diagram hydrates without an error.
+        {
+          const blocksHtml = readFileSync(join(out, 'blocks', 'index.html'), 'utf-8');
+          const card = blocksHtml.slice(blocksHtml.indexOf('clearify-project-card'), blocksHtml.indexOf('clearify-project-card') + 4000);
+          expect('a linked card holds no link inside a link', !/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /.test(card) && card.includes('href="https://github.com/example/shop"') && card.includes('href="/shop"'));
+          const blockErrors = [];
+          const onError = (e) => blockErrors.push(e.message ?? e.text());
+          tabs.on('pageerror', onError);
+          for (const width of [1024, 390]) {
+            await tabs.setViewport({ width, height: 700 });
+            await tabs.goto(`${origin}/blocks/`, { waitUntil: 'networkidle0' });
+            const markers = await tabs.evaluate(() => [...document.querySelectorAll('.clearify-prose ul, .clearify-prose ol')].map((l) => getComputedStyle(l).listStyleType));
+            expect(`at ${width} px bullet and numbered lists show their markers`, JSON.stringify(markers) === '["disc","circle","decimal"]', JSON.stringify(markers));
+          }
+          await new Promise((r) => setTimeout(r, 500));
+          expect('a page with a linked card and a diagram hydrates without an error', blockErrors.length === 0, blockErrors.join('; '));
+          const box = await tabs.evaluate(() => {
+            const r = document.querySelector('.clearify-project-card').getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.bottom - 8 };
+          });
+          // Duplicate and blank labels still select the clicked tab, even with
+          // npm remembered.
+          const dup = async (i) => {
+            await tabs.evaluate((i) => document.querySelectorAll('.clearify-tabs')[0].querySelectorAll('[role=tab]')[i].click(), i);
+            return tabs.evaluate(() => document.querySelector('.clearify-tabs-panel').textContent.trim());
+          };
+          const picks = [await dup(1), await dup(2), await dup(0)];
+          expect('a tab with a repeated or blank label can be selected', JSON.stringify(picks) === '["dup-b","blank-c","dup-a"]', JSON.stringify(picks));
+          const extra = await tabs.evaluate(() => {
+            const r = document.querySelector('.clearify-project-card-children').getBoundingClientRect();
+            return { x: r.left + 10, y: r.top + r.height / 2 };
+          });
+          await tabs.mouse.click(extra.x, extra.y);
+          await tabs.waitForFunction(() => location.pathname.startsWith('/shop'), { timeout: 5000 }).catch(() => {});
+          expect("clicking a card's own text opens its page too", (await tabs.evaluate(() => location.pathname)).startsWith('/shop'), await tabs.evaluate(() => location.pathname));
+          await tabs.goto(`${origin}/blocks/`, { waitUntil: 'networkidle0' });
+          await tabs.mouse.click(box.x, box.y);
+          await tabs.waitForFunction(() => location.pathname.startsWith('/shop'), { timeout: 5000 }).catch(() => {});
+          expect('clicking anywhere on a linked card opens its page', (await tabs.evaluate(() => location.pathname)).startsWith('/shop'), await tabs.evaluate(() => location.pathname));
+          tabs.off('pageerror', onError);
+          await tabs.setViewport({ width: 1024, height: 700 });
+        }
+
+        // "Was this page helpful?": off the page's headings, answer, comment,
+        // change of answer, and a failed send that can be retried.
+        await tabs.setViewport({ width: 1024, height: 700 });
+        await tabs.goto(`${origin}/install/`, { waitUntil: 'networkidle0' });
+        const fb = () => tabs.evaluate(() => ({
+          pressed: [...document.querySelectorAll('.clearify-feedback-answer')].map((b) => b.getAttribute('aria-pressed')),
+          status: document.querySelector('.clearify-feedback-status')?.textContent ?? '',
+          error: document.querySelector('.clearify-feedback-error')?.textContent ?? '',
+          form: !!document.querySelector('.clearify-feedback-form'),
+        }));
+        const toc = await tabs.evaluate(() => [...document.querySelectorAll('.clearify-prose h2, .clearify-prose h3')].map((h) => h.textContent));
+        expect('the feedback question is on the page and not in its headings', ssr.includes('Was this page helpful?') && !toc.some((t) => /helpful/i.test(t)), JSON.stringify(toc));
+        const answer = (label) => tabs.evaluate((label) => [...document.querySelectorAll('.clearify-feedback-answer')].find((b) => b.textContent === label).click(), label);
+        const settle = () => tabs.waitForFunction(() => !document.querySelector('.clearify-feedback-answer:disabled'), { timeout: 5000 });
+        await answer('No');
+        await settle();
+        await tabs.waitForFunction(() => document.querySelector('.clearify-feedback-form'), { timeout: 5000 });
+        await tabs.type('.clearify-feedback-comment', 'Step 3 fails on Windows.');
+        await tabs.click('.clearify-feedback-send');
+        await tabs.waitForFunction(() => /comment was sent/.test(document.querySelector('.clearify-feedback-status')?.textContent ?? ''), { timeout: 5000 });
+        expect(
+          'an answer and a comment reach the endpoint as JSON',
+          feedback.length === 2 && feedback.every((f) => f.type === 'application/json') && JSON.stringify(feedback[0].body) === JSON.stringify({ page: '/install', title: 'Install', helpful: false }) && feedback[1].body.comment === 'Step 3 fails on Windows.' && feedback[1].body.helpful === false,
+          JSON.stringify(feedback),
+        );
+        await answer('Yes');
+        await settle();
+        const changed = await fb();
+        expect('changing the answer sends it again and asks for a new comment', feedback.length === 3 && feedback[2].body.helpful === true && JSON.stringify(changed.pressed) === '["true","false"]' && changed.form, JSON.stringify({ changed, feedback }));
+        feedbackFails = 1;
+        await answer('No');
+        await settle();
+        const failed = await fb();
+        await tabs.evaluate(() => document.querySelector('.clearify-feedback-retry').click());
+        await settle();
+        const retried = await fb();
+        expect(
+          'a refused answer says so and "Try again" sends it',
+          /Could not send your answer/.test(failed.error) && !failed.form && retried.error === '' && /Thanks/.test(retried.status) && feedback.length === 4 && feedback[3].body.helpful === false,
+          JSON.stringify({ failed, retried, n: feedback.length }),
+        );
+        // A comment still on its way when the reader changes the answer: the
+        // late reply does not end the new answer's round, and the form is empty.
+        await answer('Yes');
+        await settle();
+        await tabs.waitForFunction(() => document.querySelector('.clearify-feedback-form'), { timeout: 5000 });
+        await tabs.type('.clearify-feedback-comment', 'Clear steps.');
+        commentDelay = 800;
+        await tabs.click('.clearify-feedback-send');
+        await answer('No');
+        await settle();
+        await new Promise((r) => setTimeout(r, 1200));
+        commentDelay = 0;
+        const late = await tabs.evaluate(() => ({
+          form: !!document.querySelector('.clearify-feedback-form'),
+          text: document.querySelector('.clearify-feedback-comment')?.value,
+          label: document.querySelector('.clearify-feedback-label')?.textContent,
+          status: document.querySelector('.clearify-feedback-status')?.textContent,
+        }));
+        expect(
+          'a late comment reply does not close the form of a changed answer',
+          late.form && late.text === '' && /missing or wrong/.test(late.label) && !/comment was sent/.test(late.status),
+          JSON.stringify(late),
+        );
+        await tabs.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
+        await tabs.waitForFunction(() => location.pathname === '/' && document.querySelector('.clearify-feedback'), { timeout: 5000 });
+        expect('another page asks afresh', JSON.stringify((await fb()).pressed) === '["false","false"]', JSON.stringify(await fb()));
+        expect('feedback raised no page error', tabErrors.length === 0, tabErrors.join('; '));
+        await tabs.close();
+      }
     } finally {
       await browser.close();
       server.close();

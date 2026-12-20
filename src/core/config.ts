@@ -189,9 +189,39 @@ const ClearifyConfigSchema = z.object({
   includeChangelog: z.boolean().default(false),
   includeRoadmap: z.boolean().default(false),
   generateLlmsTxt: z.boolean().default(true),
+  feedback: z
+    .object({
+      endpoint: z
+        .string()
+        .refine(feedbackEndpointAllowed, {
+          message: 'feedback.endpoint must be an https:// address, http://localhost for testing, or a path on this site starting with /',
+        }),
+    })
+    .strict()
+    .optional(),
   redirects: z.array(RedirectSchema).default([]),
   internal: InternalBuildSchema,
 });
+
+/**
+ * An `https://` address, `http://localhost` or `127.0.0.1` for testing, or a
+ * path on the site. Parsed as the browser will (`/\\host` is another site to a
+ * URL parser), and nothing with spaces or backslashes.
+ */
+export function feedbackEndpointAllowed(value: string): boolean {
+  if (/[\s\\]/.test(value)) return false;
+  try {
+    if (value.startsWith('/')) {
+      const base = 'https://site.invalid';
+      return !value.startsWith('//') && new URL(value, base).origin === base;
+    }
+    const url = new URL(value);
+    if (url.username || url.password) return false;
+    return url.protocol === 'https:' || (url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1'));
+  } catch {
+    return false;
+  }
+}
 
 /** Zod schema for clearify.data.json — Tier 1+2 visual-config fields, all optional. */
 export const ClearifyDataSchema = z.object({

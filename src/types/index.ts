@@ -106,6 +106,15 @@ export interface ClearifyConfig {
    */
   generateLlmsTxt?: boolean;
   /**
+   * "Was this page helpful?" at the end of every page, off unless an
+   * endpoint is set. Each answer is sent as a JSON `POST` to `endpoint`:
+   * `{ page, title, helpful, comment? }`.
+   */
+  feedback?: {
+    /** An `https://` address, or a path on this site (`/api/feedback`). */
+    endpoint: string;
+  };
+  /**
    * Redirects written to `<outDir>/_redirects` at build time (Cloudflare Pages
    * and Netlify read this file). Use them for pages you remove or rename: a
    * static host can keep serving a removed file for days (Cloudflare Pages
