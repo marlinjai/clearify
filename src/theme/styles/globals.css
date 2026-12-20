@@ -345,11 +345,11 @@ a:hover {
    hides its shadow once that edge is reached. */
 .clearify-prose .clearify-table-wrap {
   background:
-    linear-gradient(to right, var(--clearify-bg) 40%, transparent) left center / 2.5rem 100% no-repeat local,
-    linear-gradient(to left, var(--clearify-bg) 40%, transparent) right center / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, var(--clearify-table-surface, var(--clearify-bg)) 40%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--clearify-table-surface, var(--clearify-bg)) 40%, transparent) right center / 2.5rem 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--clearify-text) 40%, transparent), transparent) left center / 1rem 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--clearify-text) 40%, transparent), transparent) right center / 1rem 100% no-repeat scroll;
-  background-color: var(--clearify-bg);
+  background-color: var(--clearify-table-surface, var(--clearify-bg));
 }
 
 /* On a phone a column is never squeezed to a word per line: each takes the
@@ -409,8 +409,14 @@ a:hover {
   color: var(--clearify-text-secondary);
   margin-bottom: 1.25rem;
   background: var(--clearify-gradient-subtle);
+  /* Opaque blend of the tint over the page, for a table's scroll covers. */
+  --clearify-table-surface: color-mix(in srgb, color-mix(in srgb, var(--clearify-primary), var(--clearify-primary-2)) 5%, var(--clearify-bg));
   border-radius: 0 var(--clearify-radius) var(--clearify-radius) 0;
   font-style: italic;
+}
+
+.dark .clearify-prose blockquote {
+  --clearify-table-surface: color-mix(in srgb, color-mix(in srgb, var(--clearify-primary), var(--clearify-primary-2)) 6%, var(--clearify-bg));
 }
 
 .clearify-prose hr {

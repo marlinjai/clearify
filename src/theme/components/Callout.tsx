@@ -2,6 +2,8 @@ import React from 'react';
 
 const variants = {
   info: {
+    // Opaque tint colour, blended over the page for the table surface.
+    tint: 'var(--clearify-primary)',
     // Follows theme.primaryColor in both modes.
     bg: 'color-mix(in srgb, var(--clearify-primary) 6%, transparent)',
     bgDark: 'color-mix(in srgb, var(--clearify-primary) 10%, transparent)',
@@ -17,6 +19,8 @@ const variants = {
     ),
   },
   warning: {
+    // Opaque tint colour, blended over the page for the table surface.
+    tint: '#f59e0b',
     bg: 'rgba(245, 158, 11, 0.06)',
     bgDark: 'rgba(245, 158, 11, 0.1)',
     border: '#f59e0b',
@@ -31,6 +35,8 @@ const variants = {
     ),
   },
   error: {
+    // Opaque tint colour, blended over the page for the table surface.
+    tint: '#ef4444',
     bg: 'rgba(239, 68, 68, 0.06)',
     bgDark: 'rgba(239, 68, 68, 0.1)',
     border: '#ef4444',
@@ -45,6 +51,8 @@ const variants = {
     ),
   },
   tip: {
+    // Opaque tint colour, blended over the page for the table surface.
+    tint: '#22c55e',
     bg: 'rgba(34, 197, 94, 0.06)',
     bgDark: 'rgba(34, 197, 94, 0.1)',
     border: '#22c55e',
@@ -73,6 +81,8 @@ export function Callout({ type = 'info', title, children }: CalloutProps) {
   return (
     <div
       style={{
+        // Fade colour for a table's scroll covers: the callout tint blended over the page.
+        ['--clearify-table-surface' as string]: `color-mix(in srgb, ${v.tint} 6%, var(--clearify-bg))`,
         borderLeft: `3px solid ${v.border}`,
         borderRadius: `0 var(--clearify-radius) var(--clearify-radius) 0`,
         padding: '0.875rem 1.25rem',
@@ -106,6 +116,7 @@ export function Callout({ type = 'info', title, children }: CalloutProps) {
       <style>{`
         .dark .${calloutId} {
           background-color: ${v.bgDark} !important;
+          --clearify-table-surface: color-mix(in srgb, ${v.tint} 10%, var(--clearify-bg)) !important;
         }
         .dark .${calloutId} > div:first-child {
           color: ${v.iconColorDark} !important;
