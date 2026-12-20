@@ -1,3 +1,10 @@
+## [2.16.1](https://github.com/marlinjai/clearify/compare/v2.16.0...v2.16.1) (2026-12-20)
+
+
+### Performance Improvements
+
+* **api:** lighter API references, anchors that hold, cards that fit a phone ([#43](https://github.com/marlinjai/clearify/issues/43)) ([593781f](https://github.com/marlinjai/clearify/commit/593781f92d3e713e333ffd905e2711108ed563a2))
+
 # [2.16.0](https://github.com/marlinjai/clearify/compare/v2.15.0...v2.16.0) (2026-12-19)
 
 
