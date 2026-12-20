@@ -639,6 +639,8 @@ export function clearifyPlugin(options: ClearifyPluginOptions = {}): Plugin[] {
       // the "View as Markdown" link works while writing docs too.
       server.middlewares.use((req, res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        // Only where the build writes them, so the preview does not promise more.
+        if (!browserConfig(config, options.internal).markdownCopies) return next();
         let pathname = req.url?.split('?')[0] ?? '';
         if (!pathname.endsWith('.md')) return next();
         try {

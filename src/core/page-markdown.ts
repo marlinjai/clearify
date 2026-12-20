@@ -30,6 +30,8 @@ export interface PageMarkdownInput {
   absolute: (path: string) => string;
   /** The published address of a local file the build copied, if it did. */
   assetUrl: (file: string) => string | undefined;
+  /** Told when the page cannot be parsed and is published as written. */
+  warn?: (message: string) => void;
 }
 
 const silent = () => {};
@@ -37,7 +39,7 @@ const silent = () => {};
 export { markdownCopyPath } from './page-markdown-path.js';
 
 export function pageMarkdown(input: PageMarkdownInput): string {
-  const { raw, sourcePath, routePath, title, absolute, assetUrl } = input;
+  const { raw, sourcePath, routePath, title, absolute, assetUrl, warn } = input;
   let data: Record<string, unknown> = {};
   let content = raw;
   try {
@@ -60,13 +62,16 @@ export function pageMarkdown(input: PageMarkdownInput): string {
     });
     rewrite(tree, { sourcePath, routePath, absolute, assetUrl });
     markdown = toMarkdown(tree, { bullet: '-', extensions: mdx ? [gfmToMarkdown(), mdxToMarkdown()] : [gfmToMarkdown()] });
-  } catch {
-    // A page the parser cannot read is published as written.
+  } catch (error) {
+    // A page the parser cannot read is published as written, its links
+    // unresolved: say so, the build itself may have read it differently.
+    warn?.(`${sourcePath}: its Markdown copy is published as written, links not resolved (${error instanceof Error ? error.message.split('\n')[0] : String(error)})`);
     markdown = body;
   }
   markdown = markdown.trim();
   // The title, unless the page starts with its own.
-  return `${markdown.startsWith('# ') ? '' : `# ${title}\n\n`}${markdown}\n`;
+  if (markdown.startsWith('# ')) return `${markdown}\n`;
+  return markdown ? `# ${title}\n\n${markdown}\n` : `# ${title}\n`;
 }
 
 function rewrite(
@@ -103,6 +108,16 @@ function rewrite(
     } else if (node.type === 'image') {
       const next = address(node.url, 'image');
       if (next !== undefined) node.url = next;
+    } else if (node.type === 'html' && typeof node.value === 'string') {
+      // Raw HTML in a .md page: its href and src attributes.
+      node.value = node.value.replace(
+        /(\s(href|src)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi,
+        (whole: string, lead: string, name: string, double?: string, single?: string) => {
+          const value = double ?? single ?? '';
+          const next = address(value, name.toLowerCase() === 'src' ? 'image' : 'link');
+          return next === undefined ? whole : `${lead}"${next.replace(/"/g, '&quot;')}"`;
+        },
+      );
     } else if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name) {
       for (const attr of node.attributes ?? []) {
         if (attr.type !== 'mdxJsxAttribute' || typeof attr.value !== 'string') continue;

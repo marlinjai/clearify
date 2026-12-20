@@ -2,7 +2,7 @@ import React from 'react';
 import { Head } from '../theme/Head.js';
 import { ModuleOverview } from '../theme/ModuleOverview.js';
 import { overviewOf } from '../core/overview.js';
-import { markdownCopyPath } from '../core/page-markdown-path.js';
+import { markdownCopyHref } from '../core/page-markdown-path.js';
 import config from 'virtual:clearify/config';
 
 interface PageArticleProps {
@@ -25,7 +25,7 @@ export function PageArticle({ Component, frontmatter, links, url, markdown }: Pa
       {markdown && config.markdownCopies && (
         <div className="clearify-page-tools">
           {/* A plain link: the copy is a file, not a route of the app. */}
-          <a className="clearify-page-tool" href={markdownCopyPath(url)} type="text/markdown">
+          <a className="clearify-page-tool" href={markdownCopyHref(url)} type="text/markdown">
             View as Markdown
           </a>
         </div>

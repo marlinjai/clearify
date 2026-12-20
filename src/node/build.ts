@@ -20,7 +20,7 @@ import { loadUserConfig, resolveConfig, resolveSections, scanHubProjects, resolv
 import { buildSectionData, resolveRootFiles, type SectionData } from '../core/navigation.js';
 import { remarkMermaidToComponent, setPreRenderedMermaidSvgs, clearPreRenderedMermaidSvgs } from '../core/remark-mermaid.js';
 import { mermaidContentHash } from '../core/mermaid-utils.js';
-import type { ClearifyConfig, RouteEntry } from '../types/index.js';
+import type { ClearifyConfig, HubProject, RouteEntry } from '../types/index.js';
 import { generateLlmsTxt, generateLlmsFullTxt, type LlmsDocEntry, type LlmsProduct } from '../core/llms-txt.js';
 import { pageMarkdown, markdownCopyPath } from '../core/page-markdown.js';
 import { writeRedirects } from '../core/redirects.js';
@@ -176,8 +176,17 @@ function writeMarkdownForAgents(options: {
 
   const docs = collectLlmsDocs(sections);
   for (const doc of docs) {
-    if (!doc.markdown) continue;
-    const body = pageMarkdown({ raw: doc.markdown, sourcePath: doc.filePath, routePath: doc.routePath, title: doc.title, absolute, assetUrl });
+    // An empty page still gets a copy (its title): the page links it.
+    if (!existsSync(doc.filePath)) continue;
+    const body = pageMarkdown({
+      raw: doc.markdown,
+      sourcePath: doc.filePath,
+      routePath: doc.routePath,
+      title: doc.title,
+      absolute,
+      assetUrl,
+      warn: (message) => console.warn(`  [clearify] ${message}`),
+    });
     const path = markdownCopyPath(doc.routePath);
     const target = resolve(outDir, path.slice(1));
     mkdirSync(dirname(target), { recursive: true });
@@ -195,23 +204,34 @@ function writeMarkdownForAgents(options: {
     console.log(`  Generated ${target} (${formatBytes(Buffer.byteLength(content, 'utf-8'))})`);
   };
 
-  // The hub's products with pages, each with its own pair of files.
-  const products: LlmsProduct[] = [];
-  for (const project of config.hub?.projects ?? []) {
+  const plan = llmsPlan(config.hub?.projects ?? [], docs);
+  for (const { product, home, docs: own } of plan.products) {
+    const scope = { name: product.name, description: product.description };
+    write(`${home}/llms.txt`, generateLlmsTxt(llmsConfig, own, { scope }));
+    write(`${home}/llms-full.txt`, generateLlmsFullTxt(llmsConfig, own, { scope }));
+  }
+  // llms-full.txt stays the whole site in one file.
+  write('/llms.txt', generateLlmsTxt(llmsConfig, plan.listed, { products: plan.products.map((p) => p.product) }));
+  write('/llms-full.txt', generateLlmsFullTxt(llmsConfig, docs));
+}
+
+/**
+ * Which hub products get their own llms files (a `tab` project with pages,
+ * served below the site's root, at its base path), and which pages the
+ * site's llms.txt lists: its own, and those of a product without files.
+ */
+export function llmsPlan<D extends { product?: string }>(projects: HubProject[], docs: D[]) {
+  const products: { product: LlmsProduct; home: string; docs: D[] }[] = [];
+  const written = new Set<string>();
+  for (const project of projects) {
     if (!project.productKey || project.placement.kind !== 'tab') continue;
     const own = docs.filter((d) => d.product === project.productKey);
     const home = (project.placement.basePath ?? project.homePath ?? '').replace(/\/+$/, '');
     if (own.length === 0 || !home.startsWith('/')) continue;
-    const scope = { name: project.name, description: project.description };
-    write(`${home}/llms.txt`, generateLlmsTxt(llmsConfig, own, { scope }));
-    write(`${home}/llms-full.txt`, generateLlmsFullTxt(llmsConfig, own, { scope }));
-    products.push({ name: project.name, llmsPath: `${home}/llms.txt`, description: project.description });
+    products.push({ product: { name: project.name, llmsPath: `${home}/llms.txt`, description: project.description }, home, docs: own });
+    written.add(project.productKey);
   }
-  // The site's index lists its own pages and points at each product's index;
-  // llms-full.txt stays the whole site in one file.
-  const listed = products.length > 0 ? docs.filter((d) => !d.product) : docs;
-  write('/llms.txt', generateLlmsTxt(llmsConfig, listed, { products }));
-  write('/llms-full.txt', generateLlmsFullTxt(llmsConfig, docs));
+  return { products, listed: docs.filter((d) => !d.product || !written.has(d.product)) };
 }
 
 function generateRobotsTxt(siteUrl?: string): string {

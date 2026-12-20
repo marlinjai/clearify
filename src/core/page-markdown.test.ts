@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setLinkTargets, setRelativeLinkWarn } from './remark-relative-links.js';
 import { markdownCopyPath, pageMarkdown } from './page-markdown.js';
+import { markdownCopyHref } from './page-markdown-path.js';
 
 let root: string;
 let warnings: string[];
@@ -101,9 +102,39 @@ describe('pageMarkdown', () => {
     expect(out.indexOf('Orders for an online shop.')).toBeLessThan(out.indexOf('## More'));
   });
 
-  it('publishes a page the parser cannot read as written', () => {
-    const out = copy('# Broken\n\n<Unclosed\n', 'docs/guide/tabs.mdx', '/shop/guide/tabs', 'Broken');
+  it('publishes a page the parser cannot read as written, and says so', () => {
+    const told: string[] = [];
+    const out = pageMarkdown({
+      raw: '# Broken\n\n<Unclosed\n',
+      sourcePath: join(root, 'docs/guide/tabs.mdx'),
+      routePath: '/shop/guide/tabs',
+      title: 'Broken',
+      absolute: (path) => path,
+      assetUrl: () => undefined,
+      warn: (m) => told.push(m),
+    });
     expect(out).toBe('# Broken\n\n<Unclosed\n');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('tabs.mdx');
+  });
+
+  it('resolves href and src in raw HTML of a .md page', () => {
+    const out = copy('<p align="center"><img src="./images/shot.png" alt="Shot"> <a href=\'./tabs.mdx\'>Tabs</a> <a href="https://example.com">web</a></p>\n');
+    expect(out).toContain(`src="${site}/assets/shot-1a2b3c4d.png"`);
+    expect(out).toContain(`href="${site}/shop/guide/tabs"`);
+    expect(out).toContain('href="https://example.com"');
+  });
+
+  it('gives an empty page a copy with its title', () => {
+    expect(copy('')).toBe('# Set up\n');
+  });
+});
+
+describe('markdownCopyHref', () => {
+  it('is the same for the encoded and the decoded address', () => {
+    expect(markdownCopyHref('/shop/caf%C3%A9 menu')).toBe('/shop/caf%C3%A9%20menu.md');
+    expect(markdownCopyHref('/shop/café menu')).toBe('/shop/caf%C3%A9%20menu.md');
+    expect(markdownCopyHref('/shop/100%')).toBe('/shop/100%25.md');
   });
 });
 
