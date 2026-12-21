@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=3c6288020d137dd2843c2be8899d4baa31581d6d27d3c08e51f83dece3ba5178: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=fd4c917b3d7f40af4ce46eb825f8d880379160b0b47a248bb28bea1f8d6596b3: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -214,7 +214,7 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 
 ### Analytics
 - [ ] Page view tracking (pluggable: Plausible, Umami, PostHog) (2026-11-08) <!-- aos:LUM-946 -->
-- [ ] Inline feedback widget (thumbs up/down per page) (2026-11-08) <!-- aos:LUM-947 -->
+- [x] Page feedback widget: "Was this page helpful?" with Yes, No and an optional comment, posted as JSON to feedback.endpoint, off by default (2026-12-21) <!-- aos:LUM-947 -->
 - [ ] Popular pages dashboard (2026-11-08) <!-- aos:LUM-948 -->
 
 ## v2.5 — In-Place Editing
