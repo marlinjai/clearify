@@ -1,3 +1,10 @@
+## [2.19.6](https://github.com/marlinjai/clearify/compare/v2.19.5...v2.19.6) (2026-12-30)
+
+
+### Bug Fixes
+
+* **check:** report unknown HTML-like tags in prose ([#54](https://github.com/marlinjai/clearify/issues/54)) ([b42163f](https://github.com/marlinjai/clearify/commit/b42163f9e11228498cbbbeac3f825b5fe0d135d7))
+
 ## [2.19.5](https://github.com/marlinjai/clearify/compare/v2.19.4...v2.19.5) (2026-12-30)
 
 
