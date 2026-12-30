@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronRight } from 'lucide-react';
 
 interface AccordionProps {
   title: string;
@@ -16,20 +17,7 @@ export function Accordion({ title, defaultOpen = false, icon, children }: Accord
   return (
     <details className="clearify-accordion" open={defaultOpen || undefined}>
       <summary className="clearify-accordion-trigger">
-        <svg
-          className="clearify-accordion-chevron"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
+        <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="clearify-accordion-chevron" />
         {icon && (
           <span className="clearify-accordion-icon" aria-hidden="true">
             {icon}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import routes from 'virtual:clearify/routes';
+import { ArrowLeft, ChevronRight, FileText, Search } from 'lucide-react';
 
 function levenshtein(a: string, b: string): number {
   const m = a.length;
@@ -153,22 +154,7 @@ export function NotFound() {
                 }}
                 className="clearify-404-suggestion"
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="var(--clearify-primary)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ flexShrink: 0 }}
-                >
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" y1="13" x2="8" y2="13" />
-                  <line x1="16" y1="17" x2="8" y2="17" />
-                </svg>
+                <FileText size={14} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--clearify-primary)', flexShrink: 0 }} />
                 <span style={{ flex: 1 }}>
                   <span style={{ fontWeight: 500 }}>{formatTitle(route)}</span>
                   <span
@@ -183,19 +169,7 @@ export function NotFound() {
                     {route.path}
                   </span>
                 </span>
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{ opacity: 0.4, flexShrink: 0 }}
-                >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
+                <ChevronRight size={14} strokeWidth={2} aria-hidden="true" style={{ opacity: 0.4, flexShrink: 0 }} />
               </Link>
             ))}
           </div>
@@ -231,10 +205,7 @@ export function NotFound() {
           cursor: 'pointer',
         }}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
+        <Search size={16} strokeWidth={2} aria-hidden="true" />
         Search the docs
       </button>
 
@@ -256,10 +227,7 @@ export function NotFound() {
         }}
         className="clearify-404-btn"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
+        <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
         Back to home
 
         <style>{`

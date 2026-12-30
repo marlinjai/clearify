@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Description } from './Description.js';
+import { ChevronRight } from 'lucide-react';
 
 interface SchemaViewerProps {
   schema: Record<string, any>;
@@ -196,21 +197,7 @@ function SchemaProperty({
 /** The chevron of something that opens and closes. */
 export function Chevron({ open, offset, size = 14, tag }: { open: boolean; offset?: boolean; size?: number; tag?: boolean }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={`clearify-oa-chevron${offset ? ' clearify-oa-chevron--offset' : ''}${tag ? ' clearify-oa-chevron--tag' : ''}`}
-      data-open={open}
-    >
-      <polyline points="9 18 15 12 9 6" />
-    </svg>
+    <ChevronRight size={size} strokeWidth={2} aria-hidden="true" className={`clearify-oa-chevron${offset ? ' clearify-oa-chevron--offset' : ''}${tag ? ' clearify-oa-chevron--tag' : ''}`} data-open={open} />
   );
 }
 

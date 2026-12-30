@@ -66,6 +66,7 @@
     "gray-matter": "^4.0.3",
     "hast-util-to-html": "^9.0.0",
     "libsodium-wrappers": "^0.8.4",
+    "lucide-react": "^1.97.0",
     "mdast-util-from-markdown": "^2.0.0",
     "mdast-util-gfm": "^3.0.0",
     "mdast-util-mdx": "^3.0.0",

@@ -5,6 +5,7 @@ import { Modal } from './components/Modal.js';
 import { ConfigPreview } from './components/ConfigPreview.js';
 import type { ClearifyDataConfig } from '../../types/index.js';
 import { HEX_COLOR } from '../../core/theme-css.js';
+import { Plus, X } from 'lucide-react';
 
 /** Shown in the colour picker while no colour is set (the built-in indigo). */
 const BUILT_IN_PRIMARY = '#4f46e5';
@@ -353,10 +354,7 @@ export function SiteSettings() {
               }}
               title="Remove link"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         ))}
@@ -377,10 +375,7 @@ export function SiteSettings() {
             transition: 'background-color 0.15s',
           }}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
+          <Plus size={14} strokeWidth={2} aria-hidden="true" />
           Add link
         </button>
       </div>

@@ -9,6 +9,7 @@ import { activeProductKey, productGroups } from './products.js';
 import { usePageLocation } from './page-path.js';
 import { matchPageRoute } from './route-match.js';
 import { excerpt, indexShard, searchShards, type LoadedShard, type SearchHit } from './search-engine.js';
+import { Search as SearchIcon } from 'lucide-react';
 
 /** Product names by key; the site's own pages ("") go under the site's name. */
 const productNames = new Map<string, string>([
@@ -206,10 +207,7 @@ export function Search() {
       {/* Always in the page, so the first change is announced. */}
       <div className="clearify-sr-only" role="status" aria-live="polite">{open ? announcement : ''}</div>
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className="clearify-search-btn" aria-label="Search docs" aria-haspopup="dialog">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
+        <SearchIcon size={14} strokeWidth={2} aria-hidden="true" />
         <span className="clearify-search-label">Search docs...</span>
         <kbd className="clearify-search-kbd">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
       </button>
@@ -228,10 +226,7 @@ export function Search() {
             onKeyDown={onKeyDown}
           >
             <div className="clearify-search-field">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <SearchIcon size={16} strokeWidth={2} aria-hidden="true" />
               <input
                 ref={inputRef}
                 value={query}

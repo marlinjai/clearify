@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import type { SectionConfig } from '../../types/index.js';
 import { Modal as SharedModal } from './components/Modal.js';
 import { ConfigPreview } from './components/ConfigPreview.js';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -650,9 +651,7 @@ export function SectionsManager() {
                     disabled={index === 0 || saving}
                     title="Move up"
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="18 15 12 9 6 15" />
-                    </svg>
+                    <ChevronUp size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
                   <button
                     style={{ ...btnArrow, opacity: index === sections.length - 1 ? 0.3 : 1 }}
@@ -660,9 +659,7 @@ export function SectionsManager() {
                     disabled={index === sections.length - 1 || saving}
                     title="Move down"
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
+                    <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
 
