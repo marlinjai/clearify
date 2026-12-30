@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLines, routeInApiReference, maskParagraphs, overviewBodyProblems, withoutCodeSpans } from './check.js';
+import { codeLines, routeInApiReference, maskParagraphs, overviewBodyProblems, unknownTags, withoutCodeSpans } from './check.js';
 
 describe('codeLines', () => {
   it('follows CommonMark fences', () => {
@@ -108,5 +108,33 @@ describe('routeInApiReference', () => {
     expect(routeInApiReference('/shop/api-reference/%2e%2e/missing', bases)).toBe(false);
     expect(routeInApiReference('/shop/api-reference/../missing', bases)).toBe(false);
     expect(routeInApiReference('/shop/api-referencex', bases)).toBe(false);
+  });
+});
+
+describe('unknownTags', () => {
+  it('flags a placeholder like <company> written in prose', () => {
+    expect(unknownTags(['"No mailbox for you in <company>"'])).toEqual([{ line: 1, tag: 'company' }]);
+    expect(unknownTags(['a', 'Open <foo-bar baz> then </company>.'])).toEqual([
+      { line: 2, tag: 'foo-bar' },
+      { line: 2, tag: 'company' },
+    ]);
+  });
+  it('passes code spans, fences, frontmatter, comments, autolinks, real elements and components', () => {
+    const lines = [
+      '---',
+      'title: <company>',
+      '---',
+      'Use `<company>` or ``<a `x` <b2>``.',
+      '```md',
+      '<company>',
+      '```',
+      '<!-- <note> -->',
+      'See <https://example.com> and <me@example.com>, a<br/>b, <kbd>K</kbd>, <svg><path d="" /></svg>.',
+      '<Callout type="info">text</Callout> and 1 < 2 > 0, <>.',
+    ];
+    expect(unknownTags(lines)).toEqual([]);
+  });
+  it('flags a tag in a span that is not closed', () => {
+    expect(unknownTags(['an `open <company> span'])).toEqual([{ line: 1, tag: 'company' }]);
   });
 });

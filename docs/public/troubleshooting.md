@@ -20,6 +20,9 @@ A relative link points at a page or file that does not exist. The page still bui
 **`Found <n> broken link(s):`** (from `clearify check`)
 The list below it gives each file, line and link. The command exits `1`, so continuous integration (CI) stops until they are fixed.
 
+**`Found <n> unknown HTML-like tag(s) in prose:`** (from `clearify check`)
+A page wrote something like `<company>` as a placeholder in running text. The page reads it as an HTML element and drops the text up to the next `>` (or fails to compile). Put the placeholder in a code span (`` `<company>` ``) or write `&lt;company&gt;`. Code spans, fenced code, comments, links in angle brackets and real HTML elements are not reported. The command exits `1`.
+
 **`<page>: the link "<url>" needs a hub: build it in a hub, or set hubProject.hubUrl. It is left as written.`**
 A `module:` link only has an address inside a hub. In a project's own site, set `hubProject.hubUrl` (see [Configuration](./configuration.md)) so the link goes to the hub.
 
