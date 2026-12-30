@@ -1,3 +1,10 @@
+## [2.19.4](https://github.com/marlinjai/clearify/compare/v2.19.3...v2.19.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **theme:** use Lucide for the theme's interface icons ([#52](https://github.com/marlinjai/clearify/issues/52)) ([3a2406a](https://github.com/marlinjai/clearify/commit/3a2406a0addd023d019d4b065a6574a5d5d3fb2c))
+
 ## [2.19.3](https://github.com/marlinjai/clearify/compare/v2.19.2...v2.19.3) (2026-12-20)
 
 
