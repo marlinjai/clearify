@@ -1,4 +1,4 @@
-<!-- aos:generated sha256=4dc4fdf8db916855feaba8bc6847ace438e1118311cae100cf6837ade055befb: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
+<!-- aos:generated sha256=a910b9ba838115f7835639682e97fb14dbcdbe1b8b449d190f6808212497e924: this file is written by the Agentic OS (os.lumitra.co), do not edit it by hand. Use `aos roadmap` or os.lumitra.co. -->
 # Clearify Roadmap
 
 > Last updated: 2026-04-19, v1.19.0
@@ -205,7 +205,7 @@ Replaced `@scalar/api-reference-react` with a fully custom-built renderer using 
 - [ ] Reusable snippets — define once, `<Snippet file="path" />` anywhere (2026-11-08) <!-- aos:LUM-939 -->
 - [ ] Conditional content — show/hide based on context (version, audience) (2026-11-08) <!-- aos:LUM-940 -->
 - [ ] Dropdown menus in header navigation (2026-11-08) <!-- aos:LUM-941 -->
-- [ ] 2026-12-30: move this app's interface icons to Lucide (lucide-react) at the size and stroke of the icon rule in @marlinjai/suite-theme-core (decided by Marlin 2026-12-30: one icon set across the suite); no hand-drawn icons except the logo (2026-12-30) <!-- aos:LUM-1719 -->
+- [x] 2026-12-30: move this app's interface icons to Lucide (lucide-react) at the size and stroke of the icon rule in @marlinjai/suite-theme-core (decided by Marlin 2026-12-30: one icon set across the suite); no hand-drawn icons except the logo (2026-12-30) <!-- aos:LUM-1719 -->
 
 ### Search & Discovery
 - [x] Keyboard navigation in search results (arrow keys + Enter) <!-- aos:LUM-942 -->
