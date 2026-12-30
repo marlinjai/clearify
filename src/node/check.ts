@@ -275,6 +275,41 @@ export function codeLines(lines: string[]): boolean[] {
   });
 }
 
+/** HTML elements a page may use as written (the HTML living standard, plus inline SVG). */
+const HTML_ELEMENTS = new Set(
+  ('a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script search section select slot small source span strong style sub summary sup table tbody td template textarea tfoot th thead time title tr track u ul var video wbr ' +
+    'svg g path circle rect line polyline polygon ellipse text tspan defs use symbol clippath mask lineargradient radialgradient stop pattern image foreignobject marker').split(' '),
+);
+
+/**
+ * Unknown lower-case HTML-like tags in a page's prose: `<company>` written as
+ * a placeholder is read as an element, and the page drops the text up to the
+ * next `>` or fails to compile. Fenced code, inline code spans, frontmatter,
+ * comments, autolinks (`<https://x>`) and real HTML elements are not reported.
+ * Components start with a capital letter and are not lower-case tags.
+ */
+export function unknownTags(lines: string[]): { line: number; tag: string }[] {
+  const code = codeLines(lines);
+  // Comments (<!-- -->, {/* */}) may span lines; their text is blanked, newlines kept.
+  const masked = maskParagraphs(lines, code)
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->|\{\/\*[\s\S]*?\*\/\}/g, (c) => c.replace(/[^\n]/g, ' '))
+    .split('\n');
+  const found: { line: number; tag: string }[] = [];
+  let start = 0;
+  if (lines[0]?.trim() === '---') {
+    const end = lines.findIndex((l, i) => i > 0 && l.trim() === '---');
+    if (end > 0) start = end + 1;
+  }
+  for (let i = start; i < lines.length; i++) {
+    if (code[i]) continue;
+    for (const m of masked[i].matchAll(/<\/?([a-z][a-z0-9-]*)(?=[\s/>])/g)) {
+      if (!HTML_ELEMENTS.has(m[1])) found.push({ line: i + 1, tag: m[1] });
+    }
+  }
+  return found;
+}
+
 /** Ids the overview template gives its own sections. */
 const OVERVIEW_IDS = new Set<string>(Object.values(OVERVIEW_SECTION_IDS));
 
@@ -484,6 +519,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
   const hrefRegex = /href=["']([^"']+)["']/g;
 
   const brokenLinks: BrokenLink[] = [];
+  const badTags: { file: string; line: number; tag: string }[] = [];
 
   for (const doc of allDocs) {
     if (!existsSync(doc.filePath)) continue;
@@ -499,6 +535,7 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     // Inline code spans may run over several lines of one paragraph, so they
     // are blanked per paragraph; the line breaks stay, so line numbers hold.
     const masked = maskParagraphs(lines, code);
+    for (const t of unknownTags(lines)) badTags.push({ file: doc.filePath, ...t });
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -585,8 +622,14 @@ export async function checkLinks(options: CheckOptions = {}): Promise<void> {
     }
   }
 
-  // Exit with code 1 if any errors found (broken links or frontmatter errors)
-  if (brokenLinks.length > 0 || fmResult.errors > 0) {
+  if (badTags.length > 0) {
+    console.log(`\n  Found ${badTags.length} unknown HTML-like tag${badTags.length === 1 ? '' : 's'} in prose (the page reads it as an element and drops or breaks the text; put it in a code span, or write &lt; for the bracket):\n`);
+    for (const t of badTags) console.log(`  ${t.file.replace(userRoot + '/', '')}:${t.line}: <${t.tag}>`);
+    console.log();
+  }
+
+  // Exit with code 1 if any errors found (broken links, unknown tags or frontmatter errors)
+  if (brokenLinks.length > 0 || badTags.length > 0 || fmResult.errors > 0) {
     process.exitCode = 1;
   }
 }
