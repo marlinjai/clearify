@@ -1,3 +1,10 @@
+## [2.19.5](https://github.com/marlinjai/clearify/compare/v2.19.4...v2.19.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **theme:** keep sidebar labels where they were after the Lucide chevron swap ([#53](https://github.com/marlinjai/clearify/issues/53)) ([1ced726](https://github.com/marlinjai/clearify/commit/1ced726a146c57ea4ae3634fbe8ebfe62b6beb16))
+
 ## [2.19.4](https://github.com/marlinjai/clearify/compare/v2.19.3...v2.19.4) (2026-12-30)
 
 
