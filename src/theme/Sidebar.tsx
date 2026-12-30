@@ -500,7 +500,7 @@ function NavItem({ item, depth, onNavigate, expandedGroups, onToggleGroup, group
           onMouseLeave={(e) => (e.currentTarget.style.color = depth === 0 ? 'var(--clearify-text-tertiary)' : 'var(--clearify-text-secondary)')}
         >
           <ChevronRight size={14} strokeWidth={2} aria-hidden="true" style={{
-              marginRight: '0.375rem',
+              marginRight: depth === 0 ? '0.25rem' : '0.125rem',
               transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
               flexShrink: 0,
