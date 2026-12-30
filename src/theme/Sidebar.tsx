@@ -7,6 +7,7 @@ import routes from 'virtual:clearify/routes';
 import { apiReferenceItem, productSidebar } from './products.js';
 import { ProductSwitcher } from './ProductSwitcher.js';
 import { matchPageRoute } from './route-match.js';
+import { ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 
 interface SidebarProps {
   sections: SectionNavigation[];
@@ -312,9 +313,7 @@ export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: 
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
+            <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
             {hubProject.hubName ?? 'Hub'}
           </a>
         )}
@@ -366,10 +365,7 @@ export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: 
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="7 8 12 3 17 8" />
-                <polyline points="7 16 12 21 17 16" />
-              </svg>
+              <ChevronsUpDown size={14} strokeWidth={2} aria-hidden="true" />
             </button>
             <button
               onClick={handleCollapseAll}
@@ -396,10 +392,7 @@ export function Sidebar({ sections, open, onClose, hubProject, siteName = '' }: 
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="7 3 12 8 17 3" />
-                <polyline points="7 21 12 16 17 21" />
-              </svg>
+              <ChevronsDownUp size={14} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -506,25 +499,13 @@ function NavItem({ item, depth, onNavigate, expandedGroups, onToggleGroup, group
           onMouseEnter={(e) => (e.currentTarget.style.color = depth === 0 ? 'var(--clearify-text-secondary)' : 'var(--clearify-text)')}
           onMouseLeave={(e) => (e.currentTarget.style.color = depth === 0 ? 'var(--clearify-text-tertiary)' : 'var(--clearify-text-secondary)')}
         >
-          <svg
-            width={depth === 0 ? '12' : '10'}
-            height={depth === 0 ? '12' : '10'}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{
+          <ChevronRight size={14} strokeWidth={2} aria-hidden="true" style={{
               marginRight: '0.375rem',
               transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
               transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
               flexShrink: 0,
               opacity: depth === 0 ? 1 : 0.7,
-            }}
-          >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
+            }} />
           {item.label}
         </button>
         {expanded && (

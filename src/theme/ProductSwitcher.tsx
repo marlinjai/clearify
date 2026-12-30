@@ -7,6 +7,7 @@ import { ProjectIcon } from './components/ProjectIcon.js';
 import { activeProductKey, productGroups } from './products.js';
 import { usePageLocation } from './page-path.js';
 import { matchPageRoute } from './route-match.js';
+import { ChevronDown } from 'lucide-react';
 
 const groups = productGroups(hub);
 const products = groups.flatMap((g) => g.products);
@@ -96,9 +97,7 @@ export function ProductSwitcher({ siteName, variant }: { siteName: string; varia
           </span>
         )}
         <span className="clearify-product-switcher-name">{current?.name ?? 'All products'}</span>
-        <svg aria-hidden="true" style={{ flexShrink: 0 }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }} />
       </button>
       <nav
         ref={panelRef}

@@ -5,6 +5,7 @@ import { SchemaViewer } from './SchemaViewer.js';
 import { ResponseList } from './ResponseList.js';
 import { CodeExamples } from './CodeExamples.js';
 import { Description } from './Description.js';
+import { Lock } from 'lucide-react';
 
 interface OperationCardProps {
   method: string;
@@ -37,10 +38,7 @@ export function OperationCard({ method, path, operation, baseUrl, anchorId }: Op
             {deprecated && <span className="clearify-oa-deprecated">Deprecated</span>}
             {security && security.length > 0 && (
               <span className="clearify-oa-auth">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
+                <Lock size={14} strokeWidth={2} aria-hidden="true" />
                 Auth
               </span>
             )}

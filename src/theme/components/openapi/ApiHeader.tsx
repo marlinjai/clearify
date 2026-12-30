@@ -1,6 +1,7 @@
 import React from 'react';
 import { Description } from './Description.js';
 import { versionLabel } from './version-label.js';
+import { Download, Lock, Server } from 'lucide-react';
 
 interface ApiHeaderProps {
   spec: Record<string, any>;
@@ -79,11 +80,7 @@ export function ApiHeader({ spec, specUrl }: ApiHeaderProps) {
             textDecoration: 'none',
           }}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
+          <Download size={14} strokeWidth={2} aria-hidden="true" />
           Download OpenAPI spec
         </a>
       )}
@@ -98,12 +95,7 @@ export function ApiHeader({ spec, specUrl }: ApiHeaderProps) {
             gap: '0.375rem',
             fontSize: '0.8125rem',
           }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--clearify-text-tertiary)' }}>
-              <rect x="2" y="2" width="20" height="8" rx="2" ry="2" />
-              <rect x="2" y="14" width="20" height="8" rx="2" ry="2" />
-              <line x1="6" y1="6" x2="6.01" y2="6" />
-              <line x1="6" y1="18" x2="6.01" y2="18" />
-            </svg>
+            <Server size={14} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--clearify-text-tertiary)' }} />
             <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--clearify-text-secondary)' }}>
               {servers[0].url}
             </span>
@@ -121,10 +113,7 @@ export function ApiHeader({ spec, specUrl }: ApiHeaderProps) {
               fontSize: '0.8125rem',
             }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--clearify-text-tertiary)' }}>
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
+            <Lock size={14} strokeWidth={2} aria-hidden="true" style={{ color: 'var(--clearify-text-tertiary)' }} />
             <span style={{
               fontFamily: 'var(--font-mono)',
               fontSize: '0.75rem',
