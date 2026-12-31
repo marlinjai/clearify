@@ -1961,3 +1961,8 @@ a.clearify-project-card-link:hover,
     transition: none;
   }
 }
+
+/* Lucide icons keep their size inside flex buttons and rows instead of shrinking. */
+svg.lucide {
+  flex-shrink: 0;
+}
