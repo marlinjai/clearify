@@ -1,3 +1,10 @@
+## [2.19.7](https://github.com/marlinjai/clearify/compare/v2.19.6...v2.19.7) (2026-12-31)
+
+
+### Bug Fixes
+
+* **theme:** icons from lucide do not shrink inside flex rows ([#55](https://github.com/marlinjai/clearify/issues/55)) ([c3bbace](https://github.com/marlinjai/clearify/commit/c3bbaceae0ab1ef746fdecad9b70a76845766154))
+
 ## [2.19.6](https://github.com/marlinjai/clearify/compare/v2.19.5...v2.19.6) (2026-12-30)
 
 
