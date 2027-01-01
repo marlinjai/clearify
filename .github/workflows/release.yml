@@ -61,11 +61,14 @@ jobs:
       # fresh site and builds it, so a file missing from package.json "files"
       # fails here instead of in every site (2.8.0 shipped without one).
       - run: pnpm check:pack
-      # Last step before the publish, so the build above runs while the tests do.
+      # After the build and the pack check, so those run while the tests do.
       # Keep it unnamed: the gate finds earlier releases by this step's default name.
-      - uses: marlinjai/actions-shared/release-gate@release-gate-v1
+      # Pinned to release-gate-v1 as reviewed, not to the tag: this job may publish
+      # to npm, so whoever could move the tag could publish too.
+      - uses: marlinjai/actions-shared/release-gate@b0fc73f0a49a00ba3bd4eec8e3b2bb9ff6c817bf
         with:
           workflows: verify.yml
+      - run: scripts/release-catch-up.sh
       - run: pnpm release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
