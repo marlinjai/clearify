@@ -1,6 +1,10 @@
 # semantic-release on every push to main: version from the commit messages,
 # CHANGELOG.md, GitHub release, and the npm publish.
 #
+# Nothing is published before the tests of exactly this commit passed: verify.yml
+# runs beside this workflow, and the release-gate step waits for it right before
+# the publish. A failed, cancelled or missing test run fails the release.
+#
 # The npm publish uses npm Trusted Publishing (OIDC): no NPM_TOKEN anywhere,
 # `id-token: write` below is the credential. @semantic-release/npm 13.1+
 # verifies the OIDC context itself (token exchange against the registry in
@@ -19,11 +23,19 @@
 name: Release
 on:
   push:
+    # No paths filter: when main moves on while a release waits for its tests,
+    # semantic-release leaves the version to the newer commit's run, so every
+    # commit needs one, a docs-only commit too.
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
+
+# One release at a time. A newer commit waiting replaces an older one waiting and
+# releases what both contain.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
+  actions: read # release-gate reads the test runs of this commit
   contents: write
   issues: write
   pull-requests: write
@@ -49,6 +61,14 @@ jobs:
       # fresh site and builds it, so a file missing from package.json "files"
       # fails here instead of in every site (2.8.0 shipped without one).
       - run: pnpm check:pack
+      # After the build and the pack check, so those run while the tests do.
+      # Keep it unnamed: the gate finds earlier releases by this step's default name.
+      # Pinned to release-gate-v1 as reviewed, not to the tag: this job may publish
+      # to npm, so whoever could move the tag could publish too.
+      - uses: marlinjai/actions-shared/release-gate@b0fc73f0a49a00ba3bd4eec8e3b2bb9ff6c817bf
+        with:
+          workflows: verify.yml
+      - run: scripts/release-catch-up.sh
       - run: pnpm release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
