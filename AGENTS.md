@@ -17,7 +17,7 @@
   `## <major>.<minor> (date)` entry; `pnpm check:release-notes` fails without one. The root
   `CHANGELOG.md` is semantic-release's engineering log and is never published.
 - **Hub canary before a release that changes hub behaviour.** Every merge to `main` publishes to
-  npm, and hubs install the latest release on each deploy, so a stricter rule ships straight into
+  npm once `verify.yml` passed on that commit (the release-gate step in `release.yml`), and hubs install the latest release on each deploy, so a stricter rule ships straight into
   their builds (2.7.1 refused a module config without `docsDir` and blocked a hub deploy). A pull
   request that changes a file listed in `HUB_PATHS` (`scripts/check-hub-canary-note.mjs`: the
   files that decide which pages a hub builds, refuses or renames) runs
